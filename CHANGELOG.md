@@ -2,6 +2,17 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.3 beta (December 28, 2026)
+
+**Fixed**
+- Deleting `/data/madhouse` while mods were on left them on for good, because the next install took them for your own files. MADHOUSE now finds its leftovers when it starts and takes them off. Leftovers from older versions are moved aside to `off-leftover-<TITLE ID>` in the backports folder, not deleted.
+
+**New**
+- The README explains how to update and how to uninstall. Settings has a short reminder too.
+
+**Known problems**
+- Picture settings and script mods stay locked until the shutoff fix from 0.6.1 is confirmed on a real PS5.
+
 ## 0.6.2 beta (December 28, 2026)
 
 **Fixed**

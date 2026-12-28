@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.6.2_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713)
+![Version](https://img.shields.io/badge/version-0.6.3_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md)
 
@@ -70,9 +70,17 @@ A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or m
 3. Start your jailbreak and ShadowMount+, then run `madhouse.elf`.
 4. The MADHOUSE icon shows up on your home screen.
 
-Run `madhouse.elf` again after every restart. **To update,** replace the file and run it. Your mods and settings stay.
+Run `madhouse.elf` again after every restart.
 
 To check the download, compare it with [`madhouse.elf.sha256`](madhouse.elf.sha256).
+
+## Update
+
+1. Download the new `madhouse.elf` and copy it over the old one.
+2. Run it. The old version closes by itself and the new one takes over.
+3. Check the version in **Settings**.
+
+That's all. **Don't delete the icon or `/data/madhouse`.** That folder holds your mods, settings and covers. Read the [changelog](CHANGELOG.md) to see what's new.
 
 ## Add a mod
 
@@ -87,9 +95,19 @@ If it says it can't see inside a game yet, start that game once, press the PS bu
 
 - **One mod:** open its details and press **Uninstall**. Its settings, saves and inbox zip go too. Zips on a USB drive are left alone.
 - **All mods:** press **Back to original**, then choose **Turn everything off** to keep them in the list, or **Delete everything** to erase them.
-- **MADHOUSE itself:** press **Back to original** on each game, close MADHOUSE in Settings, then delete its icon, `madhouse.elf` and `/data/madhouse`.
+
 
 Mods turn themselves off after the PS5 restarts, so a bad one can't follow you. You can change that for each game.
+
+## Uninstall MADHOUSE
+
+1. For each game with mods, press **Back to original** and choose **Delete everything**.
+2. In **Settings**, press **Close MADHOUSE**.
+3. Delete the MADHOUSE icon from the home screen, like any other app.
+4. Over FTP, delete `madhouse.elf` from your payload folder.
+5. Delete the folder `/data/madhouse`.
+
+Your games stay as they are. If you deleted the folder while mods were still on, run `madhouse.elf` once more. It finds the leftovers and takes them off.
 
 ## If something goes wrong
 

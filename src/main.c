@@ -5,7 +5,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.2"
+#define MH_VERSION "0.6.3"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -137,7 +137,7 @@ static void gone_games(void) {
   const char *R[] = { HOME "/active", UEDIR }; for (int q = 0; q < 2; q++) { DIR *d = opendir(R[q]); struct dirent *e; while (d && (e = readdir(d))) { const char *tid = e->d_name; game g; char p[P], w[P]; if (!okid(tid)) continue; if (getgame(tid, &g)) { snprintf(p, sizeof p, UEDIR "/%s/missing", tid); unlink(p); continue; } snprintf(p, sizeof p, UEDIR "/%s/where", tid); char *t = slurp(p, P - 1, 0); int old4 = strncmp(tid, "PPSA", 4) != 0; if (!t && !old4) continue; snprintf(w, sizeof w, "%s", t ? t : ""); free(t);   /* PS4 games from an earlier version are let go */
       if (old4) ; else if (!NG || !*w || !strncmp(w, ROOTFS "/mnt/", strlen(ROOTFS "/mnt/")) || isdir(w) || isfile(w)) continue;   /* on a drive that may come back, or only hidden */
       if (!old4) { struct stat ms_; snprintf(p, sizeof p, UEDIR "/%s/missing", tid); if (stat(p, &ms_)) { spit(p, "1", 1); missing_soon = 1; continue; } if (time(0) - ms_.st_mtime < MISS_WAIT) { missing_soon = 1; continue; } }
-      own_file(tid, p); t = slurp(p, 8192, 0); if (t) { char *k = strchr(t, '\n'); if (k) { *k++ = 0; k[strcspn(k, "\n")] = 0; if (strstr(t, "/backports/")) rmtree(t); if (*k && isdir(k) && rename(k, t)) {} } unlink(p); free(t); }
+      own_file(tid, p); t = slurp(p, 8192, 0); if (t) { layer_undo(t); own_drop(tid); free(t); }
       mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(tid, &ms[i]); } free(ms); snprintf(p, sizeof p, UEDIR "/%s", tid); rmtree(p); forget_resume(tid); printf("madhouse: %s was deleted, its mods are off\n", tid); }
     if (d) closedir(d); }
 }
@@ -404,7 +404,7 @@ int main(void) {
   rmtree(HOME "/tmp"); static const char *D[] = { HOME "/tmp", HOME "/inbox", HOME "/index", HOME "/mods", HOME "/active", HOME "/covers", 0 }; for (int i = 0; D[i]; i++) mkdirs(D[i]); find_ip();
   { char *b = slurp(BOOTF, 40, 0); long long was = b ? atoll(b) : 0, now = boot_time(); free(b); if (was && now && llabs(was - now) > 600) mark_off("restart", 0); if (isfile(HOME "/tile2") && !isdir(APPDIR)) mark_off("gone", 1); boot_stamp(); }
   pthread_attr_t at; pthread_t th; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 4 << 20); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); pthread_create(&th, &at, worker, 0); jobt j; memset(&j, 0, sizeof j); strcpy(j.act, "scan"); push(j);
-  nx_write(); lock_check(); if (any_wants()) part_save(); tile(); pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, starter, 0); note("MADHOUSE is open.\nUse its icon, or on your phone: http://%s:%d", ip, PORT); pthread_attr_setstacksize(&at, 1 << 20);
+  orphans(); nx_write(); lock_check(); if (any_wants()) part_save(); tile(); pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, starter, 0); note("MADHOUSE is open.\nUse its icon, or on your phone: http://%s:%d", ip, PORT); pthread_attr_setstacksize(&at, 1 << 20);
   while (running) { int s = accept(lfd, 0, 0); if (s < 0) { if (!running) break; if (errno == EINTR || errno == ECONNABORTED) continue; close(lfd); while (running && listen_on()) sleep(1); find_ip(); continue; } if (pthread_create(&th, &at, client, (void *)(intptr_t)s)) close(s); }
   for (int i = 0; i < 100; i++) { pthread_mutex_lock(&GL); int k = busy; pthread_mutex_unlock(&GL); if (!k) break; usleep(100000); } _exit(0);
 }

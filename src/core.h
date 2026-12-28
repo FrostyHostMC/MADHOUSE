@@ -515,6 +515,27 @@ static int pm_update(const char *id, const char *tree, const char *build) {
 /* ShadowMount+ layers backports/<ID> over a game when it starts. The game's files never change.
  * A backport the user already had is kept as the bottom layer and put back on undo. */
 static int own_file(const char *tid, char *o) { return snprintf(o, P, HOME "/active/%s", tid); }
+/* A second copy of that note outside our folder. If the player deletes /data/madhouse while mods are on, the next start
+ * still knows which layers are ours, instead of taking them for the player's own backports and keeping them for good. */
+#define LAYERS ROOTFS "/data/.madhouse-layers"
+static int own_save(const char *tid, const char *t, size_t n) { char p[P]; mkdirs(LAYERS); snprintf(p, sizeof p, LAYERS "/%s", tid); spit(p, t, n); own_file(tid, p); return spit(p, t, n); }
+static void own_drop(const char *tid) { char p[P]; own_file(tid, p); unlink(p); snprintf(p, sizeof p, LAYERS "/%s", tid); unlink(p); rmdir(LAYERS); }
+static int layer_undo(char *t) {                   /* t: "our layer\nthe player's own backport, set aside\n" */
+  char *k = strchr(t, '\n'); if (k) { *k++ = 0; k[strcspn(k, "\n")] = 0; } if (!strstr(t, "/backports/") || strstr(t, "..")) return -1;
+  if (isdir(t)) { char old[P]; char *b = strrchr(t, '/'); snprintf(old, sizeof old, "%.*s/off-old-%s", (int)(b - t), t, b + 1); rmtree(old); if (rename(t, old)) return -1; rmtree(old); }
+  if (k && *k && isdir(k)) { char *b = strrchr(k, '/'); char bk[P]; if (b && !strncmp(b + 1, "off-", 4)) { snprintf(bk, sizeof bk, "%.*s/%s", (int)(b - k), k, b + 5); if (rename(k, bk)) return -1; } } return 0;
+}
+static int ours_cb(const char *full, const char *rel, off_t size, void *u) {   /* names only MADHOUSE gives: something_10_p.pak */
+  (void)full; (void)size; int *n = u; char l[P]; snprintf(l, sizeof l, "%s", base(rel)); lower(l); char *x = strrchr(l, '.'); if (!x || !in(x, ".pak|.utoc|.ucas|.sig")) { n[1]++; return 0; } *x = 0; size_t z = strlen(l); if (z < 6 || strcmp(l + z - 2, "_p")) { n[1]++; return 0; }
+  char *q = l + z - 3; int d = 0; while (q > l && isdigit((uint8_t)*q)) { q--; d++; } if (d < 2 || *q != '_') n[1]++; else n[0]++; return 0;
+}
+static void orphans(void) {
+  DIR *d = opendir(HOME "/active"); struct dirent *e; char p[P], o[P];
+  while (d && (e = readdir(d))) if (okid(e->d_name)) { snprintf(o, sizeof o, LAYERS "/%s", e->d_name); own_file(e->d_name, p); if (!isfile(o)) { size_t n; char *t = slurp(p, 8192, &n); if (t) { mkdirs(LAYERS); spit(o, t, n); free(t); } } } if (d) closedir(d);
+  d = opendir(LAYERS); while (d && (e = readdir(d))) if (okid(e->d_name)) { own_file(e->d_name, p); if (isfile(p)) continue; snprintf(o, sizeof o, LAYERS "/%s", e->d_name); char *t = slurp(o, 8192, 0); if (t && !layer_undo(t)) { unlink(o); printf("madhouse: took a leftover layer off %s\n", e->d_name); } free(t); } if (d) { closedir(d); rmdir(LAYERS); }
+  d = opendir(HB "/backports"); while (d && (e = readdir(d))) if (okid(e->d_name)) { own_file(e->d_name, p); if (isfile(p)) continue; int n[2] = { 0, 0 }; snprintf(p, sizeof p, HB "/backports/%s", e->d_name); if (!isdir(p)) continue; walk(p, "", 0, ours_cb, n);   /* from versions before this one: set aside, never deleted */
+      if (n[0] && !n[1]) { snprintf(o, sizeof o, HB "/backports/off-leftover-%s", e->d_name); if (!isdir(o) && !rename(p, o)) printf("madhouse: set a leftover layer of %s aside\n", e->d_name); } } if (d) closedir(d);
+}
 static int find_backport(const char *dir, const char *tid, char *o) {   /* "PPSA12345" or "PPSA12345 Game Name" */
   snprintf(o, P, "%s/%s", dir, tid); if (isdir(o)) return 1; DIR *d = opendir(dir); struct dirent *e; int r = 0; if (!d) return 0;
   while (!r && (e = readdir(d))) if (!strncmp(e->d_name, tid, 9) && !isalnum((uint8_t)e->d_name[9])) { snprintf(o, P, "%s/%s", dir, e->d_name); r = isdir(o); } closedir(d); return r;
@@ -532,10 +553,10 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   { char *t = slurp(own, 8192, 0); if (t) { char *nl = strchr(t, '\n'); if (nl) { *nl = 0; snprintf(bp, sizeof bp, "%s", t); snprintf(keep, sizeof keep, "%s", nl + 1); keep[strcspn(keep, "\n")] = 0; } snprintf(bdir, sizeof bdir, "%s", bp); char *q = strrchr(bdir, '/'); if (q) *q = 0; free(t); }
     else if (find_backport(bdir, g->id, old)) {   /* the user's own: step aside, stay underneath */
       snprintf(keep, sizeof keep, "%s/off-%s", bdir, base(old)); if (rename(old, keep)) { snprintf(why, wn, "Couldn't move your existing backport aside"); free(ms); return -1; }
-      sb b = { 0 }; sbf(&b, "%s\n%s\n", bp, keep); if (spit(own, b.s, b.n)) { if (rename(keep, old)) {} free(b.s); free(ms); snprintf(why, wn, "Couldn't save my notes"); return -1; } free(b.s); } }
+      sb b = { 0 }; sbf(&b, "%s\n%s\n", bp, keep); if (own_save(g->id, b.s, b.n)) { if (rename(keep, old)) {} free(b.s); free(ms); snprintf(why, wn, "Couldn't save my notes"); return -1; } free(b.s); } }
   snprintf(old, sizeof old, "%s/off-old-%s", bdir, g->id);
   if (!on) {                                     /* back to stock */
-    if (isfile(own)) { if (isdir(bp)) { rmtree(old); if (rename(bp, old)) { snprintf(why, wn, "Couldn't remove the mod layer. Is the game open?"); free(ms); return -1; } } if (keep[0] && isdir(keep)) { char bk[P]; snprintf(bk, sizeof bk, "%s/%s", bdir, base(keep) + 4); if (rename(keep, bk)) {} } unlink(own); rmtree(old); }
+    if (isfile(own)) { if (isdir(bp)) { rmtree(old); if (rename(bp, old)) { snprintf(why, wn, "Couldn't remove the mod layer. Is the game open?"); free(ms); return -1; } } if (keep[0] && isdir(keep)) { char bk[P]; snprintf(bk, sizeof bk, "%s/%s", bdir, base(keep) + 4); if (rename(keep, bk)) {} } own_drop(g->id); rmtree(old); }
     free(ms); return 0;
   }
   gmap *m = map_load(g->id); if (!m) { snprintf(why, wn, "I haven't learned this game's files yet"); free(ms); return -1; }
@@ -562,7 +583,7 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   if (!bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build))) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
   if (!bad && !strcmp(g->src, "pkg")) { int n = 0; walk(build, "", 0, cnt_cb, &n); if (n > 250) { rmtree(build); snprintf(why, wn, "%d files is too many for an installed package (limit 250). A game in folder form has no limit", n); return -1; } }
   if (bad) { rmtree(build); snprintf(why, wn, freegb(HB) < 1 ? "Ran out of space" : "Couldn't copy the mod files"); return -1; }
-  if (!isfile(own)) { snprintf(nowp, sizeof nowp, "%.1000s\n\n", bp); if (spit(own, nowp, strlen(nowp))) { rmtree(build); snprintf(why, wn, "Couldn't save my notes"); return -1; } }
+  if (!isfile(own)) { snprintf(nowp, sizeof nowp, "%.1000s\n\n", bp); if (own_save(g->id, nowp, strlen(nowp))) { rmtree(build); snprintf(why, wn, "Couldn't save my notes"); return -1; } }
   rmtree(old); if (isdir(bp) && rename(bp, old)) { rmtree(build); snprintf(why, wn, "Couldn't swap the mod layer. Is the game open?"); return -1; }
   if (rename(build, bp)) { if (rename(old, bp)) {} snprintf(why, wn, "Couldn't swap the mod layer"); return -1; }
   rmtree(old); return 0;
