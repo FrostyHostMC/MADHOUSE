@@ -13,6 +13,8 @@ double plat_now(void);                       /* seconds, steady */
 void   plat_notify(const char *msg);
 /* Core */
 int  eng_boot(uint8_t *base, const ue_profile *p);   /* blocks until hooked; <0 = refused */
+extern volatile int eng_lifted;                      /* Unreal's own frame cap follows our limit now */
+extern const char *eng_why;                          /* the reason, when it refused */
 void eng_openlog(void);
 void eng_log(const char *fmt, ...) __attribute__((format(printf,1,2)));
 extern const char eng_prelude[]; extern const unsigned eng_prelude_len;

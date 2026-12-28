@@ -16,7 +16,7 @@ static struct {
   uint8_t *base; uint64_t orig[GOT_N]; nop_t nop; out_t can,conf;
   gbuf b[16]; struct{const void*at;uint64_t fmt;uint32_t w,h,dcc;}a[8]; int na;
   uint8_t *mem; int fx,bank; fx_cb cb[2]; uint32_t seq,frames,done,passes; double swapped;
-  int fps,hz120,hz; int handle,game_rate,force; const char *why;
+  int fps,hz120,hz; int handle,game_rate,force,unreal; const char *why;
 } X={.game_rate=-1,.handle=-1,.force=-1,.hz=60,.why="Waiting for the game's first frame"};
 #define LABEL(i) (X.mem+0x2000+(i)*64)
 #define DESC(i) (X.mem+0x4000+(i)*0x400)
@@ -57,7 +57,9 @@ static void inject(void*dcb,int idx){
   memcpy(p,pm,(size_t)n*4); for(long i=n;i<room;i++)p[i]=0x80000000u; X.seq=seq; X.passes++; X.why=c.flags&FXF_HDR?"Running (HDR, colours are close but not exact)":"Running";
 }
 static void apply_rate(void){
-  if(X.handle<0||!X.orig[GOT_RATE])return; int r=X.force; if(X.fps>0){r=(X.hz+X.fps-1)/X.fps-1;if(r<0)r=0;} else if(X.fps<0)r=0; else {r=X.game_rate;if(r<0)return;if(X.hz==120)r=(r+1)*2-1;}
+  if(X.handle<0||!X.orig[GOT_RATE])return; int r=X.force,own=X.game_rate<0?-1:X.hz==120?(X.game_rate+1)*2-1:X.game_rate;
+  if(X.fps>0){r=(X.hz+X.fps-1)/X.fps-1;if(r<0)r=0;} else if(X.fps<0)r=0; else {r=own;if(r<0)return;}
+  if(X.unreal&&X.fps&&!eng_lifted&&(own<0||r<own)){if(own<0)return;r=own;}   /* Unreal still paces itself for its own cap: showing frames faster than that only makes them uneven */
   if(r!=X.force){X.force=r;((rate_t)X.orig[GOT_RATE])(X.handle,r);}
 }
 static void seen(int h,int idx){ if(h>=0&&X.handle<0)X.handle=h; if(idx>=0)X.frames++; }
@@ -92,12 +94,12 @@ static void settings(void){
   eng_log("effects: %d ready%s%s",n,pl.nmiss?", not supported: ":"",pl.miss);
 }
 static void*watcher(void*x){
-  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();}
+  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();} { static int was; if(was!=eng_lifted){was=eng_lifted;apply_rate();} }
     double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; char s[400];int k=snprintf(s,sizeof s,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes); plat_put("files/stats.txt",s,k<(int)sizeof s?k:(int)sizeof s-1); last=f;t=n;} } return 0;
 }
 void gfx_start(uint8_t*base,const ue_profile*p){
   static void*const mine[GOT_N]={(void*)on_flip,(void*)on_reg,(void*)on_attr,(void*)on_rate,(void*)on_cpuflip,(void*)on_unreg};
-  X.base=base; X.nop=(nop_t)plat_sym("libSceAgc.sprx","sceAgcCbNop"); X.can=(out_t)plat_sym("libSceVideoOut.sprx","sceVideoOutIsOutputSupported"); X.conf=(out_t)plat_sym("libSceVideoOut.sprx","sceVideoOutConfigureOutput");
+  X.base=base; X.unreal=p->unreal; X.nop=(nop_t)plat_sym("libSceAgc.sprx","sceAgcCbNop"); X.can=(out_t)plat_sym("libSceVideoOut.sprx","sceVideoOutIsOutputSupported"); X.conf=(out_t)plat_sym("libSceVideoOut.sprx","sceVideoOutConfigureOutput");
   int n=0; settings(); for(int i=GOT_N-1;i>=0;i--){ if(!p->got[i])continue; void**at=(void**)(base+p->got[i]); void*f=plat_sym(i==GOT_FLIP?"libSceAgc.sprx":"libSceVideoOut.sprx",got_name[i]); if(!f)continue;
     if(*at!=f&&*at&&!((uint8_t*)*at>=base&&(uint8_t*)*at<base+p->text)){f=*at;eng_log("%s was already taken by another tool; working on top of it",got_name[i]);}
     X.orig[i]=(uint64_t)f; if(plat_poke(at,(uint64_t)mine[i])||*at!=mine[i]){X.orig[i]=0;eng_log("couldn't listen to %s",got_name[i]);}else n++; }

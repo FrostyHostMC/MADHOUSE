@@ -364,7 +364,7 @@ local function setvars()
   if txt ~= settext then settext = txt; setdone = {}; want = {}
     for l in txt:gmatch("[^\r\n]+") do local n, v = l:match("^cvar%s+([%w_%.]+)=([%w_%.%-%+,]+)%s*$"); if n then want[n:lower()] = { n = n, v = v } end end
     for k, f in pairs(first) do if not want[k] then want[k] = { n = f.n, v = f.v, back = true } end end end
-  if not next(want) then return end
+  if not next(want) then return mh.lifted(false) end
   local w = H.GetWorld(); if not w:IsValid() then return end
   local k = lib("KismetSystemLibrary"); if not k:IsValid() then return end
   for id, x in pairs(want) do
@@ -372,11 +372,12 @@ local function setvars()
     if not (cur and same(cur, x.v)) and (setdone[id] or 0) < 4 then
       if cur and not first[id] and not x.back then first[id] = { n = x.n, v = cur } end
       k:ExecuteConsoleCommand(w, x.n .. " " .. x.v, nil); setdone[id] = (setdone[id] or 0) + 1
-      local after = readvar(k, x.n)
+      local after = readvar(k, x.n); if after and same(after, x.v) then setdone[id] = setdone[id] == 1 and 1 or 2 end   -- it sticks, so set it again whenever the game changes it
       if setdone[id] == 1 or setdone[id] == 4 then mh.log(("setting %s: %s -> %s%s"):format(x.n, tostring(cur), x.v, after == nil and " (this game doesn't have it)" or same(after, x.v) and "" or ", but the game kept " .. after)) end
     end
     if x.back and cur and same(cur, x.v) then want[id] = nil; first[id] = nil end
   end
+  local cap, cur = want["t.maxfps"]; if cap and not cap.back then cur = readvar(k, "t.MaxFPS") end; mh.lifted(cur ~= nil and same(cur, cap.v))
 end
 reg.setvars = setvars
 

@@ -2,6 +2,19 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.7 beta (December 28, 2026)
+
+**Confirmed on a real PS5 (0.6.6)**
+- The in-game part starts in Mafia: The Old Country, counts its frames, and the console stays on when the game closes.
+
+**Fixed**
+- Script mods and Unreal graphics settings stopped at "step 2" in that game. The search for the game's frame clock gave up after one long loading pause, and one pointer changed by the game was enough to refuse it. Both are more forgiving now.
+- Uneven motion with a frame rate limit above the game's own. MADHOUSE showed frames at the new rate before the game's own cap was lifted. It now waits for that, and lifts it again if the game changes its graphics mode.
+- The Picture page says why something didn't start, with a log under **What happened**.
+
+**Known problems**
+- Script mods, effects and Unreal graphics settings are not confirmed on a real PS5 yet, so this part still starts locked.
+
 ## 0.6.6 beta (December 28, 2026)
 
 **Fixed (not confirmed on a real PS5 yet)**

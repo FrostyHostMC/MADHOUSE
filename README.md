@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.6.6_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713)
+![Version](https://img.shields.io/badge/version-0.6.7_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md)
 
@@ -15,7 +15,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-> **This is an early beta.** It has been tried on one console so far. Swapping game files works. Script mods and picture settings are locked off, because that part turned a PS5 off during testing. See [what works](#what-works-right-now) before you install.
+> **This is an early beta.** It has been tried on one console so far. Swapping game files works. Script mods and picture settings start locked, because an older version of that part turned a PS5 off. Since 0.6.6 it has started and closed cleanly on that same console, but it needs more testing. See [what works](#what-works-right-now) before you install.
 
 ## What it does
 

@@ -5,7 +5,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.6"
+#define MH_VERSION "0.6.7"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -309,7 +309,7 @@ static void w_game(int s, const char *tid) {
     sbf(&b, "},\"studied\":%d,\"unreal\":%d,\"fxok\":%d,\"rateok\":%d,\"modlook\":%d,\"stats\":[", k2, k2 && pr.unreal, k2 && pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR], k2 && pr.got[GOT_RATE], isfile(p));
     snprintf(p, sizeof p, UEDIR "/%s/files/stats.txt", tid); struct stat ss; char *t = stat(p, &ss) ? 0 : slurp(p, 1000, 0), *sv; int c = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { if (c++) sbs(&b, ","); sbj(&b, l); } { char p2[P], wy[16] = ""; int nr = 0; snprintf(p2, sizeof p2, HOME "/mods/%s/resume", tid); char *r = slurp(p2, 1 << 16, 0); if (r) { snprintf(wy, sizeof wy, "%.*s", (int)strcspn(r, "\n"), r); for (char *x = r; *x; x++) nr += *x == '\n'; } free(r); sbf(&b, "],\"auto\":%d,\"resume\":%d,\"why\":", is_auto(tid), nr); sbj(&b, wy); } sbf(&b, ",\"live\":%d", t && time(0) - ss.st_mtime < 8); free(t); }
   { char p[P]; snprintf(p, sizeof p, HOME "/mods/%s/waiting", tid); char *t = slurp(p, 1 << 16, 0), *sv; int k3 = 0; sbs(&b, ",\"waiting\":["); for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { char *q = strchr(l, '\t'), *z = q ? strchr(q + 1, '\t') : 0; if (!z) continue; *z = 0; if (k3++) sbs(&b, ","); sbj(&b, q[1] ? q + 1 : base(l)); } free(t); sbf(&b, "],\"readnow\":%d", isfile((snprintf(p, sizeof p, HOME "/mods/%s/told", tid), p))); }
-  { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); char *t = scr_on(tid) ? slurp(p, 500, 0) : 0; { char *w = 0, *r = 0; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); w = slurp(p, 300, 0); if (!w) { snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); if (!isfile(p)) { w = strdup("This part is still experimental and has turned a PS5 off in testing"); sb rb; report(tid, &rb); r = rb.s; } } else { snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); r = slurp(p, 1 << 20, 0); } sbs(&b, ",\"lock\":"); sbj(&b, w ? w : ""); sbs(&b, ",\"report\":"); sbj(&b, r ? r : ""); free(w); free(r); snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); }
+  { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); char *t = scr_on(tid) ? slurp(p, 500, 0) : 0; { char *w = 0, *r = 0; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); w = slurp(p, 300, 0); if (!w) { snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); if (!isfile(p)) { w = strdup("This part is still experimental and has turned a PS5 off in testing"); sb rb; report(tid, &rb); r = rb.s; } } else { snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); r = slurp(p, 1 << 20, 0); } if (!w && t && *t) { sb rb; report(tid, &rb); r = rb.s; } sbs(&b, ",\"lock\":"); sbj(&b, w ? w : ""); sbs(&b, ",\"report\":"); sbj(&b, r ? r : ""); free(w); free(r); snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); }
     sbs(&b, ",\"startmsg\":"); sbj(&b, t ? t : ""); free(t); }
   sbs(&b, "}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
 }

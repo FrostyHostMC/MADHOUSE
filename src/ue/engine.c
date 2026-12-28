@@ -23,6 +23,7 @@ static struct {
   pthread_t tid; int ready;
   lua_State *L; int busy; double t0,limit;
 } G;
+const char *eng_why=""; volatile int eng_lifted;
 static int logged; static double log0;
 void eng_openlog(void){ if(!log0)log0=plat_now(); }
 void eng_log(const char *fmt, ...){
@@ -436,6 +437,7 @@ static void relp(const char*in,char*o,int cap){
   if(!inmods){char*b=strrchr(s,'/');s=b?b+1:s;} int k=snprintf(o,cap,"%s",inmods?"Mods":"files");
   if(inmods)s+=5; char*sv,*st[64];int n=0; for(char*q=strtok_r(s,"/",&sv);q&&n<64;q=strtok_r(0,"/",&sv)){if(!strcmp(q,"."))continue;if(!strcmp(q,"..")){if(n)n--;continue;}st[n++]=q;} for(int i=0;i<n&&k<cap;i++)k+=snprintf(o+k,cap-k,"/%s",st[i]);
 }
+static int l_lifted(lua_State*L){int v=lua_toboolean(L,1);if(v!=eng_lifted)eng_log(v?"the game's own frame cap follows the limit now":"the game set its own frame cap again");eng_lifted=v;return 0;}
 static int l_get(lua_State*L){char r[1100];size_t n;relp(luaL_checkstring(L,1),r,sizeof r);char*d=plat_get(r,&n);if(!d){lua_pushnil(L);return 1;}lua_pushlstring(L,d,n);free(d);return 1;}
 static int l_put(lua_State*L){char r[1100];size_t n;relp(luaL_checkstring(L,1),r,sizeof r);const char*d=luaL_checklstring(L,2,&n);lua_pushboolean(L,!plat_put(r,d,n));return 1;}
 static int l_remove(lua_State*L){char r[1100];relp(luaL_checkstring(L,1),r,sizeof r);return luaL_fileresult(L,!plat_remove(r),r);}
@@ -464,7 +466,7 @@ static int start_lua(void){
   meta(L,MT,(luaL_Reg[]){{"__tostring",t_str},{0,0}},(luaL_Reg[]){{"ToString",t_str},{0,0}});
   meta(L,MR,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"Get",r_get},{"get",r_get},{0,0}});
   lua_settop(L,0);
-  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{0,0}};
+  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"lifted",l_lifted},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{0,0}};
   lua_pushglobaltable(L);luaL_setfuncs(L,g,0);lua_pushinteger(L,0);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindFirstOf");lua_pushinteger(L,1);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindAllOf");lua_pop(L,1);
   luaL_newlib(L,h); lua_setglobal(L,"__mh");
   if(luaL_loadbufferx(L,eng_prelude,eng_prelude_len,"=madhouse","t")){eng_log("engine script: %s",lua_tostring(L,-1));return -1;}
@@ -474,7 +476,8 @@ static int start_lua(void){
 /* ---------- finding a safe once-a-frame moment ---------- */
 #define VN 512
 static void *vt_new[VN+2],**vt_old; static u8*vt_obj; static int vt_n,tick_slot=-1;
-static struct{pthread_t t;int n,bad;double sum,first,last;}sl[VN];
+/* measured in short windows, so a loading screen only costs one window */
+static struct{pthread_t t;int n,good,calls;double sum,first,err;}sl[VN];
 static void frame(void){
   static int st; if(!G.ready||st<0)return;
   if(!st){ G.tid=pthread_self(); G.safe=0; find_libs(); if(!Lb.lib||!Lb.pad||!Lb.toname){eng_log("stopped: Unreal's string library isn't in this game");st=-1;return;}
@@ -484,8 +487,10 @@ static void frame(void){
 __attribute__((used)) void *slot_entry(u64 n,float dt){
   void*go=vt_old[n];
   if(tick_slot<0){ double t=plat_now(); pthread_t me=pthread_self();
-    if(!sl[n].n){sl[n].t=me;sl[n].first=t;} else sl[n].sum+=dt;
-    if(!(dt>0.0002f&&dt<1.0f)||!pthread_equal(sl[n].t,me))sl[n].bad++; sl[n].last=t; __atomic_add_fetch(&sl[n].n,1,__ATOMIC_RELEASE);
+    if(!pthread_equal(sl[n].t,me)){sl[n].t=me;sl[n].n=0;__atomic_store_n(&sl[n].good,0,__ATOMIC_RELEASE);} sl[n].calls++;
+    if(!(dt>0.0002f&&dt<1.0f))sl[n].n=0;
+    else if(!sl[n].n){sl[n].n=1;sl[n].sum=0;sl[n].first=t;}
+    else { sl[n].n++;sl[n].sum+=dt; double w=t-sl[n].first; if(w>=2){ double e=fabs(sl[n].sum/w-1); int g=sl[n].n>=30&&e<0.15; sl[n].err=e; __atomic_store_n(&sl[n].good,g?sl[n].good+1:0,__ATOMIC_RELEASE); sl[n].n=0; } }
   } else if((int)n==tick_slot) frame();
   return go;
 }
@@ -494,19 +499,21 @@ static int hook_frame(u8*o){
   vt_obj=o; vt_old=(void**)PTR(o,0); vt_n=0; while(vt_n<VN&&ok(vt_old+vt_n,8)&&in_text(vt_old[vt_n]))vt_n++; if(vt_n<20)return -1;
   vt_new[0]=vt_old[-2];vt_new[1]=vt_old[-1]; for(int i=0;i<vt_n;i++)vt_new[i+2]=slot_thunks+i*16;
   __atomic_store_n((void**)o,(void*)(vt_new+2),__ATOMIC_RELEASE);
-  for(int tries=0;tries<1200;tries++){ usleep(100000); int best=-1; double err=0.2;
-    for(int i=0;i<vt_n;i++){int n=__atomic_load_n(&sl[i].n,__ATOMIC_ACQUIRE); if(n<60||sl[i].bad)continue; double w=sl[i].last-sl[i].first; if(w<1)continue; double e=fabs(sl[i].sum/w-1); if(e<err){err=e;best=i;}}
+  for(int tries=0;tries<12000;tries++){ usleep(100000); int best=-1; double err=1;
+    for(int i=0;i<vt_n;i++)if(__atomic_load_n(&sl[i].good,__ATOMIC_ACQUIRE)>=2&&sl[i].err<err){err=sl[i].err;best=i;}
+    if(tries==300||tries==1200){int used=0,top=0;for(int i=0;i<vt_n;i++){used+=sl[i].calls>0;if(sl[i].calls>sl[top].calls)top=i;}eng_log("still looking for the frame signal: %d of %d used, busiest %d (%d calls, off by %.0f%%)",used,vt_n,top,sl[top].calls,sl[top].err*100);}
     if(best>=0){ for(int i=0;i<vt_n;i++)if(i!=best)vt_new[i+2]=vt_old[i]; G.ready=1; __atomic_store_n(&tick_slot,best,__ATOMIC_RELEASE); eng_log("frame signal: slot %d of %d, its clock is within %.1f%% of real time",best,vt_n,err*100); return 0; } }
   __atomic_store_n((void**)o,(void*)vt_old,__ATOMIC_RELEASE); return -2;
 }
 int eng_boot(u8*base,const ue_profile*p){
   G.base=base;G.f=*p;G.safe=1;G.t0=plat_now(); if(pipe(G.pipe))return -1; eng_openlog();
-  for(int i=0;i<p->nck;i++) if(!ok(base+p->ck_at[i],8)||PTR(base,p->ck_at[i])!=base+p->ck_to[i]){eng_log("refused: this game isn't the version MADHOUSE studied. In MADHOUSE, turn the mod off and on again.");return -2;}
-  if(!p->unreal){eng_log("this game doesn't use Unreal, so scripts stay off");return -5;}
+  int same=0; for(int i=0;i<p->nck;i++)same+=ok(base+p->ck_at[i],8)&&PTR(base,p->ck_at[i])==base+p->ck_to[i];
+  if(!p->nck||same*4<p->nck*3){eng_log("refused: this game isn't the version MADHOUSE studied");eng_why="it isn't the version MADHOUSE studied. Press Read again on the game's page";return -2;}
+  if(!p->unreal){eng_why="this game doesn't use Unreal";eng_log("this game doesn't use Unreal, so scripts stay off");return -5;}
   int r=-1; for(int t=0;t<600;t++){ if(nobj()>5000&&!(r=probe_layout()))break; usleep(500000); }
-  if(r){eng_log("refused: Unreal's layout couldn't be worked out (step %d)",-r);return -3;}
+  if(r){eng_log("refused: Unreal's layout couldn't be worked out (step %d)",-r);static char w[80];snprintf(w,sizeof w,"Unreal's layout couldn't be worked out (step %d)",-r);eng_why=w;return -3;}
   eng_log("layout: super %x children %x props %x size %x default %x | name %x next %x dim %x flags %x offset %x type %x",G.super,G.children,G.cprops,G.size,G.cdo,G.ffname,G.ffnext,G.dim,G.pflags,G.poff,G.sub);
   u8*ec=slow_find("Engine","Class"),*en=0; for(int t=0;t<1200&&!en;t++){for(int i=0,n=nobj();ec&&i<n;i++){u8*o=obj_at(i);if(o&&!(O_FLAGS(o)&0x30)&&ok(O_CLASS(o),0x80)&&child_of(O_CLASS(o),ec)){en=o;break;}} if(!en)usleep(250000);}
-  if(!en){eng_log("refused: the game's engine object never appeared");return -4;}
-  r=hook_frame(en); if(r)eng_log("refused: no once-a-frame signal was found (%d)",r); return r;
+  if(!en){eng_log("refused: the game's engine object never appeared");eng_why="the game's engine object never appeared";return -4;}
+  r=hook_frame(en); if(r){eng_log("refused: no once-a-frame signal was found (%d)",r);eng_why="the game's frame clock wasn't found";return -6;} return 0;
 }

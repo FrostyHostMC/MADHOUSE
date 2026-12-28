@@ -22,4 +22,6 @@ Only results from a **real PS5** go here. [Send yours in](https://github.com/Fro
 
 | Feature | Firmware | Result | Notes |
 |---|---|---|---|
-| Picture settings | 14.42 | ❌ | The console turned off with only picture settings in use. Locked until fixed |
+| Picture settings start and stop with the game | 14.42 | ✅ | 0.6.6, Mafia: The Old Country. Versions before 0.6.1 could turn the console off |
+| Frame counter | 14.42 | ✅ | 0.6.6. Showed 45 with the limit at 60, and 30 in the game's Quality mode |
+| Frame rate limit above the game's own | 14.42 | ⏳ | Didn't lift Quality mode's 30 in 0.6.6. Changed in 0.6.7 |

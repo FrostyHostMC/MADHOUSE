@@ -64,7 +64,7 @@ static void*engine(void*x){
   if(!p.nck||same*4<p.nck*3){snprintf(m,sizeof m,"This game doesn't match MADHOUSE's notes (%d of %d). In MADHOUSE, press Read again on the game's page.",same,p.nck);tell(m);return 0;}
   eng_openlog(); eng_log("MADHOUSE's part is in the game (%d of %d points match)",same,p.nck); keep_pipe(); pad_find(); if(plat_mtime("files/display.txt")>=0){eng_log("picture and frame rate: starting");gfx_start(base_,&p);eng_log("picture and frame rate: listening");}
   if(plat_mtime("scripts-on")<0)return 0;                 /* nothing here needs the script engine */
-  int r=eng_boot(base_,&p);if(r){snprintf(m,sizeof m,"Script mods are off in this game (step %d).",-r);tell(m);}
+  int r=eng_boot(base_,&p);if(r){snprintf(m,sizeof m,"Script mods and Unreal graphics settings didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}
   return 0;
 }
 int main(void){
