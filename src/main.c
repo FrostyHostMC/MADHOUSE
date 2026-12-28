@@ -5,7 +5,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.3"
+#define MH_VERSION "0.6.4"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -147,10 +147,41 @@ static int reapply(game *g, const char *okmsg) {
   forget_resume(g->id); where_is(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
   if (okmsg) { char a[80] = "", b[120] = ""; if (f) snprintf(a, sizeof a, " %d file%s over the game.", f, f == 1 ? " is layered" : "s are layered"); if (c) snprintf(b, sizeof b, " %d of them %s in two mods, so the lower mod in the list won.", c, c == 1 ? "was" : "were"); char d[150] = ""; int nh = isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini"); if (scr_on(g->id)) { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", g->id); snprintf(d, sizeof d, "%s", !nh ? " It needs nexHEN: load it before you start the game." : isfile(lf) ? " Scripts start with the game. Play once, then look under Buttons." : " It starts with the game. See the Picture tab."); } else if (!f && strstr(okmsg, " is on.")) snprintf(d, sizeof d, " Nothing in it could be used, though."); done(0, "%s%s%s%s", okmsg, a, b, d); } return 0;
 }
+static int game_running(const char *tid);
+static int add_mod(game *g, const char *file, const char *name, const char *src, mod *out, int quiet);
+static void newmsg(const mod *m, game *g);
+/* A game's files are read by themselves: when a mod needs them, when the game is open, and again after a game update. */
+static int stale(const game *g) { if (!g->files) return 1; char p[P]; snprintf(p, sizeof p, HOME "/index/%s.ver", g->id); char *t = slurp(p, 80, 0); int r = t && *g->ver && strcmp(t, g->ver); if (!t && *g->ver) spit(p, g->ver, strlen(g->ver)); free(t); return r; }
+static int learn_now(game *g) {                    /* 0 when the files are known and fresh */
+  if (!stale(g)) return 0; int had = g->files > 0;
+  if (had && strcmp(g->src, "folder")) { mod *ms; int n = mods_of(g->id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on; free(ms); if (on) return 0; }   /* with mods on, an open game shows our files as its own */
+  if (learn(g)) return had ? 0 : -1; getgame(g->id, g); char p[P]; snprintf(p, sizeof p, HOME "/index/%s.ver", g->id); spit(p, g->ver, strlen(g->ver));
+  if (had) { mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) if (!replan(g, &ms[i])) mod_save(g->id, &ms[i]); free(ms); } return 0;
+}
+/* The game can't be read yet: keep the mod in the inbox and finish the job once the game has been opened */
+static void park(const game *g, const char *file, const char *name, const char *src) {
+  char f[P], p[P]; snprintf(f, sizeof f, "%s", file); if (!strncmp(f, HOME "/tmp/", strlen(HOME "/tmp/"))) { mkdirs(HOME "/inbox"); snprintf(p, sizeof p, HOME "/inbox/%.200s", base(f)); for (int i = 2; isfile(p) && i < 99; i++) snprintf(p, sizeof p, HOME "/inbox/%d %.200s", i, base(f)); if (rename(f, p)) { if (copyfile(f, p)) return; unlink(f); } snprintf(f, sizeof f, "%s", p); }
+  snprintf(p, sizeof p, HOME "/mods/%s", g->id); mkdirs(p); snprintf(p, sizeof p, HOME "/mods/%s/waiting", g->id); size_t n = 0; char *t = slurp(p, 1 << 16, &n); sb b = { 0 }; if (t) sbn(&b, t, n); char l[P]; snprintf(l, sizeof l, "%.1000s\t", f); if (!t || !strstr(t, l)) sbf(&b, "%.1000s\t%.199s\t%.399s\n", f, name, src); spit(p, b.s, b.n); free(b.s); free(t);
+  char s[200]; snprintf(s, sizeof s, "%.199s", *name ? name : base(f)); if (arch_name(s)) s[strlen(s) - strlen(ext(s))] = 0; done(0, "%s is saved. Start %s once, then close it, and the mod goes on by itself.", s, g->name);
+}
+static void unpark(game *g) {                      /* act "waiting" */
+  char p[P]; snprintf(p, sizeof p, HOME "/mods/%s/waiting", g->id); if (!isfile(p) || learn_now(g)) return; getgame(g->id, g);
+  if (game_running(g->id)) { char q[P]; snprintf(q, sizeof q, HOME "/mods/%s/told", g->id); if (!isfile(q)) { spit(q, "1", 1); note("MADHOUSE has read %s. Close the game and your mod goes on.", g->name); done(0, "I've read %s. Close it and your mod goes on by itself.", g->name); } return; }
+  char *t = slurp(p, 1 << 16, 0), *sv; unlink(p); snprintf(p, sizeof p, HOME "/mods/%s/told", g->id); unlink(p); int k = 0; mod last; memset(&last, 0, sizeof last);
+  for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { char *a = strchr(l, '\t'), *c = a ? strchr(a + 1, '\t') : 0; if (!c) continue; *a = *c = 0; if (!isfile(l)) continue; mod x; if (!add_mod(g, l, a + 1, c + 1, &x, 0)) { last = x; k++; } }
+  free(t); if (k) { newmsg(&last, g); note(k == 1 ? "%s is ready in %s." : "%s and more are ready in %s.", last.name, g->name); }
+}
+static void waiting_look(void) {                   /* every few seconds */
+  pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); if (k) return; static game a[MAXG]; pthread_mutex_lock(&GL); int n = NG; memcpy(a, GM, sizeof a); pthread_mutex_unlock(&GL);
+  for (int i = 0; i < n; i++) { char p[P], r[P]; snprintf(p, sizeof p, HOME "/mods/%s/waiting", a[i].id); int w = isfile(p); if (!w && !strcmp(a[i].src, "folder")) continue; int st = stale(&a[i]); if (st) { find_tree(&a[i], r); if (!r[0]) continue; } else if (!w) continue;
+    if (w && !st && game_running(a[i].id)) { snprintf(p, sizeof p, HOME "/mods/%s/told", a[i].id); if (isfile(p)) continue; }
+    static char tried[MAXG][16]; static int nt; if (st && !w) { int seen = 0; for (int q = 0; q < nt; q++) seen |= !strcmp(tried[q], a[i].id); if (seen) continue; if (nt < MAXG) strcpy(tried[nt++], a[i].id); }
+    jobt o; memset(&o, 0, sizeof o); strcpy(o.act, w ? "waiting" : "learnq"); strcpy(o.tid, a[i].id); push(o); return; }
+}
 static int add_mod(game *g, const char *file, const char *name, const char *src, mod *out, int quiet) {
   mod m; memset(&m, 0, sizeof m); struct timeval tv; gettimeofday(&tv, 0); snprintf(m.id, sizeof m.id, "m%lx%05lx", (long)tv.tv_sec, (long)tv.tv_usec); snprintf(m.name, sizeof m.name, "%s", *name ? name : base(file));
   if (arch_name(m.name)) m.name[strlen(m.name) - strlen(ext(m.name))] = 0; snprintf(m.src, sizeof m.src, "%s", src); struct stat st; m.size = stat(file, &st) ? 0 : st.st_size;
-  char d[P], err[200], t[P]; if (!g->files) { if (learn(g)) { done(1, "I can't see inside %s yet. Start the game once, press the PS button, then tap Learn files.", g->name); return -1; } getgame(g->id, g); }
+  char d[P], err[200], t[P]; if (learn_now(g)) { done(1, "I can't see inside %s yet. Start the game once, close it, then try again.", g->name); return -1; }
   job(-1, "Checking %s", m.name); m.crc = crcfile(file); mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) { if (ms[i].order >= m.order) m.order = ms[i].order + 1; if (ms[i].crc == m.crc && ms[i].size == m.size && !quiet) { done(1, "You already added this mod: %s", ms[i].name); free(ms); return -1; } } free(ms);
   moddir(d, g->id, m.id, "files"); mkdirs(d);
   if (arch_name(file)) { if (unpack(file, d, err, sizeof err) < 0) { moddir(t, g->id, m.id, ""); rmtree(t); done(1, "%s: %s", m.name, err); return -1; } unpack_nested(d); }
@@ -181,14 +212,16 @@ static void run_job(jobt *j) {
   if (!strcmp(j->act, "learn")) {
     mod *ms; int n = mods_of(g.id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on;
     if (on && strcmp(g.src, "folder")) { free(ms); done(1, "Turn the mods off first, so I read the original files."); return; }
-    if (learn(&g)) done(1, "I can't see inside %s yet. Start the game once, press the PS button, then tap Learn files.", g.name); else { getgame(g.id, &g); for (int i = 0; i < n; i++) { replan(&g, &ms[i]); mod_save(g.id, &ms[i]); } done(0, "Learned %s: %d files, %s engine.", g.name, g.files, g.engine); } free(ms);
+    if (learn(&g)) done(1, "I can't see inside %s right now. Start the game and I'll read it by myself.", g.name); else { getgame(g.id, &g); snprintf(p, sizeof p, HOME "/index/%s.ver", g.id); spit(p, g.ver, strlen(g.ver)); for (int i = 0; i < n; i++) { replan(&g, &ms[i]); mod_save(g.id, &ms[i]); } done(0, "Read %s: %d files, %s engine.", g.name, g.files, g.engine); } free(ms);
   } else if (!strcmp(j->act, "file")) {            /* a = path, mid[0] = 't' when it's a temporary upload */
-    if (!add_mod(&g, j->a, j->name, "", &m, 0)) newmsg(&m, &g); if (j->mid[0] == 't') unlink(j->a);
+    if (learn_now(&g)) { park(&g, j->a, j->name, ""); return; } if (!add_mod(&g, j->a, j->name, "", &m, 0)) newmsg(&m, &g); if (j->mid[0] == 't') unlink(j->a);
+  } else if (!strcmp(j->act, "waiting")) { unpark(&g);
+  } else if (!strcmp(j->act, "learnq")) { learn_now(&g);
   } else if (!strcmp(j->act, "url")) {
     char nm[200]; snprintf(nm, sizeof nm, "%s", j->name); for (char *c = nm; *c; c++) if (*c == '/' || (uint8_t)*c < 32) *c = '_'; snprintf(p, sizeof p, HOME "/tmp/%.180s", *nm ? nm : "download.zip"); job(-1, "Downloading %s", j->name);
     if (fetch(j->a, 0, p, j->size, err, sizeof err)) { unlink(p); done(1, "%s", err); return; } struct stat st; if (j->size > 0 && !stat(p, &st) && (double)st.st_size != j->size) { unlink(p); done(1, "The download came out the wrong size, so I threw it away. Try again."); return; }
     if (!arch_name(p)) { int f = open(p, O_RDONLY); char h[6] = ""; if (f >= 0) { if (read(f, h, 6) < 0) h[0] = 0; close(f); } const char *x = !memcmp(h, "PK", 2) ? ".zip" : !memcmp(h, "7z", 2) ? ".7z" : !memcmp(h, "Rar", 3) ? ".rar" : ""; char q[P + 8]; snprintf(q, sizeof q, "%s%s", p, x); if (*x && !rename(p, q)) snprintf(p, sizeof p, "%.*s", P - 1, q); }
-    if (!add_mod(&g, p, j->name, j->a, &m, 0)) newmsg(&m, &g); unlink(p);
+    if (learn_now(&g)) { park(&g, p, j->name, j->a); return; } if (!add_mod(&g, p, j->name, j->a, &m, 0)) newmsg(&m, &g); unlink(p);
   } else if (!strcmp(j->act, "mod")) {
     if (!mod_load(g.id, j->mid, &m)) return; int was = m.on;
     if (!strcmp(j->a, "on") || !strcmp(j->a, "off")) { m.on = j->a[1] == 'n'; mod_save(g.id, &m); if (reapply(&g, m.on ? "Mod on." : "Mod off.")) { m.on = was; mod_save(g.id, &m); } }
@@ -210,7 +243,7 @@ static void run_job(jobt *j) {
     int wipe = j->act[0] == 'w'; forget_resume(g.id); char ds[P]; snprintf(ds, sizeof ds, UEDIR "/%s/display.set", g.id); unlink(ds); scr_refresh(g.id, ds, sizeof ds);
     mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(g.id, &ms[i]); }
     if (reapply(&g, wipe ? 0 : n ? "Everything is off. Your mods are still in the list." : "The game is original.") || !wipe) { free(ms); return; }
-    for (int i = 0; i < n; i++) mod_erase(g.id, &ms[i]); free(ms); snprintf(p, sizeof p, HOME "/mods/%s", g.id); rmtree(p);
+    for (int i = 0; i < n; i++) mod_erase(g.id, &ms[i]); free(ms); snprintf(p, sizeof p, HOME "/mods/%s/waiting", g.id); { char *t = slurp(p, 1 << 16, 0), *sv; for (char *l2 = t ? strtok_r(t, "\n", &sv) : 0; l2; l2 = strtok_r(0, "\n", &sv)) { l2[strcspn(l2, "\t")] = 0; if (!strncmp(l2, HOME "/inbox/", strlen(HOME "/inbox/")) && !strstr(l2, "..")) unlink(l2); } free(t); } snprintf(p, sizeof p, HOME "/mods/%s", g.id); rmtree(p);
     char lk[P], rp[P]; snprintf(p, sizeof p, UEDIR "/%s", g.id); snprintf(lk, sizeof lk, "%s/locked", p); snprintf(rp, sizeof rp, "%s/report.txt", p); char *l = slurp(lk, 400, 0), *r = slurp(rp, 1 << 20, 0); rmtree(p); if (l) { mkdirs(p); chmod(p, 0777); hard_copy(lk, l); if (r) hard_copy(rp, r); } free(l); free(r);   /* the safety lock stays */
     done(0, "%d mod%s deleted. %s is original again.", n, n == 1 ? "" : "s", g.name);
   } else if (!strcmp(j->act, "roll")) {            /* the staff: mods that crashed before come up less */
@@ -269,6 +302,7 @@ static void w_game(int s, const char *tid) {
   { disp d; disp_load(tid, &d); ue_profile pr; int k2 = !prof_load(tid, &pr); sbs(&b, ",\"display\":{"); for (int i = 0, c = 0; i < NDK; i++) if (d.v[i][0]) sbf(&b, "%s\"%s\":\"%s\"", c++ ? "," : "", DK[i].k, d.v[i]); char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/preset-mod.ini", tid);
     sbf(&b, "},\"studied\":%d,\"unreal\":%d,\"fxok\":%d,\"rateok\":%d,\"modlook\":%d,\"stats\":[", k2, k2 && pr.unreal, k2 && pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR], k2 && pr.got[GOT_RATE], isfile(p));
     snprintf(p, sizeof p, UEDIR "/%s/files/stats.txt", tid); struct stat ss; char *t = stat(p, &ss) ? 0 : slurp(p, 1000, 0), *sv; int c = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { if (c++) sbs(&b, ","); sbj(&b, l); } { char p2[P], wy[16] = ""; int nr = 0; snprintf(p2, sizeof p2, HOME "/mods/%s/resume", tid); char *r = slurp(p2, 1 << 16, 0); if (r) { snprintf(wy, sizeof wy, "%.*s", (int)strcspn(r, "\n"), r); for (char *x = r; *x; x++) nr += *x == '\n'; } free(r); sbf(&b, "],\"auto\":%d,\"resume\":%d,\"why\":", is_auto(tid), nr); sbj(&b, wy); } sbf(&b, ",\"live\":%d", t && time(0) - ss.st_mtime < 8); free(t); }
+  { char p[P]; snprintf(p, sizeof p, HOME "/mods/%s/waiting", tid); char *t = slurp(p, 1 << 16, 0), *sv; int k3 = 0; sbs(&b, ",\"waiting\":["); for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { char *q = strchr(l, '\t'), *z = q ? strchr(q + 1, '\t') : 0; if (!z) continue; *z = 0; if (k3++) sbs(&b, ","); sbj(&b, q[1] ? q + 1 : base(l)); } free(t); sbf(&b, "],\"readnow\":%d", isfile((snprintf(p, sizeof p, HOME "/mods/%s/told", tid), p))); }
   { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); char *t = scr_on(tid) ? slurp(p, 500, 0) : 0; { char *w = 0, *r = 0; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); w = slurp(p, 300, 0); if (!w) { snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); if (!isfile(p)) { w = strdup("This part is still experimental and has turned a PS5 off in testing"); sb rb; report(tid, &rb); r = rb.s; } } else { snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); r = slurp(p, 1 << 20, 0); } sbs(&b, ",\"lock\":"); sbj(&b, w ? w : ""); sbs(&b, ",\"report\":"); sbj(&b, r ? r : ""); free(w); free(r); snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); }
     sbs(&b, ",\"startmsg\":"); sbj(&b, t ? t : ""); free(t); }
   sbs(&b, "}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
@@ -394,6 +428,7 @@ static void *lookout(void *u) {                    /* restarts, and MADHOUSE its
     { static const char *W[] = { HB, ROOTFS "/user/app", ROOTFS "/data/etaHEN/games" }; struct stat ws; sum = 0; for (int i = 0; i < 3; i++) if (!stat(W[i], &ws)) sum = sum * 31 + (long long)ws.st_mtime + (long long)ws.st_nlink;   /* a game came or went: look again once it's quiet */
       if (seen == -1) seen = sum; else if (sum != seen) { seen = sum; calm = 3; } else if (calm && !--calm) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "scan"); strcpy(o.a, "q"); push(o); } }
     if (why && mark_off("gone", 1)) { note("%s, so all mods are being turned off.", why); t = 12; }
+    waiting_look();
     if (missing_soon && t % 12 == 0) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "scan"); strcpy(o.a, "q"); push(o); }
     if (t % 12 == 0 && due(0)) { pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); if (!k) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); push(o); } } }
   return 0;

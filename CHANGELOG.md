@@ -2,6 +2,16 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.4 beta (December 28, 2026)
+
+**Changed**
+- Reading a game's files is fully automatic, so the **Learn files** button is gone. If a game has to be opened first, MADHOUSE keeps your mod, reads the game when you start it, and adds the mod after you close it.
+- Files are read again after a game update.
+- A small **Read again** button is at the bottom of each game's page, in case you ever need it.
+
+**Known problems**
+- Picture settings and script mods stay locked until the shutoff fix from 0.6.1 is confirmed on a real PS5.
+
 ## 0.6.3 beta (December 28, 2026)
 
 **Fixed**

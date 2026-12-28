@@ -76,6 +76,7 @@ static void lock_check(void) {                    /* at start: did the last try 
     if (isfile(UEDIR "/started") || isfile(HOME "/madhouse-ue.elf")) { DIR *d = opendir(UEDIR); struct dirent *e; while (d && (e = readdir(d))) { char f[P]; snprintf(f, sizeof f, UEDIR "/%s/profile.txt", e->d_name); if (okid(e->d_name) && isfile(f)) lock_game(e->d_name, "The last version of MADHOUSE could turn the PS5 off"); } if (d) closedir(d); }
     mkdirs(UEDIR); chmod(UEDIR, 0777); hard(UEDIR "/guard", "1", 0); }
 }
+static int game_running(const char *tid) { static int ps[2048]; static pthread_mutex_t ml = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&ml); int n = proc_all(ps, 2048), r = 0; for (int i = 0; i < n && !r; i++) { char t[16] = ""; r = proc_tid(ps[i], t) && !strcmp(t, tid); } pthread_mutex_unlock(&ml); return r; }
 static int wants(const char *tid) { if (locked(tid)) return 0; char p[P]; snprintf(p, sizeof p, UEDIR "/%s/on", tid); return isfile(p); }
 static int any_wants(void) { DIR *d = opendir(UEDIR); struct dirent *e; int r = 0; while (d && !r && (e = readdir(d))) r = okid(e->d_name) && wants(e->d_name); if (d) closedir(d); return r; }
 static void start_in(int pid, const char *tid) {
