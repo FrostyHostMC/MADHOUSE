@@ -1,0 +1,161 @@
+#include "uefind.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+
+const char *const got_name[GOT_N]={"sceAgcDcbSetFlip","sceVideoOutRegisterBuffers2","sceVideoOutSetBufferAttribute2","sceVideoOutSetFlipRate","sceVideoOutSubmitFlip","sceVideoOutUnregisterBuffers"};
+static const char *const got_nid[GOT_N]={"YUeqkyT7mEQ","rKBUtgRrtbk","PjS5uASwcV8","CBiu4mCE1DA","U46NwOiJpys","N5KDtkIjjJ4"};
+typedef struct { uint64_t va, fs, ms, fo; uint32_t type, fl; } seg;
+typedef struct { uint64_t key; int n; } tally;
+typedef struct { tally *t; int cap; } votes;
+
+static uint16_t r16(const uint8_t *p){uint16_t v;memcpy(&v,p,2);return v;}
+static uint32_t r32(const uint8_t *p){uint32_t v;memcpy(&v,p,4);return v;}
+static uint64_t r64(const uint8_t *p){uint64_t v;memcpy(&v,p,8);return v;}
+
+static int vinit(votes *v,int cap){v->cap=cap;v->t=calloc(cap,sizeof *v->t);return v->t?0:-1;}
+static void vote(votes *v,uint64_t k){
+  uint32_t h=(uint32_t)((k*0x9E3779B97F4A7C15ull)>>40)%v->cap;
+  for(int i=0;i<v->cap;i++,h=(h+1)%v->cap){
+    if(!v->t[h].n){v->t[h].key=k;v->t[h].n=1;return;}
+    if(v->t[h].key==k){v->t[h].n++;return;}
+  }
+}
+static void top2(votes *v,tally *a,tally *b){
+  memset(a,0,sizeof*a);memset(b,0,sizeof*b);
+  for(int i=0;i<v->cap;i++){tally*t=&v->t[i];if(t->n>a->n){*b=*a;*a=*t;}else if(t->n>b->n)*b=*t;}
+}
+static int rd(int fd,uint64_t off,void *dst,uint64_t n){
+  uint8_t*d=dst;
+  while(n){ssize_t k=pread(fd,d,n>8<<20?8<<20:n,off);if(k<=0)return -1;d+=k;off+=k;n-=k;}
+  return 0;
+}
+
+/* test  [r+X+1],0x04 and [r+X+2],0x40 (native? has out params?) is how the
+ * dispatcher reads a function's flags; then it calls through [r+Y] */
+static int looks_dispatch(const uint8_t *t,uint64_t tn,uint64_t f,int *flags,int *func){
+  uint64_t e=f+0x900<tn?f+0x900:tn; uint8_t nat[0x200]={0},out[0x200]={0}; int call=0;
+  for(uint64_t i=f;i+11<e;i++){
+    const uint8_t*p=t+i;
+    if((p[0]==0xF6||p[0]==0xF7)&&(p[1]&0xF8)==0x80&&(p[1]&7)!=4){
+      uint32_t d=r32(p+2);
+      if(d>=0x80&&d<0x100){
+        if(p[0]==0xF6){ if(p[6]==4&&d) nat[d-1]=1; if(p[6]==0x40&&d>1) out[d-2]=1; }
+        else { uint32_t m=r32(p+6); if(m==0x400) nat[d]=1; if(m==0x400000) out[d]=1; }
+      }
+    }
+    if(p[0]==0xFF&&(p[1]&0xF8)==0x90&&(p[1]&7)!=4){uint32_t d=r32(p+2);if(d>=0x98&&d<0x140&&!(d&7))call=d;}
+    if(p[0]==0x41&&p[1]==0xFF&&(p[2]&0xF8)==0x90&&(p[2]&7)!=4){uint32_t d=r32(p+3);if(d>=0x98&&d<0x140&&!(d&7))call=d;}
+  }
+  for(int x=0x80;x<0xF0;x+=4) if(nat[x]&&out[x]&&call>x){*flags=x;*func=call;return 1;}
+  return 0;
+}
+
+static int fo_of(const seg*l,int n,uint64_t va,uint64_t*o){
+  for(int i=0;i<n;i++)if(va>=l[i].va&&va<l[i].va+l[i].fs){*o=l[i].fo+va-l[i].va;return 1;}
+  return 0;
+}
+#define FAIL(...) do{snprintf(err,errn,__VA_ARGS__);goto done;}while(0)
+int ue_find(const char *path,ue_profile *o,char *err,int errn){
+  int fd=open(path,O_RDONLY),rc=-1; uint8_t *text=0,*dyn=0,*rel=0; uint64_t *ptr=0; votes A={0},N={0},F={0},P={0};
+  memset(o,0,sizeof*o); err[0]=0;
+  if(fd<0) FAIL("the game's eboot.bin can't be opened");
+  uint8_t h[0x1000]; if(rd(fd,0,h,sizeof h)) FAIL("eboot.bin is too small");
+  uint64_t eh=0; int selfn=0;
+  if(memcmp(h,"\x7f""ELF",4)){ selfn=r16(h+0x18); eh=0x20+(uint64_t)selfn*32;
+    if(selfn>64||eh+0x40>sizeof h||memcmp(h+eh,"\x7f""ELF",4)) FAIL("eboot.bin isn't a PS5 program MADHOUSE can read"); }
+  uint64_t pho=r64(h+eh+0x20); int pn=r16(h+eh+0x38); seg s[40]; if(pn>40)pn=40;
+  if(eh+pho+pn*56>sizeof h) FAIL("eboot.bin has an unexpected header");
+  for(int i=0;i<pn;i++){const uint8_t*q=h+eh+pho+i*56; s[i]=(seg){r64(q+16),r64(q+32),r64(q+40),r64(q+8),r32(q),r32(q+4)};
+    if(selfn){int ok=0; for(int k=0;k<selfn;k++){const uint8_t*z=h+0x20+k*32;uint64_t pr=r64(z);
+      if((pr&0x800)&&((pr>>20)&0xfff)==(uint64_t)i){ if(pr&0xA&&s[i].type==1) FAIL("eboot.bin is still encrypted or packed; this needs a decrypted copy"); s[i].fo=r64(z+8);ok=1;break;}}
+      if(!ok&&s[i].type!=1)s[i].fo=~0ull; } }
+  seg *tx=0,*dy=0; uint64_t wlo=~0ull,whi=0; int nload=0; seg ld[8];
+  for(int i=0;i<pn;i++){ if(s[i].type==1&&nload<8){ld[nload++]=s[i]; if(!tx&&(s[i].fl&1))tx=&s[i]; if(s[i].fl&2){if(s[i].va<wlo)wlo=s[i].va;if(s[i].va+s[i].ms>whi)whi=s[i].va+s[i].ms;}} if(s[i].type==2)dy=&s[i]; }
+  if(!tx||!dy||!whi) FAIL("eboot.bin has no code to study");
+  { struct stat z; if(fstat(fd,&z)) FAIL("the game's eboot.bin can't be read"); uint64_t mx=(uint64_t)z.st_size;
+    if(tx->va||tx->fs>mx||dy->fs>1<<20||whi<wlo||whi-wlo>1ull<<30) FAIL("eboot.bin has an unexpected layout"); }
+#define FO(VA,out) fo_of(ld,nload,(VA),&(out))
+  uint64_t dfo; if(dy->fo==~0ull){ if(!FO(dy->va,dfo)) FAIL("no link table"); } else dfo=dy->fo;
+  dyn=malloc(dy->fs); if(!dyn||rd(fd,dfo,dyn,dy->fs)) FAIL("couldn't read the link table");
+  uint64_t ra=0,rn=0,ja=0,jn=0,sy=0,sr=0; for(uint64_t i=0;i+16<=dy->fs;i+=16){uint64_t t=r64(dyn+i),v=r64(dyn+i+8); if(t==7)ra=v; if(t==8)rn=v; if(t==0x17)ja=v; if(t==2)jn=v; if(t==6)sy=v; if(t==5)sr=v;}
+  uint64_t rfo; if(!ra||!rn||rn>1ull<<30||!FO(ra,rfo)) FAIL("the game has no relocation list to read");
+  /* 0. which system calls the game uses, and where it keeps their addresses */
+  for(int pass=0;pass<2;pass++){ uint64_t a=pass?ra:ja,n=pass?rn:jn,fo,f1,f2; if(!a||!n||n>1ull<<30||!FO(a,fo)||!sy||!sr||!FO(sy,f1)||!FO(sr,f2))continue; uint8_t*q=malloc(24*4096);if(!q)break;
+    for(uint64_t at=0;at<n;){uint64_t z=n-at;if(z>24*4096)z=24*4096;if(rd(fd,fo+at,q,z))break; for(uint64_t k=0;k+24<=z;k+=24){uint64_t w=r64(q+k),i=r64(q+k+8);uint32_t t=(uint32_t)i;if(t!=7&&t!=6)continue; uint8_t e[4];char nm[16]; if((i>>32)>1u<<20||rd(fd,f1+(i>>32)*24,e,4)||rd(fd,f2+r32(e),nm,12))continue; for(int g=0;g<GOT_N;g++)if(!memcmp(nm,got_nid[g],11)&&nm[11]=='#'&&!o->got[g]&&w>=wlo&&w+8<=whi)o->got[g]=w;} at+=z;} free(q);}
+  uint64_t tn=tx->fs; text=malloc(tn+64); if(!text) FAIL("not enough free memory"); memset(text+tn,0,64);
+  if(rd(fd,tx->fo,text,tn)) FAIL("couldn't read the game's code");
+
+  uint64_t cells=(whi-wlo)/8+1; ptr=calloc(cells,8); if(!ptr) FAIL("not enough free memory");
+  rel=malloc(24*65536); if(!rel) FAIL("not enough free memory");
+  for(uint64_t at=0;at<rn;){uint64_t n=rn-at;if(n>24*65536)n=24*65536;if(rd(fd,rfo+at,rel,n))FAIL("couldn't read the relocation list");
+    for(uint64_t k=0;k+24<=n;k+=24){uint64_t w=r64(rel+k),i=r64(rel+k+8),v=r64(rel+k+16); if((uint32_t)i==8&&w>=wlo&&w<whi&&!(w&7)&&v&&v<tn)ptr[(w-wlo)/8]=v;} at+=n;}
+  /* a few pointers the running game must agree with, so a different version is refused */
+  for(uint64_t i=cells/7;i<cells&&o->nck<8;i++) if(ptr[i]){o->ck_at[o->nck]=wlo+i*8;o->ck_to[o->nck++]=ptr[i];i+=cells/11;}
+  o->text=tn; if(!o->nck) FAIL("eboot.bin has nothing to recognise it by"); rc=0;
+  /* 1. object list and names: count what the code itself does */
+  if(vinit(&A,1<<18)||vinit(&N,1<<16)||vinit(&F,1<<20)) FAIL("not enough free memory");
+  for(uint64_t i=0;i+64<tn;i++){
+    const uint8_t*p=text+i;
+    if((p[0]==0x48||p[0]==0x4C)&&(p[2]&0xC7)==5){
+      uint64_t g=i+7+(int64_t)(int32_t)r32(p+3);
+      if(p[1]==0x8B&&g>=wlo&&g<whi&&!(g&7)){            /* load list; chunk=list[i>>16]; item=chunk+i*size */
+        int hit=0,st=0;
+        for(int k=7;k<44;k++){const uint8_t*w=p+k;
+          if(!hit&&(w[0]&0xF8)==0x48&&w[1]==0x8B&&(w[2]&0xC7)==4&&w[3]>=0xC0) hit=1;
+          if(!st&&(w[0]&0xF8)==0x48&&w[1]==0x8D&&(w[2]&7)==4&&w[2]<0xC0){int b=w[3]&7,x=(w[3]>>3)&7,sc=w[3]>>6; if(b==x){ if(sc==2)st=20; else if(sc==1)st=24; }}
+          if(!st&&(w[0]&0xF8)==0x48&&w[1]==0xC1&&(w[2]&0xF8)==0xE0&&w[3]==5)st=32; }
+        if(hit&&st) vote(&A,g<<8|st);
+      } else if(p[1]==0x8D&&g>=wlo&&g<whi&&i>=16){      /* block=pool[id>>16]; then a 16-bit header */
+        const uint8_t*w=p-16; int d=0,sh=0,z=0;
+        for(int k=0;k<60;k++){
+          if(!d&&(w[k]&0xF8)==0x48&&w[k+1]==0x8B&&(w[k+2]&0xC7)==0x44&&w[k+3]>=0xC0&&w[k+4]<0x80)d=w[k+4]+1;
+          if(w[k]==0xC1&&(w[k+1]&0xF8)==0xE8&&w[k+2]==0x10)sh=1;
+          if(w[k]==0x0F&&w[k+1]==0xB7)z=1; }
+        if(d&&sh&&z) vote(&N,g<<8|(d-1));
+      }
+    }
+    if(p[0]==0x48&&p[1]==0x85&&p[2]==0xFF&&p[3]==0x74&&p[4]==5&&p[5]==0xE8){uint64_t g=i+10+(int64_t)(int32_t)r32(p+6); if(g<tn)vote(&F,g);}
+  }
+  tally a,b; top2(&A,&a,&b); o->items=a.key>>8;o->stride=a.key&255;o->items_v=a.n;o->items_v2=b.n;
+  top2(&N,&a,&b); o->names=a.key>>8;o->nblk=a.key&255;o->names_v=a.n;o->names_v2=b.n;
+  top2(&F,&a,&b); o->fmem_free=a.key;o->free_v=a.n;o->free_v2=b.n;
+  if(o->items_v<40||o->items_v<o->items_v2*3) FAIL("this doesn't look like an Unreal Engine game");
+  if(o->names_v<4||o->names_v<o->names_v2*3) FAIL("Unreal's name table wasn't clear in this game");
+
+  /* 2. the event dispatcher: the one virtual nearly every object class shares */
+  if(vinit(&P,1<<18)) FAIL("not enough free memory");
+  int ntab=0; for(uint64_t i=0;i<cells;){ if(!ptr[i]){i++;continue;} uint64_t j=i;while(j<cells&&ptr[j])j++;
+    if(j-i>=70){ntab++;for(uint64_t k=40;k<j-i&&k<140;k++)vote(&P,ptr[i+k]<<8|k);} i=j; }
+  int best=0,fl,fn;
+  for(int i=0;i<P.cap;i++){tally*t=&P.t[i]; if(t->n>best&&t->n*10>ntab&&looks_dispatch(text,tn,t->key>>8,&fl,&fn)){best=t->n;o->pe_slot=t->key&255;o->fflags=fl;o->func=fn;o->pe_v=best;}}
+  if(!best) FAIL("Unreal's event dispatcher wasn't found in this game");
+  o->unreal=1;
+
+done:
+  if(fd>=0) close(fd);
+  free(text);free(dyn);free(rel);free(ptr);free(A.t);free(N.t);free(F.t);free(P.t); return rc;
+}
+int ue_profile_write(const char*path,const ue_profile*p){
+  FILE*f=fopen(path,"w"); if(!f)return -1;
+  fprintf(f,"madhouse-ue 2\nunreal %d\ntext %llx\nitems %llx\nstride %d\nnames %llx\nnblk %d\nfree %llx\npe %d\nfflags %d\nfunc %d\n",p->unreal,(unsigned long long)p->text,(unsigned long long)p->items,p->stride,(unsigned long long)p->names,p->nblk,(unsigned long long)p->fmem_free,p->pe_slot,p->fflags,p->func);
+  for(int i=0;i<p->nck;i++)fprintf(f,"check %llx %llx\n",(unsigned long long)p->ck_at[i],(unsigned long long)p->ck_to[i]);
+  for(int i=0;i<GOT_N;i++)if(p->got[i])fprintf(f,"got %d %llx\n",i,(unsigned long long)p->got[i]);
+  return fclose(f);
+}
+int ue_profile_parse(const char*t,ue_profile*p){
+  memset(p,0,sizeof*p); if(strncmp(t,"madhouse-ue 2\n",14))return -1;
+  for(const char*l=t;l&&*l;l=strchr(l,'\n'),l=l?l+1:0){unsigned long long a,b;int d;
+    if(sscanf(l,"text %llx",&a)==1)p->text=a; else if(sscanf(l,"unreal %d",&d)==1)p->unreal=d; else if(sscanf(l,"got %d %llx",&d,&a)==2){if(d>=0&&d<GOT_N)p->got[d]=a;} else if(sscanf(l,"items %llx",&a)==1)p->items=a; else if(sscanf(l,"stride %d",&d)==1)p->stride=d;
+    else if(sscanf(l,"names %llx",&a)==1)p->names=a; else if(sscanf(l,"nblk %d",&d)==1)p->nblk=d; else if(sscanf(l,"free %llx",&a)==1)p->fmem_free=a;
+    else if(sscanf(l,"pe %d",&d)==1)p->pe_slot=d; else if(sscanf(l,"fflags %d",&d)==1)p->fflags=d; else if(sscanf(l,"func %d",&d)==1)p->func=d;
+    else if(sscanf(l,"check %llx %llx",&a,&b)==2&&p->nck<8){p->ck_at[p->nck]=a;p->ck_to[p->nck++]=b;}}
+  return p->nck&&p->text&&(!p->unreal||(p->items&&p->names&&p->stride&&p->pe_slot&&p->func))?0:-1;
+}
+#ifdef UEFIND_MAIN
+int main(int c,char**v){ue_profile p;char e[200];if(ue_find(v[1],&p,e,sizeof e)){printf("no: %s\n",e);return 1;} if(!p.unreal)printf("not unreal: %s\n",e);
+ printf("votes items %d/%d names %d/%d free %d/%d dispatcher %d\n",p.items_v,p.items_v2,p.names_v,p.names_v2,p.free_v,p.free_v2,p.pe_v);ue_profile_write("/dev/stdout",&p);return 0;}
+#endif

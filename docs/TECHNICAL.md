@@ -1,0 +1,49 @@
+# How MADHOUSE works
+
+`madhouse.elf` runs in the background on the PS5 and serves its interface on port 6660. The home screen icon opens that page.
+
+- **Files:** everything lives in `/data/madhouse`. The mod layer for a game is `/data/homebrew/backports/<TITLE ID>`, which ShadowMount+ puts over the game. A backport you already had becomes the bottom layer and is put back when the last mod is off.
+- **Matching:** nothing is stored per game. MADHOUSE lists the game's files, compares names and folders with the mod's, and works out where each file belongs.
+- **Network:** searching sends the game's name and your search words to nexusmods.com or gamebanana.com. Nothing else is sent. Anyone on your home network can open the page.
+- **Mod sites:** Nexus is read through its public API without an account. Downloading from it needs your own login.
+
+## Build
+Everything is in `src`. Install [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk) and set `PS5_PAYLOAD_SDK`. Build zlib, xz (liblzma) and libarchive 3.7.7 as static libraries with `prospero-cmake` into `src/deps/ps5`, then run `make`. `make mock` builds a Linux test version that uses `/tmp/ps5` as a fake console. It needs the same libraries in `src/deps/host`.
+
+## Art
+All artwork is original. `art/rt.c` is a small path tracer that renders the house, `art/post2.py` grades it, `word.py` holds the lettering and `icon.py` assembles the app icon. The interface font is Manrope (SIL OFL, see `licenses/Manrope-font.txt`).
+
+GPL-3.0-or-later. Uses libarchive (BSD), liblzma (0BSD) and zlib. Overlay behaviour learned from ShadowMountPlus; API notes from Akeno PS5 Mod Manager.
+
+## Script mods (Unreal games, locked for now)
+
+A mod folder that holds `Scripts/main.lua` is a UE4SS-style Lua mod. MADHOUSE runs these with its own engine in `ue/`:
+
+- `uefind.c` studies the game's `eboot.bin` as a file and finds the object list, name table and event dispatcher by what the code does most. Nothing is stored per game. The result goes in `/data/madhouse/ue/<TITLEID>/profile.txt`.
+- `engine.c`, `thunks.S`, `prelude.lua` run inside the game. They work out Unreal's data layout from things every Unreal game has, find a once-a-frame call by comparing its time argument with the clock, and hook script functions by swapping pointers held in data. Game code is never read or patched.
+- `start.h` watches for games and asks nexHEN (local port 9030) to start the in-game part. It doesn't use nexHEN's `?autoload`, which on many versions loads every file as a signed module and fails on plain ELFs with error 46.
+- Safety lock: `ue/trying` is written to disk before the in-game part starts and removed when the game closes. If the console restarts in between, that game's picture settings and scripts stay locked off, with a report in the app. Until the known shutoff is fixed, this part is also locked for every game until the player unlocks it.
+- `ue_ps5.c` is the ELF that nexHEN starts inside the game. If the game doesn't match its profile, it does nothing.
+- Keyboard keys become controller buttons automatically. The choices are in `files/keys.txt`, and the Buttons tab edits them.
+
+Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), custom events and console command handlers. When a Blueprint calls a hooked native function, the hook runs but can't read the call's values.
+
+`ue/lua` is Lua 5.4.7 (MIT).
+
+## Picture and frame rate (native PS5 games, locked for now)
+
+- `ue/uefind.c` also finds the game's import slots for a few Sony graphics calls by their system names. Works for any engine that imports them. Only native PS5 games are listed: the ID must start with PPSA and the program must be stamped for PS5, so PS4 games, homebrew and apps stay out wherever they are stored.
+- `ue/gfx.c` runs inside the game and listens to those calls. It sets the flip rate, asks for 120 Hz, and adds one compute pass to the game's own command list just before each frame is shown. Pictures that are compressed or in an unknown format are left alone.
+- `ue/fx.c` reads ReShade presets. Supported: Curves, DPX, Technicolor, Technicolor2, Vibrance, LiftGammaGain, Levels, Tint, Tonemap, Monochrome, ColorMatrix, FilmGrain, Vignette, Border. Effects that need neighbouring pixels, depth or textures are not supported.
+- `ue/gpu` holds the shader. `make gpu` rebuilds `ue/gfx_shader.h` with clang and LLVM 18.
+- Unreal settings and `Engine.ini` tweaks are applied as console variables by `ue/prelude.lua` and read back.
+
+Credits: the compute-pass approach and working register values come from ViceTuner by HSgod and contributors (GPL-3.0, github.com/HSgod/ViceTuner). Effect maths comes from SweetFX by CeeJay.dk and others (MIT, github.com/CeeJayDK/SweetFX).
+
+## Covers
+
+The library shows each game as a case, made from the game's own icon. To use another cover, put a picture in `/data/madhouse/covers/` named after the title ID, such as `PPSA12345.jpg` (jpg, png or webp).
+
+## Switching off by itself
+
+MADHOUSE keeps the console's start time in `/data/madhouse/ue/boot`. When it starts and that time has changed, it turns mods and picture settings off for every game that isn't set to keep them, and remembers them in `mods/<TITLEID>/resume`. The same happens for all games when its icon or `madhouse.elf` is deleted while it runs. A deleted game's layer is removed on the next look round, which happens by itself. The in-game engine makes the same check, so scripts and picture settings don't start after a restart until MADHOUSE has run.

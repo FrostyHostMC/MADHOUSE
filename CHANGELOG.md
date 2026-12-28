@@ -1,0 +1,51 @@
+# Changelog
+
+Newest first. Each version says what is new, what is fixed, and what is still broken.
+
+## 0.6.0 beta (December 28, 2026)
+
+First version on GitHub.
+
+**New**
+- **Uninstall** removes a mod from the game and the app, with its settings, saves and inbox zip.
+- **Back to original** asks whether to turn everything off or delete everything.
+- Nexus Mods search. Downloading needs your own Nexus login, so the TV shows a code to scan with your phone.
+- Home shows the games you modded most recently. Library shows every game A to Z, with a search box.
+- An animated "No cover" case for games without a picture.
+- The version number is shown in Settings.
+
+**Fixed**
+- PS4 games and homebrew no longer show up, on any drive. The ID and the program itself are both checked.
+- Mod search could show mods for a different game in the same series. It now takes only the exact game.
+- Downloads use a more reliable method and bring their own security certificates.
+- Extra files from a mod's author no longer make the mod look broken.
+
+**Known problems**
+- Picture settings and script mods are locked, because that part turned a PS5 off in testing. The cause isn't confirmed yet.
+
+## 0.5 (December 28, 2026)
+
+- Fixed "error 46" when nexHEN tried to load the in-game part.
+- Added a safety lock and a report for when the console goes down.
+- Only PS5 games are listed.
+
+## 0.4 (December 28, 2026)
+
+First version run on a real PS5.
+
+- Game cases with covers.
+- Mods turn themselves off after a restart, or when MADHOUSE or the game is deleted. You can keep them on for each game.
+- New and deleted games are noticed without a manual scan.
+
+## 0.3 (December 28, 2026)
+
+- Picture tab: FPS limit, 120 Hz, ReShade presets, built-in looks and Unreal graphics settings.
+- Buttons tab: keyboard keys from script mods get controller buttons.
+
+## 0.2 (December 28, 2026)
+
+- Script engine for UE4SS-style Lua mods in Unreal games.
+
+## 0.1 (December 28, 2026)
+
+- First build: finds games, adds mods from an archive, turns them on and off, saves modlists, GameBanana search, home screen icon.

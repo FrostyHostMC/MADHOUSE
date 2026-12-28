@@ -1,0 +1,26 @@
+name: Something is broken
+description: A crash, an error or something that looks wrong
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what were you doing, description: Photos help. Hide your IP address first. }
+    validations: { required: true }
+  - type: input
+    id: fw
+    attributes: { label: PS5 firmware, placeholder: "14.42" }
+    validations: { required: true }
+  - type: input
+    id: ver
+    attributes: { label: MADHOUSE version, description: It's in Settings }
+    validations: { required: true }
+  - type: input
+    id: tools
+    attributes: { label: "ShadowMount+ version, and nexHEN or other HEN version" }
+  - type: input
+    id: game
+    attributes: { label: Game and title ID, if it was in a game }
+  - type: textarea
+    id: report
+    attributes: { label: Report, description: "If the PS5 turned off: open the game's Picture tab, then What happened, and add photos of it." }

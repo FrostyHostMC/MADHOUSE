@@ -1,0 +1,349 @@
+-- The scripting surface UE4SS mods expect, on top of the engine's small core.
+local reg = ...
+local mh = __mh; __mh = nil
+local unpack = table.unpack
+UE4SS = { GetVersion = function() return 3, 0, 1 end }
+UnrealVersion = {
+  GetMajor = function() return 5 end, GetMinor = function() return 4 end,
+  IsEqual = function(a, b) return a == 5 and b == 4 end,
+  IsAtLeast = function(a, b) return a < 5 or (a == 5 and b <= 4) end,
+  IsAtMost = function(a, b) return a > 5 or (a == 5 and b >= 4) end,
+  IsBelow = function(a, b) return a > 5 or (a == 5 and b > 4) end,
+  IsAbove = function(a, b) return a < 5 or (a == 5 and b < 4) end }
+
+-- text ------------------------------------------------------------------
+local FS = {}; FS.__index = FS
+FS.__tostring = function(s) return s.v end
+FS.__len = function(s) return #s.v end
+FS.__eq = function(a, b) return a.v == b.v end
+FS.__concat = function(a, b) return tostring(a) .. tostring(b) end
+function FS:ToString() return self.v end
+function FS:Len() return #self.v end
+function FS:IsEmpty() return self.v == "" end
+function FS:type() return "FString" end
+function FString(s) return setmetatable({ v = tostring(s) }, FS) end
+reg["mh.fstring"] = FString
+local rawtype = type
+function print(...)
+  local t = table.pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end
+  mh.log(table.concat(t, "\t", 1, t.n))
+end
+
+-- files: every path lands in this game's own folder ------------------------
+io.open = mh.open
+io.lines = function(p, ...) local f = assert(mh.open(p, "r")); return f:lines(...) end
+io.popen = nil; io.tmpfile = nil
+os.remove, os.rename = mh.remove, mh.rename
+os.execute = function() return nil, "not available on this console", 1 end
+os.getenv = function() return nil end
+os.exit = function() error("a script tried to close the game", 2) end
+os.clock = mh.now
+package.loadlib = nil; package.cpath = ""
+loadfile = function(p, m, env)
+  local f, e = mh.loadfile(p); if f and env then debug.setupvalue(f, 1, env) end; return f, e
+end
+dofile = function(p) local f, e = mh.loadfile(p); if not f then error(e, 2) end; return f() end
+function IterateGameDirectories() return setmetatable({}, { __index = function() return nil end }) end
+
+-- time and threads: everything runs at one safe moment of the frame ---------
+local now, queue, timers, nexth = mh.now, {}, {}, 1
+function ExecuteInGameThread(f) queue[#queue + 1] = f end
+ExecuteAsync = ExecuteInGameThread
+local function timer(ms, f, every)
+  local h = nexth; nexth = h + 1
+  timers[h] = { at = now() + ms / 1000, ms = ms / 1000, f = f, every = every }; return h
+end
+function ExecuteWithDelay(ms, f) return timer(ms, f) end
+ExecuteInGameThreadWithDelay = function(a, b, c) if c then timers[a] = { at = now() + b / 1000, ms = b / 1000, f = c }; if a >= nexth then nexth = a + 1 end; return a end; return timer(a, b) end
+RetriggerableExecuteInGameThreadWithDelay = ExecuteInGameThreadWithDelay
+function LoopAsync(ms, f) return timer(ms, f, true) end
+LoopInGameThreadWithDelay = LoopAsync
+local frames = {}
+function ExecuteInGameThreadAfterFrames(n, f) local h = nexth; nexth = h + 1; frames[h] = { n = n, f = f }; return h end
+function LoopInGameThreadAfterFrames(n, f) local h = nexth; nexth = h + 1; frames[h] = { n = n, k = n, f = f }; return h end
+function MakeActionHandle() local h = nexth; nexth = h + 1; return h end
+function CancelDelayedAction(h) local had = timers[h] or frames[h]; timers[h] = nil; frames[h] = nil; return had ~= nil end
+ClearDelayedAction = CancelDelayedAction
+function IsValidDelayedActionHandle(h) return timers[h] ~= nil or frames[h] ~= nil end
+IsDelayedActionActive = IsValidDelayedActionHandle
+function IsInGameThread() return true end
+EGameThreadMethod = { EngineTick = 0, ProcessEvent = 1 }
+
+-- objects -------------------------------------------------------------------
+local U = __UObject; __UObject = nil
+local function find(p) return StaticFindObject(p) end
+local function lib(n) return find("/Script/Engine.Default__" .. n) end
+function U:GetWorld()
+  local o = self
+  while o:IsValid() do if o:GetClass():GetFName():ToString() == "World" then return o end; o = o:GetOuter() end
+  local ok, w = pcall(function() return find("/Script/Engine.Default__GameplayStatics"):GetPlayerController(self, 0) end)
+  local e = FindFirstOf("GameViewportClient"); return e:IsValid() and e.World or CreateInvalidObject()
+end
+function U:GetLevel()
+  local o = self
+  while o:IsValid() do if o:GetClass():GetFName():ToString() == "Level" then return o end; o = o:GetOuter() end
+  return CreateInvalidObject()
+end
+function U:CallFunction(f, ...) return f(self, ...) end
+function U:Reflection() local s = self; return { GetProperty = function(_, n) return s:GetProperty(n) end } end
+function U:ProcessConsoleExec(cmd) lib("KismetSystemLibrary"):ExecuteConsoleCommand(self, tostring(cmd), nil); return true end
+function U:GetFunctionFlags() return 0 end
+function StaticConstructObject(class, outer) return lib("GameplayStatics"):SpawnObject(class, outer) end
+function LoadAsset(path)
+  local had = find(path); if had:IsValid() then return had end
+  if not path:find(".", 1, true) then path = path .. "." .. (path:match("([^/]+)$") or "") end
+  local k = lib("KismetSystemLibrary")
+  return k:LoadAsset_Blocking(k:Conv_SoftObjPathToSoftObjRef(k:MakeSoftObjectPath(path)))
+end
+function LoadClass(path) return LoadAsset(path) end
+function FindObject(a, b, c)
+  local class, name = a, b
+  if rawtype(a) ~= "string" and rawtype(b) == "userdata" then return find(tostring(c)) end
+  local all = rawtype(class) == "string" and FindAllOf(class) or (class and FindAllOf(class:GetFName():ToString())) or {}
+  for _, o in ipairs(all) do if not name or o:GetFName():ToString() == tostring(name) then return o end end
+  return CreateInvalidObject()
+end
+function FindObjects(n, class, name)
+  local r, cn = {}, rawtype(class) == "string" and class or class:GetFName():ToString()
+  for _, o in ipairs(FindAllOf(cn) or {}) do
+    if not name or o:GetFName():ToString() == tostring(name) then r[#r + 1] = o; if n and n > 0 and #r >= n then break end end
+  end
+  return r
+end
+EFindName = { FNAME_Find = 0, FNAME_Add = 1, FNAME_Replace_Not_Safe_For_Threading = 2 }
+NAME_None = FName("None")
+EObjectFlags = { RF_NoFlags = 0, RF_Public = 1, RF_Standalone = 2, RF_MarkAsNative = 4, RF_Transactional = 8, RF_ClassDefaultObject = 0x10, RF_ArchetypeObject = 0x20, RF_Transient = 0x40, RF_MarkAsRootSet = 0x80, RF_NeedInitialization = 0x200, RF_NeedLoad = 0x400, RF_NeedPostLoad = 0x1000, RF_BeginDestroyed = 0x8000, RF_FinishDestroyed = 0x10000, RF_WasLoaded = 0x80000, RF_LoadCompleted = 0x200000 }
+EInternalObjectFlags = { None = 0, ReachableInCluster = 0x800000, ClusterRoot = 0x1000000, Native = 0x2000000, Async = 0x4000000, AsyncLoading = 0x8000000, Unreachable = 0x10000000, PendingKill = 0x20000000, RootSet = 0x40000000, Garbage = 0x200000 }
+PropertyTypes = setmetatable({}, { __index = function(_, k) return { Name = k } end })
+
+-- hooks -----------------------------------------------------------------------
+local hooks, hookid = {}, 0
+function RegisterHook(name, pre, post)
+  local f = find(name); if not f:IsValid() then error("RegisterHook: the game has no function " .. tostring(name), 2) end
+  local n = mh.hook(f); local h = hooks[n]; if not h then h = {}; hooks[n] = h end
+  -- native functions run the first callback before the call, Blueprint ones after it, as UE4SS does
+  local a, b = hookid + 1, hookid + 2; hookid = b
+  if not post and name:sub(1, 8) ~= "/Script/" then post, pre = pre, nil end
+  if pre then h[#h + 1] = { id = a, f = pre, post = false } end
+  if post then h[#h + 1] = { id = b, f = post, post = true } end
+  return a, b
+end
+function UnregisterHook(name, a, b)
+  for _, h in pairs(hooks) do for i = #h, 1, -1 do if h[i].id == a or h[i].id == b then table.remove(h, i) end end end
+end
+local function guarded(f, ...)
+  local r = table.pack(xpcall(f, debug.traceback, ...))
+  if not r[1] then mh.log("script error: " .. tostring(r[2])); return nil end
+  return unpack(r, 2, r.n)
+end
+local PV = {}; PV.__index = PV
+function PV:get() return self.o end; PV.Get = PV.get; function PV:set() end; PV.Set = PV.set
+function PV:type() return "RemoteUnrealParam" end
+reg["mh.onhook"] = function(n, post, ctx, ...)
+  local h = hooks[n]; if not h or #h == 0 then return end
+  local self = setmetatable({ o = ctx }, PV)
+  for _, x in ipairs({ unpack(h) }) do
+    if x.post == post then
+      local r = guarded(x.f, self, ...)
+      if post and r ~= nil then local t = table.pack(...); local last = t[t.n]; if last then pcall(last.set, last, r) end end
+    end
+  end
+end
+RegisterCustomEvent = function() end
+UnregisterCustomEvent = function() end
+local newobj = {}
+function NotifyOnNewObject(class, f) newobj[#newobj + 1] = { path = class, f = f }; mh.watch(true) end
+reg["mh.onnew"] = function(class, o)
+  for i = #newobj, 1, -1 do local w = newobj[i]
+    if not (w.class and w.class:IsValid()) then w.class = find(w.path) end
+    if w.class:IsValid() and o:IsValid() and o:IsA(w.class) and guarded(w.f, o) == true then table.remove(newobj, i) end
+  end
+end
+local onmap, onstate, onbegin = {}, {}, {}
+local function adder(t) return function(f) t[#t + 1] = f end end
+RegisterLoadMapPreHook, RegisterLoadMapPostHook = function() end, adder(onmap)
+RegisterInitGameStatePreHook, RegisterInitGameStatePostHook = function() end, adder(onstate)
+RegisterBeginPlayPreHook = function() end
+RegisterBeginPlayPostHook = function(f) NotifyOnNewObject("/Script/Engine.Actor", function(o) f(setmetatable({ o = o }, PV)) end) end
+for _, n in ipairs { "ConsoleCommandHandler", "ConsoleCommandGlobalHandler", "ProcessConsoleExecPreHook", "ProcessConsoleExecPostHook", "CallFunctionByNameWithArgumentsPreHook", "CallFunctionByNameWithArgumentsPostHook", "ULocalPlayerExecPreHook", "ULocalPlayerExecPostHook" } do _G["Register" .. n] = function() end end
+RegisterCustomProperty = function() error("custom properties aren't supported", 2) end
+
+-- keyboard keys on a controller -----------------------------------------------
+Key = { LEFT_MOUSE_BUTTON = 1, RIGHT_MOUSE_BUTTON = 2, MIDDLE_MOUSE_BUTTON = 4, BACKSPACE = 8, TAB = 9, CLEAR = 12, RETURN = 13, PAUSE = 19, CAPS_LOCK = 20, ESCAPE = 27, SPACE = 32, PAGE_UP = 33, PAGE_DOWN = 34, END = 35, HOME = 36, LEFT_ARROW = 37, UP_ARROW = 38, RIGHT_ARROW = 39, DOWN_ARROW = 40, INS = 45, DEL = 46, MULTIPLY = 106, ADD = 107, SUBTRACT = 109, DECIMAL = 110, DIVIDE = 111, NUM_LOCK = 144, SCROLL_LOCK = 145, OEM_ONE = 186, OEM_PLUS = 187, OEM_COMMA = 188, OEM_MINUS = 189, OEM_PERIOD = 190, OEM_TWO = 191, OEM_THREE = 192, OEM_FOUR = 219, OEM_FIVE = 220, OEM_SIX = 221, OEM_SEVEN = 222 }
+for i, n in ipairs { "ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE" } do Key[n] = 47 + i; Key["NUM_" .. n] = 95 + i end
+for i = 0, 25 do Key[string.char(65 + i)] = 65 + i end
+for i = 1, 24 do Key["F" .. i] = 111 + i end
+ModifierKey = { SHIFT = 16, CONTROL = 17, ALT = 18 }
+ModifierKeys = ModifierKey
+local keyname = {}; for k, v in pairs(Key) do keyname[v] = k end
+local modname = { [16] = "SHIFT", [17] = "CONTROL", [18] = "ALT" }
+local BTN = { Up = 1, Down = 2, Left = 4, Right = 8, Cross = 16, Circle = 32, Square = 64, Triangle = 128, L1 = 256, R1 = 512, L2 = 1024, R2 = 2048, L3 = 4096, R3 = 8192, Options = 16384 }
+-- A finger resting on the touchpad is a signal games don't use, so nothing the game does is overridden.
+local order = { "Triangle", "Square", "Circle", "Cross", "Up", "Right", "Down", "Left", "R1", "R2", "L2", "R3", "L3" }
+local slots = {}
+for _, b in ipairs(order) do slots[#slots + 1] = "Touch+" .. b end
+for _, b in ipairs(order) do slots[#slots + 1] = "Touch+L1+" .. b end
+for _, b in ipairs(order) do if b ~= "R1" then slots[#slots + 1] = "Touch+R1+" .. b end end
+local direct = { UP_ARROW = "Up", DOWN_ARROW = "Down", LEFT_ARROW = "Left", RIGHT_ARROW = "Right", RETURN = "Cross", ESCAPE = "Circle", BACKSPACE = "Circle" }
+local binds, chosen, used, dirty, current = {}, {}, {}, false, "?"
+local function parse(c)
+  local need, touch = 0, false
+  for part in tostring(c):gmatch("[^+]+") do if part == "Touch" then touch = true elseif BTN[part] then need = need | BTN[part] else return nil end end
+  if need == 0 then return nil end; return { need = need, touch = touch, name = c }
+end
+local function loadkeys()
+  local f = mh.open("keys.txt", "r"); if not f then return end
+  for l in f:lines() do local m, k, c = l:match("^([^|]*)|([^|]*)|([^|\r]*)")
+    if m and parse(c) then chosen[m .. "|" .. k] = c; if c:find("Touch", 1, true) then used[c] = true end end end
+  f:close()
+end
+local function savekeys()
+  local seen, out = {}, {}
+  for _, b in ipairs(binds) do local id = b.mod .. "|" .. b.id
+    if not seen[id] then seen[id] = true; out[#out + 1] = id .. "|" .. (b.combo and b.combo.name or "none") end end
+  for id, c in pairs(chosen) do if not seen[id] then out[#out + 1] = id .. "|" .. c end end
+  local f = mh.open("keys.txt", "w"); if f then f:write(table.concat(out, "\n"), "\n"); f:close() end
+end
+local function assign(mod, id)
+  local key = mod .. "|" .. id
+  if not chosen[key] then for _, s in ipairs(slots) do if not used[s] then used[s] = true; chosen[key] = s; break end end end
+  return chosen[key] and parse(chosen[key])
+end
+-- A mod that listens to all four arrows is driving a menu: those keys go straight to the d-pad.
+local function settle()
+  dirty = false; local menu = {}
+  for _, b in ipairs(binds) do menu[b.mod] = menu[b.mod] or {}; menu[b.mod][b.id] = true end
+  for _, b in ipairs(binds) do if not b.combo then local m = menu[b.mod]
+    if direct[b.id] and m.UP_ARROW and m.DOWN_ARROW and not chosen[b.mod .. "|" .. b.id] then chosen[b.mod .. "|" .. b.id] = direct[b.id] end
+    b.combo = assign(b.mod, b.id) end end
+  savekeys()
+end
+local function modof()
+  for i = 2, 12 do local d = debug.getinfo(i, "S"); if not d then break end
+    local m = d.source:match("^@Mods/([^/]+)/"); if m then return m end end
+  return current
+end
+function RegisterKeyBind(key, a, b)
+  local mods, f = {}, b; if rawtype(a) == "function" then f = a else mods = a or {} end
+  if rawtype(key) ~= "number" or rawtype(f) ~= "function" then error("RegisterKeyBind: expected a key and a function", 2) end
+  local names = {}; for _, m in ipairs(mods) do names[#names + 1] = modname[m] or tostring(m) end; table.sort(names)
+  names[#names + 1] = keyname[key] or ("KEY_" .. key)
+  binds[#binds + 1] = { mod = modof(), id = table.concat(names, "+"), f = f }; dirty = true
+end
+RegisterKeyBindAsync = RegisterKeyBind
+function IsKeyBindRegistered(key, mods)
+  local n = keyname[key]; for _, b in ipairs(binds) do if b.id == n or b.id:match("%+" .. (n or "?") .. "$") then return true end end; return false
+end
+local before = 0
+local function buttons()
+  local now_, touch = mh.pad(); if not now_ then before = 0; return end
+  local pressed = now_ & ~before; before = now_; if pressed == 0 then return end
+  local best, list = 0, {}
+  for _, b in ipairs(binds) do local c = b.combo
+    if c and c.touch == touch and now_ & c.need == c.need and pressed & c.need ~= 0 then
+      local n = 0; for i = 0, 15 do if c.need >> i & 1 == 1 then n = n + 1 end end
+      if n > best then best, list = n, {} end; if n == best then list[#list + 1] = b end
+    end end
+  for _, b in ipairs(list) do guarded(b.f) end
+end
+
+-- every frame --------------------------------------------------------------------
+local world, checkw, started = nil, 0, false
+local bundled = { cheatmanagerenablermod = 1, consolecommandsmod = 1, consoleenablermod = 1, splitscreenmod = 1, linetracemod = 1, bpml_genericfunctions = 1, bpmodloadermod = 1, keybinds = 1, actordumpermod = 1, jsbluaprofilermod = 1, shared = 1, eventviewermod = 1 }
+local function startmods()
+  loadkeys(); local ran = {}
+  for _, d in ipairs(mh.list("Mods/")) do
+    if d.dir and not bundled[d.name:lower()] then
+      local base = "Mods/" .. d.name .. "/Scripts/"; local f = mh.open(base .. "main.lua", "r")
+      if f then f:close(); current = d.name
+        local loaded = {}
+        for k, v in pairs(package.loaded) do loaded[k] = v end
+        local env = setmetatable({}, { __index = _G }); env._G = env
+        env.ModRef = { type = function() return "ModRef" end, SetSharedVariable = function(_, k, v) reg["sv." .. k] = v end, GetSharedVariable = function(_, k) return reg["sv." .. k] end }
+        env.package = { path = base .. "?.lua", cpath = "", loaded = loaded, preload = {}, config = package.config }
+        env.require = function(n)
+          if loaded[n] ~= nil then return loaded[n] end
+          local e
+          for _, p in ipairs { base .. n:gsub("%.", "/") .. ".lua", "Mods/shared/" .. n:gsub("%.", "/") .. ".lua", "Mods/shared/" .. n .. "/" .. n .. ".lua" } do
+            local c, m = mh.loadfile(p); if c then debug.setupvalue(c, 1, env); local r = c(n, p); if r == nil then r = loaded[n] == nil and true or loaded[n] end; loaded[n] = r; return r end
+            if m and not m:find("^cannot open") then error(m, 2) end; e = m end
+          if n == "UEHelpers" then loaded[n] = reg.helpers; return reg.helpers end
+          error("module '" .. n .. "' not found: " .. tostring(e), 2)
+        end
+        env.loadfile = function(p, m, e2) local c, e = mh.loadfile(p); if c then debug.setupvalue(c, 1, e2 or env) end; return c, e end
+        env.dofile = function(p) local c, e = env.loadfile(p); if not c then error(e, 2) end; return c() end
+        env.load = function(s, n, m, e2) return load(s, n, m, e2 or env) end
+        local c, e = env.loadfile(base .. "main.lua")
+        if not c then mh.log(d.name .. " can't start: " .. tostring(e)) else
+          local ok, err = xpcall(c, debug.traceback)
+          mh.log(d.name .. (ok and " is running" or " stopped: " .. tostring(err))); if ok then ran[#ran + 1] = d.name end
+        end
+      end
+    end
+  end
+  if #ran > 0 then mh.notify("MADHOUSE: " .. table.concat(ran, ", ") .. " running. Buttons are listed in MADHOUSE.") end
+end
+reg["mh.onframe"] = function()
+  if not started then started = true; startmods() end
+  if dirty then settle() end
+  if #queue > 0 then local q = queue; queue = {}; for _, f in ipairs(q) do guarded(f) end end
+  local t, due = now(), nil
+  for h, x in pairs(timers) do if t >= x.at then due = due or {}; due[#due + 1] = h end end
+  if due then table.sort(due); for _, h in ipairs(due) do local x = timers[h]
+    if x then if x.every then x.at = t + x.ms else timers[h] = nil end
+      if guarded(x.f) == true and x.every and timers[h] == x then timers[h] = nil end end end end
+  local fr; for h, x in pairs(frames) do x.n = x.n - 1; if x.n <= 0 then fr = fr or {}; fr[#fr + 1] = h end end
+  if fr then for _, h in ipairs(fr) do local x = frames[h]; if x then if x.k then x.n = x.k else frames[h] = nil end; if guarded(x.f) == true then frames[h] = nil end end end end
+  buttons()
+  guarded(reg.setvars)
+  if (#onmap > 0 or #onstate > 0) and t > checkw then checkw = t + 0.25
+    local v = reg.view; if not (v and v:IsValid()) then v = FindFirstOf("GameViewportClient"); reg.view = v end
+    local w = v:IsValid() and v.World; if w and w:IsValid() then local a = w:GetAddress()
+      if world ~= a then world = a; local p = setmetatable({ o = w }, PV); for _, f in ipairs(onmap) do guarded(f, p, p) end; for _, f in ipairs(onstate) do guarded(f, p) end end end end
+end
+
+local H = {}
+-- graphics settings: from the Picture tab and from PC mods that ship an Engine.ini -------------
+local want, first, setdone, setnext, settext = {}, {}, {}, 0, nil
+local function slurp(p) local f = mh.open(p, "r"); if not f then return "" end; local s = f:read("a") or ""; f:close(); return s end
+local function readvar(k, n)
+  local ok, v = pcall(function() return k:GetConsoleVariableStringValue(n):ToString() end)
+  if ok and v ~= "" then return v end
+  ok, v = pcall(function() return k:GetConsoleVariableFloatValue(n) end); return ok and rawtype(v) == "number" and tostring(v) or nil
+end
+local function same(a, b) if a == b then return true end; local x, y = tonumber(a), tonumber(b); return x ~= nil and y ~= nil and math.abs(x - y) < 1e-3 end
+local function setvars()
+  local t = now(); if t < setnext then return end; setnext = t + 3
+  local txt = slurp("files/cvars.txt") .. "\n" .. slurp("files/display.txt")
+  if txt ~= settext then settext = txt; setdone = {}; want = {}
+    for l in txt:gmatch("[^\r\n]+") do local n, v = l:match("^cvar%s+([%w_%.]+)=([%w_%.%-%+,]+)%s*$"); if n then want[n:lower()] = { n = n, v = v } end end
+    for k, f in pairs(first) do if not want[k] then want[k] = { n = f.n, v = f.v, back = true } end end end
+  if not next(want) then return end
+  local w = H.GetWorld(); if not w:IsValid() then return end
+  local k = lib("KismetSystemLibrary"); if not k:IsValid() then return end
+  for id, x in pairs(want) do
+    local cur = readvar(k, x.n)
+    if not (cur and same(cur, x.v)) and (setdone[id] or 0) < 4 then
+      if cur and not first[id] and not x.back then first[id] = { n = x.n, v = cur } end
+      k:ExecuteConsoleCommand(w, x.n .. " " .. x.v, nil); setdone[id] = (setdone[id] or 0) + 1
+      local after = readvar(k, x.n)
+      if setdone[id] == 1 or setdone[id] == 4 then mh.log(("setting %s: %s -> %s%s"):format(x.n, tostring(cur), x.v, after == nil and " (this game doesn't have it)" or same(after, x.v) and "" or ", but the game kept " .. after)) end
+    end
+    if x.back and cur and same(cur, x.v) then want[id] = nil; first[id] = nil end
+  end
+end
+reg.setvars = setvars
+
+-- UEHelpers, for mods that don't bring their own copy --------------------------------
+reg.helpers = H
+function H.GetUEHelpersVersion() return 4 end
+for _, n in ipairs { "GameplayStatics", "KismetSystemLibrary", "KismetMathLibrary", "KismetStringLibrary", "KismetTextLibrary" } do H["Get" .. n] = function() return lib(n) end end
+H.GetGameMapsSettings = function() return find("/Script/EngineSettings.Default__GameMapsSettings") end
+H.GetEngine = function() return FindFirstOf("Engine") end
+H.GetGameViewportClient = function() return FindFirstOf("GameViewportClient") end
+H.GetGameInstance = function() return FindFirstOf("GameInstance") end
+H.GetWorld = function() local v = H.GetGameViewportClient(); return v:IsValid() and v.World or CreateInvalidObject() end
+H.GetPlayerController = function() local w = H.GetWorld(); if not w:IsValid() then return CreateInvalidObject() end; return lib("GameplayStatics"):GetPlayerController(w, 0) end
+H.GetPlayer = function() local c = H.GetPlayerController(); return c:IsValid() and c.Pawn or CreateInvalidObject() end
+H.GetWorldContextObject = H.GetPlayerController
+H.FindOrAddFName = FName; H.FindFName = FName; H.AddFName = FName

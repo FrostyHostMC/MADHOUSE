@@ -1,0 +1,8 @@
+src/mock
+src/madhouse.elf
+src/index.html
+src/assets.h
+src/deps/
+src/**/*.o
+src/ue/*.elf
+__pycache__/

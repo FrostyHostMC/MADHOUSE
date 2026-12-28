@@ -1,0 +1,27 @@
+name: I tested a game or mod
+description: Tell us how it went, good or bad
+title: "[Tested] "
+labels: [tested]
+body:
+  - type: input
+    id: game
+    attributes: { label: Game and title ID, placeholder: "Mafia: The Old Country, PPSA14251" }
+    validations: { required: true }
+  - type: input
+    id: mod
+    attributes: { label: Mod name and link }
+  - type: input
+    id: fw
+    attributes: { label: PS5 firmware, placeholder: "14.42" }
+    validations: { required: true }
+  - type: input
+    id: ver
+    attributes: { label: MADHOUSE version, description: It's in Settings }
+    validations: { required: true }
+  - type: dropdown
+    id: result
+    attributes: { label: Result, options: [Works, Partly works, Doesn't work] }
+    validations: { required: true }
+  - type: textarea
+    id: notes
+    attributes: { label: What happened, description: Photos help. Hide your IP address first. }
