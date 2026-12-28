@@ -30,8 +30,54 @@ function print(...)
 end
 
 -- files: every path lands in this game's own folder ------------------------
+local File = {}; File.__index = File; File.__name = "FILE*"
+local function solid(f) if #f.out > 0 then f.d = f.d .. table.concat(f.out); f.out = {} end end
+local function live(f) if type(f) ~= "table" or getmetatable(f) ~= File then error("file expected", 3) end; if f.shut then error("attempt to use a closed file", 3) end; return f end
+function mh.open(p, m)
+  m = m or "r"; if not m:match("^[rwa]%+?b?$") then error("invalid mode", 2) end
+  local c, plus, d = m:sub(1, 1), m:find("+", 1, true), mh.get(p)
+  if c == "r" and not d then return nil, p .. ": No such file or directory", 2 end
+  if c == "w" then d = "" end; if c ~= "r" and not mh.put(p, d or "") then return nil, p .. ": can't be written", 5 end
+  return setmetatable({ p = p, d = d or "", out = {}, at = 1, r = c == "r" or plus, w = c ~= "r" or plus, a = c == "a" }, File)
+end
+function File:flush() live(self); if self.dirty then solid(self); self.dirty = nil; if not mh.put(self.p, self.d) then return nil, self.p .. ": can't be written", 5 end end; return self end
+function File:close() local ok, e, n = File.flush(self); self.shut = true; self.d = ""; if ok then return true end; return ok, e, n end
+File.__gc = function(f) if not f.shut then File.close(f) end end; File.__close = File.__gc
+File.__tostring = function(f) return f.shut and "file (closed)" or "file (" .. f.p .. ")" end
+function File:setvbuf() live(self); return true end
+function File:write(...)
+  live(self); if not self.w then return nil, "Bad file descriptor", 9 end
+  for i = 1, select("#", ...) do
+    local s = select(i, ...); if type(s) == "number" then s = tostring(s) elseif type(s) ~= "string" then error("bad argument #" .. i .. " to 'write' (string expected, got " .. type(s) .. ")", 2) end
+    if self.a then self.at = nil end
+    if not self.at then self.out[#self.out + 1] = s
+    else solid(self); if self.at > #self.d then self.d = self.d .. ("\0"):rep(self.at - 1 - #self.d); self.out[1] = s; self.at = nil else self.d = self.d:sub(1, self.at - 1) .. s .. self.d:sub(self.at + #s); self.at = self.at + #s end end
+    self.dirty = true
+  end
+  return self
+end
+function File:seek(w, o)
+  live(self); w = w or "cur"; o = o or 0; if w ~= "set" and w ~= "cur" and w ~= "end" then error("invalid option '" .. tostring(w) .. "'", 2) end
+  solid(self); local b = w == "set" and 0 or w == "end" and #self.d or (self.at or #self.d + 1) - 1; if b + o < 0 then return nil, "Invalid argument", 22 end; self.at = b + o + 1; return b + o
+end
+local function one(f, k)
+  local d, at = f.d, f.at
+  if type(k) == "number" then if k == 0 then return at <= #d and "" or nil end; if at > #d then return nil end; f.at = at + k; if f.at > #d + 1 then f.at = #d + 1 end; return d:sub(at, at + k - 1) end
+  k = tostring(k):gsub("^%*", ""):sub(1, 1)
+  if k == "a" then f.at = math.max(at, #d + 1); return d:sub(at) end
+  if k == "n" then local _, e, t = d:find("^%s*([+-]?%w[%w%.]*[eEpP][+-]%d+)", at); if not t then _, e, t = d:find("^%s*([+-]?[%w%.]+)", at) end; local n = t and tonumber(t); if n then f.at = e + 1 end; return n end
+  if k ~= "l" and k ~= "L" then error("bad argument #1 to 'read' (invalid format)", 3) end
+  if at > #d then return nil end; local e = d:find("\n", at, true); f.at = (e or #d) + 1; return d:sub(at, e and (k == "L" and e or e - 1) or #d)
+end
+function File:read(...)
+  live(self); if not self.r then return nil, "Bad file descriptor", 9 end; solid(self); self.at = self.at or #self.d + 1
+  local n = select("#", ...); if n == 0 then return one(self, "l") end; local t = {}
+  for i = 1, n do t[i] = one(self, (select(i, ...))); if t[i] == nil then return table.unpack(t, 1, i) end end; return table.unpack(t, 1, n)
+end
+function File:lines(...) live(self); local k = table.pack(...); return function() if self.shut then error("file is already closed", 2) end; return self:read(table.unpack(k, 1, k.n)) end end
 io.open = mh.open
-io.lines = function(p, ...) local f = assert(mh.open(p, "r")); return f:lines(...) end
+local iotype = io.type; io.type = function(f) if rawtype(f) == "table" and getmetatable(f) == File then return f.shut and "closed file" or "file" end; return iotype(f) end
+io.lines = function(p, ...) local f, e = mh.open(p, "r"); if not f then error(e, 2) end; local it = f:lines(...); return function() local r = table.pack(it()); if r[1] == nil then f:close() end; return table.unpack(r, 1, r.n) end end
 io.popen = nil; io.tmpfile = nil
 os.remove, os.rename = mh.remove, mh.rename
 os.execute = function() return nil, "not available on this console", 1 end

@@ -2,6 +2,15 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.6 beta (December 28, 2026)
+
+**Fixed (not confirmed on a real PS5 yet)**
+- The part inside a game no longer opens any files there. Some games run with a file emulator that takes over the game's file calls, and that broke it ("code 9"). MADHOUSE now sends it everything over the console's own internal link, and saves its changes and log.
+- 0.6.5 raised the game's rights for a moment while reading files. Mafia: The Old Country crashed at start with that version, so it is gone. **Skip 0.6.5.**
+
+**Known problems**
+- Picture settings and script mods stay locked until they are confirmed on a real PS5.
+
 ## 0.6.5 beta (December 28, 2026)
 
 **Changed (not confirmed on a real PS5 yet)**

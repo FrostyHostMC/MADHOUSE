@@ -42,7 +42,7 @@ static int alive(int pid) { return
   !kill(pid, 0) || errno == EPERM;
 #endif
 }
-/* the in-game part signs in with its process number and this console start */
+/* when the in-game part calls in, its process number and this console start are noted here */
 static int signed_in(int pid) { char *t = slurp(UEDIR "/started", 80, 0); int p = 0; long long b = 0, now = boot_time(); int ok = t && sscanf(t, "%d %lld", &p, &b) == 2 && p == pid && (!now || !b || llabs(b - now) < 600); free(t); return ok; }
 static int part_running(void) { char *t = slurp(UEDIR "/started", 80, 0); int p = t ? atoi(t) : 0; free(t); return p > 0 && signed_in(p) && alive(p); }
 static void start_note(const char *tid, const char *m) { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); if (m && *m) spit(p, m, strlen(m)); else unlink(p); }
@@ -68,13 +68,53 @@ static void lock_game(const char *tid, const char *why) {
   char p[P]; sb b; snprintf(p, sizeof p, UEDIR "/%s", tid); mkdirs(p); report(tid, &b);
   snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); if (b.n) spit(p, b.s, b.n); free(b.s); snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); unlink(p); snprintf(p, sizeof p, UEDIR "/%s/locked", tid); hard(p, why, 0);
 }
-static int try_pid;
+static int try_pid; static char try_tid[16];
 static void lock_check(void) {                    /* at start: did the last try end with the console going down? */
   char *t = slurp(TRYF, 120, 0); int p = 0; long long b = 0, now = boot_time(); char tid[16] = "";
-  if (t && sscanf(t, "%d %lld %15s", &p, &b, tid) == 3 && okid(tid)) { if (now && b && llabs(now - b) > 60) { lock_game(tid, "The PS5 turned off while MADHOUSE was running inside this game"); unlink(TRYF); } else try_pid = p; } free(t);
+  if (t && sscanf(t, "%d %lld %15s", &p, &b, tid) == 3 && okid(tid)) { if (now && b && llabs(now - b) > 60) { lock_game(tid, "The PS5 turned off while MADHOUSE was running inside this game"); unlink(TRYF); } else { try_pid = p; strcpy(try_tid, tid); } } free(t);
   if (!isfile(UEDIR "/guard")) {                  /* the version before the lock could take the console down */
     if (isfile(UEDIR "/started") || isfile(HOME "/madhouse-ue.elf")) { DIR *d = opendir(UEDIR); struct dirent *e; while (d && (e = readdir(d))) { char f[P]; snprintf(f, sizeof f, UEDIR "/%s/profile.txt", e->d_name); if (okid(e->d_name) && isfile(f)) lock_game(e->d_name, "The last version of MADHOUSE could turn the PS5 off"); } if (d) closedir(d); }
     mkdirs(UEDIR); chmod(UEDIR, 0777); hard(UEDIR "/guard", "1", 0); }
+}
+static int wants(const char *tid);
+/* ---- the link with the part inside a game: it can't open files there, so it gets its folder and hands back changes here ---- */
+typedef struct { char *n; long long mt, sz, no; int seen; } sent;
+typedef struct { sent *v; int n, cap; size_t total; } sentl;
+static int part_frame(int s, char type, const char *name, const void *d, size_t n) { uint32_t h[3] = { (uint8_t)type, (uint32_t)strlen(name), (uint32_t)n }; const void *p[3] = { h, name, d }; size_t z[3] = { 12, h[1], n };
+  for (int i = 0; i < 3; i++) for (size_t at = 0; at < z[i];) { ssize_t k = send(s, (const char *)p[i] + at, z[i] - at, 0); if (k < 0 && errno == EINTR) continue; if (k <= 0) return -1; at += k; } return 0; }
+static sent *part_seen(sentl *l, const char *rel) { for (int i = 0; i < l->n; i++) if (!strcmp(l->v[i].n, rel)) return &l->v[i]; if (l->n == l->cap) { sent *v = realloc(l->v, (l->cap = l->cap * 2 + 64) * sizeof *v); if (!v) return 0; l->v = v; } sent *e = &l->v[l->n]; memset(e, 0, sizeof *e); if (!(e->n = strdup(rel))) return 0; l->n++; e->mt = -1; return e; }
+static int part_walk(int s, sentl *l, const char *root, const char *rel, int depth) {
+  char p[P], r[P]; snprintf(p, sizeof p, "%s/%s", root, rel); struct stat st; if (depth > 24 || lstat(p, &st)) return 0;
+  if (S_ISDIR(st.st_mode)) { DIR *d = opendir(p); struct dirent *e; int bad = 0; while (d && !bad && (e = readdir(d))) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && snprintf(r, sizeof r, "%s/%s", rel, e->d_name) < 1000) bad = part_walk(s, l, root, r, depth + 1); if (d) closedir(d); return bad; }
+  if (!S_ISREG(st.st_mode) || st.st_size > 8 << 20 || !strcmp(rel, "files/stats.txt") || strstr(rel, ".tmp")) return 0; sent *e = part_seen(l, rel); if (!e) return 0; e->seen = 1; if (e->mt == st.st_mtime && e->sz == st.st_size && e->no == (long long)st.st_ino) return 0;
+  if (e->mt == -1 && l->total + st.st_size > 64 << 20) return 0; if (e->mt == -1) l->total += st.st_size;
+  size_t n = 0; char *t = slurp(p, 8 << 20, &n); if (!t) return 0; e->mt = st.st_mtime; e->sz = st.st_size; e->no = st.st_ino; int bad = part_frame(s, 'F', rel, t, n); free(t); return bad;
+}
+static int part_sync(int s, sentl *l, const char *root) {
+  static const char *W[] = { "profile.txt", "scripts-on", "files", "Mods" }; for (int i = 0; i < l->n; i++) l->v[i].seen = 0; for (int i = 0; i < 4; i++) if (part_walk(s, l, root, W[i], 0)) return -1;
+  for (int i = 0; i < l->n; i++) if (!l->v[i].seen) { if (part_frame(s, 'X', l->v[i].n, "", 0)) return -1; free(l->v[i].n); l->v[i--] = l->v[--l->n]; } return 0;
+}
+static int part_name(const char *n) { if (strncmp(n, "files/", 6) && strncmp(n, "Mods/", 5)) return 0; for (const char *q = n; *q;) { size_t k = strcspn(q, "/"); if (!k || (k == 1 && *q == '.') || (k == 2 && !strncmp(q, "..", 2))) return 0; q += k; if (*q == '/' && !*++q) return 0; } return 1; }
+static int part_no; static pthread_mutex_t part_l = PTHREAD_MUTEX_INITIALIZER;
+static void part_link(int s) {
+  struct sockaddr_in a; socklen_t al = sizeof a; memset(&a, 0, sizeof a); if (getpeername(s, (void *)&a, &al) || a.sin_family != AF_INET || ntohl(a.sin_addr.s_addr) != INADDR_LOOPBACK) return;   /* only from this console */
+  if (send(s, "OK", 2, 0) != 2) return; pthread_mutex_lock(&part_l); int me = ++part_no; pthread_mutex_unlock(&part_l); struct timeval tv = { 0, 500000 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+  char *b = 0, tid[16] = "", root[P], p[P]; size_t n = 0, cap = 0; int pid = 0, early = 0, quiet = 0; sentl l = { 0 }; time_t next = 0; FILE *lg = 0;
+  while (me == part_no) {
+    if (cap - n < 65536) { char *c = realloc(b, cap += 1 << 18); if (!c) break; b = c; }
+    ssize_t k = recv(s, b + n, cap - n, 0); if (!k) break; if (k < 0) { if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) break; k = 0; if (!pid && ++quiet > 20) break; } n += k; size_t at = 0; int bad = 0;
+    while (!bad && n - at >= 12) { uint32_t h[3]; memcpy(h, b + at, 12); if (h[1] > 1000 || h[2] > 8 << 20) { bad = 1; break; } if (n - at - 12 < (size_t)h[1] + h[2]) break; char nm[1001]; memcpy(nm, b + at + 12, h[1]); nm[h[1]] = 0; const char *d = b + at + 12 + h[1]; size_t dn = h[2]; at += 12 + h[1] + h[2];
+      if (h[0] == 'H' && !pid) { char t[40]; snprintf(t, sizeof t, "%.*s", (int)(dn < 39 ? dn : 39), d); int who = 0, again = 0; sscanf(t, "%d %d", &who, &again); snprintf(tid, sizeof tid, "%s", try_tid);
+        if (!try_pid || !okid(tid) || !alive(try_pid) || !wants(tid)) { part_frame(s, 'N', "", "", 0); bad = 1; break; } pid = try_pid; if (who != pid) step("it calls itself %d", who);
+        snprintf(root, sizeof root, UEDIR "/%s", tid); snprintf(p, sizeof p, "%s/log.txt", root); if (!again) unlink(p); lg = fopen(p, "a"); snprintf(t, sizeof t, "%d %lld\n", pid, boot_time()); hard(UEDIR "/started", t, 0); step(again ? "it called in again" : "it called in");
+        if (part_sync(s, &l, root) || part_frame(s, 'G', "", "", 0)) bad = 1; step("it has its files (%d)", l.n); next = time(0) + 1; }
+      else if (!pid) bad = 1;
+      else if (h[0] == 'L') { if (lg) { fwrite(d, 1, dn, lg); fflush(lg); if (early++ < 200) fsync(fileno(lg)); } }   /* early lines must survive the console going down */
+      else if (h[0] == 'M') { char t[300]; snprintf(t, sizeof t, "%.*s", (int)(dn < 299 ? dn : 299), d); step("it says: %s", t); start_note(tid, t); }
+      else if ((h[0] == 'W' || h[0] == 'X') && part_name(nm)) { snprintf(p, sizeof p, "%s/%s", root, nm); if (h[0] == 'X') unlink(p); else if (!mkparent(p) && !spit(p, d, dn)) { chmod(p, 0666); struct stat st; sent *e; if (strcmp(nm, "files/stats.txt") && !stat(p, &st) && (e = part_seen(&l, nm))) { e->mt = st.st_mtime; e->sz = st.st_size; e->no = st.st_ino; } } } }
+    memmove(b, b + at, n - at); n -= at; if (bad) break;
+    if (pid && time(0) >= next) { next = time(0) + 1; if (!alive(pid) || part_sync(s, &l, root)) break; } }
+  if (lg) fclose(lg); for (int i = 0; i < l.n; i++) free(l.v[i].n); free(l.v); free(b);
 }
 static int game_running(const char *tid) { static int ps[2048]; static pthread_mutex_t ml = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&ml); int n = proc_all(ps, 2048), r = 0; for (int i = 0; i < n && !r; i++) { char t[16] = ""; r = proc_tid(ps[i], t) && !strcmp(t, tid); } pthread_mutex_unlock(&ml); return r; }
 static int wants(const char *tid) { if (locked(tid)) return 0; char p[P]; snprintf(p, sizeof p, UEDIR "/%s/on", tid); return isfile(p); }
@@ -86,9 +126,9 @@ static void start_in(int pid, const char *tid) {
 #endif
   for (int i = 0; i < 20 && alive(pid) && !proc_ready(pid); i++) sleep(1);
   if (signed_in(pid) || !alive(pid) || !proc_ready(pid)) return;
-  { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s\n", pid, boot_time(), tid); hard(TRYF, m2, 0); try_pid = pid; hard(UEDIR "/started", "", 0); chmod(UEDIR "/started", 0666); unlink(UEDIR "/start.log"); step("%s is running as %d, asking nexHEN", tid, pid); }
-  for (int i = 0; i < 6 && alive(pid); i++) { r = nx_start(pid, why, sizeof why); step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; sleep(2); }
-  if (!alive(pid)) return; if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) { step("it signed in"); start_note(tid, 0); return; } if (!alive(pid)) { start_note(tid, "The game closed while its mods were starting."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }
+  { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s\n", pid, boot_time(), tid); hard(TRYF, m2, 0); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; unlink(UEDIR "/started"); unlink(UEDIR "/start.log"); step("%s is running as %d, asking nexHEN", tid, pid); }
+  start_note(tid, 0); for (int i = 0; i < 6 && alive(pid); i++) { r = nx_start(pid, why, sizeof why); step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; sleep(2); }
+  if (!alive(pid)) return; if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) return; if (!alive(pid)) { start_note(tid, "The game closed while its mods were starting."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }
   if (r < 0) snprintf(m, sizeof m, "nexHEN isn't running, so script mods and picture settings didn't start. Load nexHEN, then start the game again."); else if (!r) snprintf(m, sizeof m, "nexHEN couldn't start script mods and picture settings in this game: %s.", why); else snprintf(m, sizeof m, "nexHEN put MADHOUSE in the game, but it never answered.");
   start_note(tid, m); note("%s", m);
 }

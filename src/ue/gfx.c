@@ -78,7 +78,7 @@ static int on_reg(int h,int set,int start,const uint64_t*b,int n,const void*at,i
   eng_log("screen: %ux%u, format %llx, %d buffers, %s",w,hh,(unsigned long long)fmt,n,X.b[start].ok?"effects can run":X.why); apply_rate(); return r;
 }
 /* ---- settings: read again whenever the file changes, so changes show while you play ---- */
-static char*whole(const char*rel){FILE*f=plat_open(rel,"rb");if(!f)return 0;char*t=malloc(65537);size_t n=t?fread(t,1,65536,f):0;fclose(f);if(t)t[n]=0;return t;}
+static char*whole(const char*rel){return plat_get(rel,0);}
 static void settings(void){
   char*t=whole("files/display.txt"),*l=t,*sv; int fps=0,hz=0,fx=0,st=100; if(t)for(l=strtok_r(t,"\r\n",&sv);l;l=strtok_r(0,"\r\n",&sv)){sscanf(l,"fps %d",&fps);sscanf(l,"hz120 %d",&hz);sscanf(l,"fx %d",&fx);sscanf(l,"strength %d",&st);} free(t);
   if(fps<-1||fps>240)fps=0; X.hz120=hz; X.fps=fps; if(X.handle>=0){X.force=X.fps||X.hz==120?-1:X.force;if(!X.fps&&X.game_rate>=0)X.force=-1;}
@@ -92,8 +92,8 @@ static void settings(void){
   eng_log("effects: %d ready%s%s",n,pl.nmiss?", not supported: ":"",pl.miss);
 }
 static void*watcher(void*x){
-  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); static FILE*o; for(;;){ usleep(plat_raised()?3000000:500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();}
-    double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; if(!o)o=plat_open("files/stats.txt","w"); if(o){rewind(o);if(ftruncate(fileno(o),0)){} fprintf(o,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes);fflush(o);} last=f;t=n;} } return 0;
+  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();}
+    double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; char s[400];int k=snprintf(s,sizeof s,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes); plat_put("files/stats.txt",s,k<(int)sizeof s?k:(int)sizeof s-1); last=f;t=n;} } return 0;
 }
 void gfx_start(uint8_t*base,const ue_profile*p){
   static void*const mine[GOT_N]={(void*)on_flip,(void*)on_reg,(void*)on_attr,(void*)on_rate,(void*)on_cpuflip,(void*)on_unreg};

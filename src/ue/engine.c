@@ -23,13 +23,12 @@ static struct {
   pthread_t tid; int ready;
   lua_State *L; int busy; double t0,limit;
 } G;
-static FILE *logf_; static int logged; static double log0;
-void eng_openlog(void){ if(!logf_){log0=plat_now();logf_=plat_open("log.txt","w");} }
+static int logged; static double log0;
+void eng_openlog(void){ if(!log0)log0=plat_now(); }
 void eng_log(const char *fmt, ...){
-  if(!logf_||logged>20000) return;
-  va_list a; va_start(a,fmt); fprintf(logf_,"[%8.2f] ",plat_now()-log0); vfprintf(logf_,fmt,a); fputc('\n',logf_); va_end(a); fflush(logf_);
-  if(logged<150)fsync(fileno(logf_));   /* early lines must survive the console going down */
-  if(++logged==20000){fputs("log is full; nothing more is written this session\n",logf_);fflush(logf_);}
+  if(!log0||logged>20000) return; char b[4400]; int k=snprintf(b,64,"[%8.2f] ",plat_now()-log0);
+  va_list a; va_start(a,fmt); int n=vsnprintf(b+k,sizeof b-k-1,fmt,a); va_end(a); if(n<0)return; n+=k; if(n>(int)sizeof b-2)n=sizeof b-2; b[n++]='\n'; plat_log(b,n);
+  if(++logged==20000){static const char e[]="log is full; nothing more is written this session\n";plat_log(e,sizeof e-1);}
 }
 /* The kernel refuses to copy from bad memory instead of crashing us */
 static int ok(const void *p,size_t n){
@@ -437,11 +436,11 @@ static void relp(const char*in,char*o,int cap){
   if(!inmods){char*b=strrchr(s,'/');s=b?b+1:s;} int k=snprintf(o,cap,"%s",inmods?"Mods":"files");
   if(inmods)s+=5; char*sv,*st[64];int n=0; for(char*q=strtok_r(s,"/",&sv);q&&n<64;q=strtok_r(0,"/",&sv)){if(!strcmp(q,"."))continue;if(!strcmp(q,"..")){if(n)n--;continue;}st[n++]=q;} for(int i=0;i<n&&k<cap;i++)k+=snprintf(o+k,cap-k,"/%s",st[i]);
 }
-static int f_close(lua_State*L){luaL_Stream*p=luaL_checkudata(L,1,LUA_FILEHANDLE);return luaL_fileresult(L,fclose(p->f)==0,0);}
-static int l_open(lua_State*L){char r[1100];relp(luaL_checkstring(L,1),r,sizeof r);const char*m=luaL_optstring(L,2,"r");luaL_Stream*p=lua_newuserdatauv(L,sizeof*p,0);p->closef=0;luaL_setmetatable(L,LUA_FILEHANDLE);p->f=plat_open(r,m);p->closef=f_close;if(!p->f){p->closef=0;return luaL_fileresult(L,0,r);}return 1;}
+static int l_get(lua_State*L){char r[1100];size_t n;relp(luaL_checkstring(L,1),r,sizeof r);char*d=plat_get(r,&n);if(!d){lua_pushnil(L);return 1;}lua_pushlstring(L,d,n);free(d);return 1;}
+static int l_put(lua_State*L){char r[1100];size_t n;relp(luaL_checkstring(L,1),r,sizeof r);const char*d=luaL_checklstring(L,2,&n);lua_pushboolean(L,!plat_put(r,d,n));return 1;}
 static int l_remove(lua_State*L){char r[1100];relp(luaL_checkstring(L,1),r,sizeof r);return luaL_fileresult(L,!plat_remove(r),r);}
 static int l_rename(lua_State*L){char a[1100],b[1100];relp(luaL_checkstring(L,1),a,sizeof a);relp(luaL_checkstring(L,2),b,sizeof b);return luaL_fileresult(L,!plat_rename(a,b),a);}
-static int l_loadf(lua_State*L){char r[1100],c[1110];relp(luaL_checkstring(L,1),r,sizeof r);FILE*f=plat_open(r,"rb");if(!f){lua_pushnil(L);lua_pushfstring(L,"cannot open %s",r);return 2;}luaL_Buffer b;luaL_buffinit(L,&b);size_t n;do{char*p=luaL_prepbuffer(&b);n=fread(p,1,LUAL_BUFFERSIZE,f);luaL_addsize(&b,n);}while(n);fclose(f);luaL_pushresult(&b);size_t z;const char*s=lua_tolstring(L,-1,&z);if(z>3&&!memcmp(s,"\xEF\xBB\xBF",3)){s+=3;z-=3;}snprintf(c,sizeof c,"@%s",r);if(luaL_loadbufferx(L,s,z,c,"t")){lua_pushnil(L);lua_insert(L,-2);return 2;}return 1;}
+static int l_loadf(lua_State*L){char r[1100],c[1110];relp(luaL_checkstring(L,1),r,sizeof r);size_t z;char*own=plat_get(r,&z);if(!own){lua_pushnil(L);lua_pushfstring(L,"cannot open %s",r);return 2;}const char*s=own;if(z>3&&!memcmp(s,"\xEF\xBB\xBF",3)){s+=3;z-=3;}snprintf(c,sizeof c,"@%s",r);int bad=luaL_loadbufferx(L,s,z,c,"t");free(own);if(bad){lua_pushnil(L);lua_insert(L,-2);return 2;}return 1;}
 static void ls_cb(void*u,const char*n,int d){lua_State*L=u;lua_newtable(L);lua_pushstring(L,n);lua_setfield(L,-2,"name");lua_pushboolean(L,d);lua_setfield(L,-2,"dir");lua_rawseti(L,-2,lua_rawlen(L,-2)+1);}
 static int l_list(lua_State*L){char r[1100];relp(luaL_checkstring(L,1),r,sizeof r);lua_newtable(L);plat_list(r,ls_cb,L);return 1;}
 static int l_log(lua_State*L){size_t n;const char*s=luaL_checklstring(L,1,&n);while(n&&(s[n-1]=='\n'||s[n-1]=='\r'))n--;eng_log("%.*s",(int)(n>4000?4000:n),s);return 0;}
@@ -465,7 +464,7 @@ static int start_lua(void){
   meta(L,MT,(luaL_Reg[]){{"__tostring",t_str},{0,0}},(luaL_Reg[]){{"ToString",t_str},{0,0}});
   meta(L,MR,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"Get",r_get},{"get",r_get},{0,0}});
   lua_settop(L,0);
-  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"open",l_open},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{0,0}};
+  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{0,0}};
   lua_pushglobaltable(L);luaL_setfuncs(L,g,0);lua_pushinteger(L,0);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindFirstOf");lua_pushinteger(L,1);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindAllOf");lua_pop(L,1);
   luaL_newlib(L,h); lua_setglobal(L,"__mh");
   if(luaL_loadbufferx(L,eng_prelude,eng_prelude_len,"=madhouse","t")){eng_log("engine script: %s",lua_tostring(L,-1));return -1;}

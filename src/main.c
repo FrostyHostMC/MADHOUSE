@@ -5,7 +5,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.5"
+#define MH_VERSION "0.6.6"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -381,11 +381,12 @@ static void w_cover(int s, const char *tid) {            /* the player's own cov
     const char *t = n > 12 && !memcmp(b, "\x89PNG", 4) ? "image/png" : n > 12 && !memcmp(b, "\xFF\xD8\xFF", 3) ? "image/jpeg" : n > 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4) ? "image/webp" : 0; if (t) { reply(s, 200, t, b, n); free(b); return; } free(b); }
   text(s, 404, "no");
 }
+static void part_link(int s);
 static void *client(void *u) {
   int s = (int)(intptr_t)u; struct timeval tv = { 30, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
   char *b = malloc(262145), m[8] = "", t[2048] = "", *h = 0; size_t n = 0; if (!b) { close(s); return 0; }
   while (n < 16384 && !h) { ssize_t r = recv(s, b + n, 16384 - n, 0); if (r <= 0) break; n += r; b[n] = 0; h = strstr(b, "\r\n\r\n"); }
-  if (!h || sscanf(b, "%7s %2047s", m, t) != 2) goto out;
+  if (!h || sscanf(b, "%7s %2047s", m, t) != 2) goto out; if (!strcmp(m, "PART")) { part_link(s); goto out; }
   { *h = 0; h += 4; char *cl = strcasestr(b, "\r\nContent-Length:"); double want = cl ? atof(cl + 17) : 0; int ours = strcasestr(b, "\r\nX-Madhouse: 1") != 0; size_t have = n - (h - b); char *q = strchr(t, '?'), tid[16], nm[256], v[1100]; if (q) *q++ = 0; else q = ""; qarg(q, "tid", tid, sizeof tid); game g; int known = okid(tid) && getgame(tid, &g);
     if (!strcmp(m, "GET")) {
       if (!strcmp(t, "/")) reply(s, 200, "text/html; charset=utf-8", a_page_html, page_html_len); else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strcmp(t, "/a/font.woff2")) reply(s, 200, "font/woff2", a_font, font_len);
