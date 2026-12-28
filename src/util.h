@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* MADHOUSE helpers: strings, files, JSON, HTTP. GPL-3.0-or-later */
 #pragma once
 #include <arpa/inet.h>

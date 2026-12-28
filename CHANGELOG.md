@@ -2,6 +2,11 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.8 beta (December 28, 2026)
+
+**Added**
+- A copyright entry for StoneByte in Settings, in the source files and in [NOTICE](NOTICE).
+
 ## 0.6.7 beta (December 28, 2026)
 
 **Confirmed on a real PS5 (0.6.6)**

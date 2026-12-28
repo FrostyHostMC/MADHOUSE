@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* The in-game part never opens a file: games run in a box, and some have their file calls taken over by an emulator.
  * MADHOUSE sends it the game's folder over the console's own loopback, and it sends changes and log lines back. */
 #pragma once

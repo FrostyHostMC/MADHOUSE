@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* Picture effects, frame rate and 120 Hz for any PS5 game that shows frames through Sony's graphics library.
  * The approach of running a compute pass on the finished frame, and the working register values, come from
  * ViceTuner (GPL-3.0, github.com/HSgod/ViceTuner). Differences: import slots are found per game instead of listed,

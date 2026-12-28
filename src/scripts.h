@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* Script mods: works out which files belong to Unreal script mods, sets up the engine for the game,
  * and tells nexHEN to start it. Included by core.h after the planner's types. */
 #pragma once

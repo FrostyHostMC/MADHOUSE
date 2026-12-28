@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* MADHOUSE script engine for Unreal games: platform-neutral core. */
 #pragma once
 #include <stdint.h>

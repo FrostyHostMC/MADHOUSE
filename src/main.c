@@ -1,11 +1,12 @@
 /* MADHOUSE - PC mods for PlayStation 5, on the PlayStation 5.
  * Finds your games, learns their files, fits PC mods to them and layers the result over the
- * game through ShadowMount+. Game files are never changed. GPL-3.0-or-later */
+ * game through ShadowMount+. Game files are never changed.
+ * Copyright (C) 2026 StoneByte. SPDX-License-Identifier: GPL-3.0-or-later. See NOTICE. */
 #include "core.h"
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.7"
+#define MH_VERSION "0.6.8"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */

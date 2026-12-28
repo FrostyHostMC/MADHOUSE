@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* The engine: learn a game's real file layout, fit any mod to it, layer it over the game. */
 #pragma once
 #include <archive.h>

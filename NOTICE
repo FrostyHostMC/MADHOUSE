@@ -1,0 +1,20 @@
+MADHOUSE
+Copyright (C) 2026 StoneByte
+https://github.com/FrostyHostMC/MADHOUSE
+
+MADHOUSE is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE.
+
+Additional terms under section 7 of the GPL, version 3:
+
+- Keep this notice and the "Copyright" entry in the app's Settings page (7b).
+- Mark changed versions as changed, and don't present them as the original (7c).
+- The license doesn't give anyone rights to the names MADHOUSE or StoneByte, or
+  to the MADHOUSE logo as a trademark (7e). Give a changed version its own name.
+
+Parts made by others keep their own copyright and license. They are listed under
+Credits in README.md, in docs/TECHNICAL.md and in the licenses folder. The
+picture effects build on ViceTuner by HSgod and contributors (GPL-3.0), and on
+SweetFX by CeeJay.dk and others (MIT).

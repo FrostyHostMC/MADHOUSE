@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* The PS5 side: an ELF that nexHEN starts inside the game when MADHOUSE asks (start.h). Stays on the thread it was given; the engine lives on another. */
 #include "engine.h"
 #include <stdlib.h>

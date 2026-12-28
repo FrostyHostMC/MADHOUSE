@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* uefind: study a game's eboot.bin as a file and work out where Unreal keeps
  * its object list, name table and event dispatcher. No per-game data: every
  * answer is what the game's own code does most, with a runner-up to compare. */

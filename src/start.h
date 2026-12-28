@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* Starts the in-game part. nexHEN's own autoload treats every file as a signed module on many versions
  * ("self_load_shared_object ... error 46"), so MADHOUSE watches for the game and asks nexHEN, over its local
  * command port, to start the ELF the way its toolbox does by hand. That works the same on every version. */

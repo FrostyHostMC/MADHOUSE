@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 #include "engine.h"
 #include <stdlib.h>
 #include <string.h>

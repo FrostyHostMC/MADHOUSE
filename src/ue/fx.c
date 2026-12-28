@@ -1,3 +1,4 @@
+/* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* Reads a ReShade preset and prepares it for the shader. Effect maths: SweetFX (MIT, CeeJay.dk and others). */
 #include "gfx.h"
 #include <math.h>
