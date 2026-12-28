@@ -5,7 +5,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.1"
+#define MH_VERSION "0.6.2"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -92,6 +92,7 @@ typedef struct jobt { char act[16], tid[16], mid[32], a[1100], name[200]; double
 static jobt *jq; static pthread_cond_t jc = PTHREAD_COND_INITIALIZER; static int busy;
 static void push(jobt j) { jobt *n = malloc(sizeof j); if (!n) return; *n = j; n->next = 0; pthread_mutex_lock(&GL); jobt **t = &jq; while (*t) t = &(*t)->next; *t = n; pthread_cond_signal(&jc); pthread_mutex_unlock(&GL); }
 static uint32_t crcfile(const char *p) { FILE *f = fopen(p, "rb"); uint32_t h = 2166136261u; static uint8_t b[262144]; size_t n; if (!f) return 0; while ((n = fread(b, 1, sizeof b, f))) for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 16777619u; } fclose(f); return h; }
+static int part_running(void);
 static int replan(const game *g, mod *md) { gmap *m = map_load(g->id); if (!m) return -1; char r[P]; moddir(r, g->id, md->id, "files"); plan p; make_plan(g, m, r, md, &p); plan_save(g->id, md, &p); plan_free(&p); map_free(m); return 0; }
 #define PLANV "2"
 static void replan_all(void) {                    /* a new version judges the mods that are already here again; what is on stays on */
@@ -197,10 +198,10 @@ static void run_job(jobt *j) {
     else if (!strcmp(j->a, "up") || !strcmp(j->a, "down")) { mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (!strcmp(ms[i].id, m.id)) { int k = j->a[0] == 'u' ? i - 1 : i + 1; if (k >= 0 && k < n) { mod t = ms[i]; ms[i] = ms[k]; ms[k] = t; } break; } for (int i = 0; i < n; i++) if (ms[i].order != i) { ms[i].order = i; mod_save(g.id, &ms[i]); } free(ms); reapply(&g, "Order changed."); }
   } else if (!strcmp(j->act, "display")) {         /* a choice in the Picture tab; takes effect in a running game too */
     disp d, was; disp_load(g.id, &d); was = d; if (!j->a[0]) memset(&d, 0, sizeof d); else snprintf(d.v[dk(j->a)], 16, "%.15s", j->name); char why[220] = "", tree[P], lay[P] = "", o[P]; int any = 0; for (int i = 0; i < NDK; i++) any |= d.v[i][0]; ue_profile pr;
-    own_file(g.id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(HB "/backports", g.id, lay)) lay[0] = 0; find_tree(&g, tree);
-    if (any && scr_study(g.id, tree, lay, why, sizeof why) && prof_load(g.id, &pr)) { done(1, "%s", why); return; }
+    own_file(g.id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(HB "/backports", g.id, lay)) lay[0] = 0; int opened = 0; find_tree(&g, tree); if (any && !tree[0] && prof_load(g.id, &pr)) opened = tree_open(&g, tree);
+    int sr = any ? scr_study(g.id, tree, lay, why, sizeof why) : 0; tree_close(&g, opened); if (sr && prof_load(g.id, &pr)) { done(1, "%s", why); return; }
     if (any && prof_load(g.id, &pr)) { done(1, "Couldn't study this game"); return; }
-    where_is(&g); forget_resume(g.id); if (disp_save(g.id, &d) || scr_refresh(g.id, why, sizeof why)) { disp_save(g.id, &was); done(1, "%s", *why ? why : "Couldn't save the setting"); return; } done(0, any ? "Saved. If the game is open you'll see it in a moment." : "Picture settings are back to the game's own.");
+    where_is(&g); forget_resume(g.id); if (disp_save(g.id, &d) || scr_refresh(g.id, why, sizeof why)) { disp_save(g.id, &was); done(1, "%s", *why ? why : "Couldn't save the setting"); return; } done(0, any ? part_running() ? "Saved. You'll see it in the game in a moment." : "Saved. It starts the next time you open the game." : "Picture settings are back to the game's own.");
   } else if (!strcmp(j->act, "resume")) {          /* back to how it was before the restart */
     const char *tid = g.id; char p[P], q2[P]; char *t = slurp(TF("resume"), 1 << 16, 0); if (!t) { done(1, "There's nothing to turn back on"); return; } mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (strstr(t, ms[i].id)) { ms[i].on = 1; mod_save(tid, &ms[i]); } free(t);
     if (isfile(TF("resume.set"))) { snprintf(q2, sizeof q2, UEDIR "/%s", tid); mkdirs(q2); snprintf(q2, sizeof q2, UEDIR "/%s/display.set", tid); copyfile(p, q2); }

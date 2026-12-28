@@ -21,14 +21,17 @@ static int nx_start(int pid, char *why, size_t wn) {
 static int proc_tid(int pid, char *tid) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; int r = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { int p; char d[16]; if (sscanf(l, "%d %15s", &p, d) == 2 && p == pid) { strcpy(tid, d); r = 1; } } free(t); return r; }
 static int proc_all(int *o, int max) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; int n = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l && n < max; l = strtok_r(0, "\n", &sv)) if (atoi(l) > 0) o[n++] = atoi(l); free(t); return n; }
 static int proc_ready(int pid) { (void)pid; return 1; }
+static long long proc_start(int pid) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; long long r = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { int p; char d[16]; long long v; if (sscanf(l, "%d %15s %lld", &p, d, &v) == 3 && p == pid) r = v; } free(t); return r; }
 #else
 #include <ps5/kernel.h>
+#include <sys/user.h>
 int sceKernelGetAppInfo(pid_t, void *);
 static int proc_tid(int pid, char *tid) { char b[256] = { 0 }; if (sceKernelGetAppInfo(pid, b)) return 0; snprintf(tid, 16, "%.9s", b + 16); return okid(tid); }
 static int proc_all(int *o, int max) {
   int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0 }, n = 0; size_t z = 0; if (sysctl(mib, 4, 0, &z, 0, 0)) return 0; z += 1 << 16; uint8_t *b = malloc(z); if (!b) return 0; if (sysctl(mib, 4, b, &z, 0, 0)) { free(b); return 0; }
   for (uint8_t *q = b; q + 76 <= b + z && n < max;) { int k = *(int *)q; if (k < 76 || q + k > b + z) break; o[n++] = *(int *)(q + 72); q += k; } free(b); return n;
 }
+static long long proc_start(int pid) { int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid }; union { struct kinfo_proc k; char pad[4096]; } u; size_t z = sizeof u; memset(&u, 0, sizeof u); return sysctl(mib, 4, &u, &z, 0, 0) || u.k.ki_pid != pid ? 0 : (long long)u.k.ki_start.tv_sec; }
 /* its picture library is in, so its own start-up links are too */
 static int proc_ready(int pid) { uint32_t h; pthread_mutex_lock(&KL); int r = !kernel_dynlib_handle(pid, "libSceVideoOut.sprx", &h) && !kernel_dynlib_handle(pid, "libkernel.sprx", &h) && kernel_dynlib_mapbase_addr(pid, 0) != 0; pthread_mutex_unlock(&KL); return r; }
 #endif
@@ -41,6 +44,7 @@ static int alive(int pid) { return
 }
 /* the in-game part signs in with its process number and this console start */
 static int signed_in(int pid) { char *t = slurp(UEDIR "/started", 80, 0); int p = 0; long long b = 0, now = boot_time(); int ok = t && sscanf(t, "%d %lld", &p, &b) == 2 && p == pid && (!now || !b || llabs(b - now) < 600); free(t); return ok; }
+static int part_running(void) { char *t = slurp(UEDIR "/started", 80, 0); int p = t ? atoi(t) : 0; free(t); return p > 0 && signed_in(p) && alive(p); }
 static void start_note(const char *tid, const char *m) { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); if (m && *m) spit(p, m, strlen(m)); else unlink(p); }
 /* ---- safety lock: if the console went down while our part was in a game, it stays out until the player says so ---- */
 #define TRYF UEDIR "/trying"
@@ -93,7 +97,9 @@ static void *starter(void *u) {
     int n = proc_all(now, 2048), k = 0; for (int i = 0; i < n; i++) { int p = now[i], old = 0; for (int j = 0; j < ns && !old; j++) old = seen[j] == p; if (old) { now[k++] = p; continue; }
       char tid[16] = ""; if (!proc_tid(p, tid)) { int w = p & 63; if (wait_[w].pid != p) { wait_[w].pid = p; wait_[w].n = 0; } if (++wait_[w].n > 20) now[k++] = p; continue; }   /* a new program gets its title a moment after it starts */
       if (!wants(tid)) continue;             /* switched on later: look again */
-      now[k++] = p; if (!signed_in(p)) start_in(p, tid); }
+      now[k++] = p; if (signed_in(p)) continue;
+      { char on[P]; struct stat os; long long b = proc_start(p); snprintf(on, sizeof on, UEDIR "/%s/on", tid); if (b && !stat(on, &os) && os.st_mtime > b + 10) { start_note(tid, "The game was already open. Close it and start it again, and this starts with it."); continue; } }   /* never step into a game that's already being played */
+      start_in(p, tid); }
     memcpy(seen, now, k * sizeof *now); ns = k; }
   return 0;
 }

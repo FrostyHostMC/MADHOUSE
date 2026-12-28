@@ -184,20 +184,30 @@ static void find_tree(const game *g, char *o) {
   snprintf(c[n++], P, ROOTFS "/mnt/sandbox/pfsmnt/%s-app0", g->id); snprintf(c[n++], P, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); snprintf(c[n++], P, ROOTFS "/system_ex/app/%s", g->id);
   for (int i = 0; i < n; i++) { char t[P + 20]; snprintf(t, sizeof t, "%s/eboot.bin", c[i]); if (isfile(t)) { strcpy(o, c[i]); return; } }
 }
-static int learn(game *g) {
-  char root[P]; int mounted = 0; find_tree(g, root);
+/* A game packed in an image only shows its files while it is open. Ask ShadowMount+ to open it for a moment. 1: we opened it. */
+static int tree_open(const game *g, char *root) {
+  find_tree(g, root); int mounted = 0;
 #ifndef MH_NOSMP
-  if (!root[0] && smp_up && strcmp(g->src, "pkg")) {
-    char b[80]; snprintf(b, sizeof b, "{\"title_id\":\"%s\",\"mode\":\"ro\"}", g->id); job(-1, "Opening %s", g->name); free(local_post(SMP_PORT, "/api/v1/games/mount", b)); mounted = 1;
-    for (int i = 0; i < 20 && !root[0]; i++) { sleep(1); find_tree(g, root); }
-  }
+  if (root[0] || !smp_up || !strcmp(g->src, "pkg")) return 0;
+  char b[80]; snprintf(b, sizeof b, "{\"title_id\":\"%s\",\"mode\":\"ro\"}", g->id); job(-1, "Opening %s", g->name);
+  for (int t = 0; t < 8 && !mounted && !root[0]; t++) { char *r = local_post(SMP_PORT, "/api/v1/games/mount", b); J *j = jparse(r); mounted = jnum(j, "mounted") != 0 || (r && j && jg(j, "status") && !jnum(j, "status")); jfree(j); free(r); if (!mounted) { sleep(1); find_tree(g, root); } }   /* busy scanning: ask again */
+  for (int i = 0; i < 20 && !root[0]; i++) { find_tree(g, root); if (root[0]) break; sleep(1);
+    if (i % 3 == 1) { char *s = local_post(SMP_PORT, "/api/v1/games", "{}"); J *j = jparse(s), *l = jg(j, "games"); for (J *x = l ? l->c : 0; x; x = x->next) if (!strcmp(js(x, "title_id"), g->id)) { game n = *g; snprintf(n.tree, P, "%s", js(x, "runtime_path")); find_tree(&n, root); } jfree(j); free(s); } }
 #endif
-  int rc = -1;
-  if (root[0]) { ixc c = { map_new(), g->name, 0 }; walk(root, "", 0, ix_file, &c); if (c.m->n) { find_engine(c.m); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+  return mounted;
+}
+static void tree_close(const game *g, int mounted) {
 #ifndef MH_NOSMP
   if (mounted) { char b[64]; snprintf(b, sizeof b, "{\"title_id\":\"%s\"}", g->id); free(local_post(SMP_PORT, "/api/v1/games/unmount", b)); }
+#else
+  (void)g; (void)mounted;
 #endif
-  (void)mounted; return rc;
+}
+static int learn(game *g) {
+  char root[P]; int mounted = tree_open(g, root);
+  int rc = -1;
+  if (root[0]) { ixc c = { map_new(), g->name, 0 }; walk(root, "", 0, ix_file, &c); if (c.m->n) { find_engine(c.m); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+  tree_close(g, mounted); return rc;
 }
 
 /* ---------------- mods on disk ---------------- */
@@ -241,11 +251,13 @@ static int unpack(const char *file, const char *dest, char *err, size_t en) {
     if (!*q || bad || snprintf(out, sizeof out, "%s/%s", dest, q) >= (int)sizeof out) { printf("madhouse: skipped unsafe name\n"); continue; }
     if (mkparent(out)) continue;
     int f = open(out, O_WRONLY | O_CREAT | O_TRUNC, 0777); if (f < 0) continue;
-    const void *b; size_t l; int64_t off; int rr;
+    const void *b = 0; size_t l = 0; int64_t off = 0; int rr, idle = 0;
     while ((rr = archive_read_data_block(a, &b, &l, &off)) == ARCHIVE_OK) {
+      if (!b || !l) { if (++idle > 100000) break; b = 0; l = 0; continue; }      /* the RAR reader can say OK with nothing to hand over */
       if ((wrote += l) > room) { snprintf(err, en, "Not enough free space"); break; }
       if (pwrite(f, b, l, off) != (ssize_t)l) { snprintf(err, en, "Couldn't write the files (%s)", strerror(errno)); break; }
       if (time(0) != last) { last = time(0); job(st.st_size ? (int)(archive_filter_bytes(a, -1) * 100 / st.st_size) : -1, "Unpacking: %d files", n); }
+      b = 0; l = 0; idle = 0;
     }
     int64_t want = archive_entry_size_is_set(e) ? archive_entry_size(e) : -1; if (!err[0] && rr == ARCHIVE_EOF && want >= 0) { if (ftruncate(f, want)) {} }
     close(f); if (!err[0] && rr != ARCHIVE_EOF) snprintf(err, en, "The archive is damaged or uses a password");
@@ -529,11 +541,11 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   gmap *m = map_load(g->id); if (!m) { snprintf(why, wn, "I haven't learned this game's files yet"); free(ms); return -1; }
   snprintf(build, sizeof build, "%s/off-build-%s", bdir, g->id); rmtree(build); if (mkdirs(build)) { snprintf(why, wn, "Couldn't create the mod layer"); map_free(m); free(ms); return -1; }
   cpc c = { 0, build, 0, 0, 0, 0 }; if (keep[0]) walk(keep, "", 0, base_cb, &c);
-  char tree[P]; find_tree(g, tree); sb plug = { 0 }; int bad = c.err, k = 0, us = 0; char uw[200] = "Couldn't study this game"; ue_profile pr; memset(&pr, 0, sizeof pr);
+  char tree[P]; int opened = 0; find_tree(g, tree); sb plug = { 0 }; int bad = c.err, k = 0, us = 0; char uw[200] = "Couldn't study this game"; ue_profile pr; memset(&pr, 0, sizeof pr);
   for (int i = 0; i < nm && !bad; i++) {
     if (!ms[i].on) continue; job(k++ * 100 / on, "Adding %s", ms[i].name); char root[P]; moddir(root, g->id, ms[i].id, "files"); plan p; make_plan(g, m, root, &ms[i], &p);
     for (int q = 0; q < p.n && !bad; q++) { item *it = &p.v[q]; char s[P], d[P], o[P], w[200]; if (it->st > TRY || !it->dst) continue;
-      if (it->scr) { if (!us) us = scr_study(g->id, tree, build, uw, sizeof uw) || prof_load(g->id, &pr) ? -1 : 1; const char *no = us < 0 ? uw : it->scr == 3 ? (pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR] ? 0 : "This game shows its frames in a way effects can't join yet") : pr.unreal ? 0 : "Unreal's inner workings weren't found in this game";
+      if (it->scr) { if (!us) { if (!tree[0] && prof_load(g->id, &pr)) opened = tree_open(g, tree); us = (scr_study(g->id, tree, build, uw, sizeof uw) && tree[0]) || prof_load(g->id, &pr) ? -1 : 1; if (opened) { tree_close(g, opened); tree[0] = 0; opened = 0; } } const char *no = us < 0 ? uw : it->scr == 3 ? (pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR] ? 0 : "This game shows its frames in a way effects can't join yet") : pr.unreal ? 0 : "Unreal's inner workings weren't found in this game";
         if (no) { it->st = NO; char *w = why_buf(); snprintf(w, 220, "%s", no); it->why = w; continue; } if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; if (it->scr == 4) { char *t = slurp(s, 1 << 18, 0); if (t) cvar_lines(t, cv); free(t); } else sl_add(scr, s, it->dst); continue; }
       if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s || snprintf(d, sizeof d, "%s/%s", build, it->dst) >= (int)sizeof d) continue; if (isfile(d)) ++*clash;
       if (it->conv) { snprintf(o, sizeof o, "%s/%s", tree, it->dst); mkparent(d); if (!tree[0] || dds_to_gnf(s, o, d, w, sizeof w)) { it->st = NO; it->why = "Texture couldn't be converted: size or type doesn't match"; continue; } }

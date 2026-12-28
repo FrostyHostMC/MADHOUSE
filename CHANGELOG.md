@@ -2,6 +2,18 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.2 beta (December 28, 2026)
+
+**Fixed**
+- Picture settings and script mods work with games packed in an image file, such as `.exfat` or `.ffpkg`. ShadowMount+ opens the game for a moment, so you don't have to start it first.
+- Some `.rar` mods could fail to unpack for no clear reason.
+
+**Changed**
+- If a game is already open when you first turn on picture settings, they wait for its next start. MADHOUSE doesn't load into a game you're already playing.
+
+**Known problems**
+- Picture settings and script mods stay locked until the shutoff fix from 0.6.1 is confirmed on a real PS5.
+
 ## 0.6.1 beta (December 28, 2026)
 
 **Fixed**

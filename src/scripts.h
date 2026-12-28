@@ -77,7 +77,7 @@ static int scr_sync(const char *tid, slist *want) {
 }
 /* Study the program the game will really run: a patched one in the mod layer wins over the original */
 static int scr_study(const char *tid, const char *tree, const char *layer, char *why, size_t wn) {
-  char e[P], f[P], st[P], now[64]; struct stat s; snprintf(e, sizeof e, "%s/eboot.bin", layer); if (!isfile(e)) snprintf(e, sizeof e, "%s/eboot.bin", tree); if (!*tree || stat(e, &s)) { snprintf(why, wn, "This needs the game's program file, and this copy can't be read"); return -1; }
+  char e[P], f[P], st[P], now[64]; struct stat s; snprintf(e, sizeof e, "%s/eboot.bin", layer); if (!isfile(e)) snprintf(e, sizeof e, "%s/eboot.bin", tree); if (!*tree || stat(e, &s)) { snprintf(why, wn, "I can't open this game's files yet. Start the game, press the PS button, set this again, then close the game and start it once more"); return -1; }
   snprintf(f, sizeof f, UEDIR "/%s", tid); mkdirs(f); chmod(UEDIR, 0777); chmod(f, 0777); snprintf(f, sizeof f, UEDIR "/%s/profile.txt", tid); snprintf(st, sizeof st, UEDIR "/%s/studied.txt", tid); snprintf(now, sizeof now, "3 %lld %lld", (long long)s.st_mtime, (long long)s.st_size);
   char *old = slurp(st, 100, 0); int same = old && !strcmp(old, now) && isfile(f); free(old); if (same) return 0;
   job(-1, "Studying the game's engine"); ue_profile pr; char err[160]; if (ue_find(e, &pr, err, sizeof err)) { snprintf(why, wn, "This game can't be adjusted: %s", err); return -1; }
