@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.6.0_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713)
+![Version](https://img.shields.io/badge/version-0.6.1_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md)
 
@@ -44,7 +44,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Uninstall and Back to original | 🧪 Needs testing | New in 0.6.0. Passes on the test setup |
 | Nexus Mods and GameBanana search | 🧪 Needs testing | Rebuilt in 0.6.0 |
 | Other engines (loose files, Creation Engine and more) | 🧪 Needs testing | Passes on the test setup |
-| FPS limit, 120 Hz, ReShade looks, graphics settings | 🔒 Locked | Turned a PS5 off in testing. Being fixed |
+| FPS limit, 120 Hz, ReShade looks, graphics settings | 🔒 Locked | Turned a PS5 off in testing. Likely fixed in 0.6.1, needs confirming |
 | UE4SS Lua script mods | 🔒 Locked | Same part, same fix |
 | Windows program mods (`.dll` `.exe` `.asi`) | ❌ Can't run | Windows code doesn't run on a PS5 |
 

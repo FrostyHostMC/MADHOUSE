@@ -23,6 +23,7 @@ A mod folder that holds `Scripts/main.lua` is a UE4SS-style Lua mod. MADHOUSE ru
 - `engine.c`, `thunks.S`, `prelude.lua` run inside the game. They work out Unreal's data layout from things every Unreal game has, find a once-a-frame call by comparing its time argument with the clock, and hook script functions by swapping pointers held in data. Game code is never read or patched.
 - `start.h` watches for games and asks nexHEN (local port 9030) to start the in-game part. It doesn't use nexHEN's `?autoload`, which on many versions loads every file as a signed module and fails on plain ELFs with error 46.
 - Safety lock: `ue/trying` is written to disk before the in-game part starts and removed when the game closes. If the console restarts in between, that game's picture settings and scripts stay locked off, with a report in the app. Until the known shutoff is fixed, this part is also locked for every game until the player unlocks it.
+- The SDK reaches system memory through one shared channel with no lock. Every use here takes a lock, and the in-game part's `main()` never returns, because the SDK's exit path uses that channel too. Keep it that way: two threads in it at once can take the console down.
 - `ue_ps5.c` is the ELF that nexHEN starts inside the game. If the game doesn't match its profile, it does nothing.
 - Keyboard keys become controller buttons automatically. The choices are in `files/keys.txt`, and the Buttons tab edits them.
 

@@ -5,7 +5,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.0"
+#define MH_VERSION "0.6.1"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -26,7 +26,9 @@ static void console_init(void) {}
 #include <ps5/kernel.h>
 typedef struct { char pad[45]; char msg[3075]; } notify_t;
 int sceUserServiceInitialize(void *);
-static void *sym(const char *n) { void *p = dlsym(RTLD_DEFAULT, n); if (!p) p = (void *)kernel_dynlib_dlsym(getpid(), 0x2001, n); if (!p) printf("madhouse: %s missing\n", n); return p; }
+/* the SDK's way into system memory isn't safe from two threads at once; everything here that uses it takes KL */
+static pthread_mutex_t KL;                       /* recursive, set up first thing in console_init */
+static void *sym(const char *n) { pthread_mutex_lock(&KL); void *p = dlsym(RTLD_DEFAULT, n); if (!p) p = (void *)kernel_dynlib_dlsym(getpid(), 0x2001, n); pthread_mutex_unlock(&KL); if (!p) printf("madhouse: %s missing\n", n); return p; }
 static void note(const char *f, ...) {
   static int (*fn)(int, notify_t *, size_t, int); static int tried; notify_t n; va_list a; if (!tried) { tried = 1; fn = sym("sceKernelSendNotificationRequest"); }
   memset(&n, 0, sizeof n); va_start(a, f); vsnprintf(n.msg, sizeof n.msg, f, a); va_end(a); if (fn) fn(0, &n, sizeof n, 0);
@@ -65,18 +67,18 @@ static int fetchp(const char *url, const char *post, sb *mem, const char *file, 
 static int fetch(const char *url, sb *mem, const char *file, double want, char *err, size_t en) { return fetchp(url, 0, mem, file, want, err, en); }
 static void tile_register(void) {                 /* 14.xx may only offer InstallAll, which wants ShellCore's identity */
   int (*init)(void) = sym("sceAppInstUtilInitialize"), (*dir)(const char *, const char *, void *) = sym("sceAppInstUtilAppInstallTitleDir"), (*all)(void *) = sym("sceAppInstUtilAppInstallAll"); int rc = -1; pid_t me = getpid();
-  uint64_t was = kernel_get_ucred_authid(me); if (init) init();
+  pthread_mutex_lock(&KL); uint64_t was = kernel_get_ucred_authid(me); if (init) init();
   if (dir) rc = dir(TILE, "/user/app/", 0);
   if (rc && (uint32_t)rc != 0x80990002u && (dir || all) && was) {
     kernel_set_ucred_authid(me, 0x3800000000000010ULL); if (dir) rc = dir(TILE, "/user/app/", 0); if (rc && (uint32_t)rc != 0x80990002u && all) rc = all(0);
     for (int i = 0; i < 3; i++) { kernel_set_ucred_authid(me, was); if (kernel_get_ucred_authid(me) == was) break; }
   }
-  printf("madhouse: tile 0x%x\n", rc); if (rc && (uint32_t)rc != 0x80990002u) note("MADHOUSE is running, but its icon couldn't be added (0x%x)", rc);
+  pthread_mutex_unlock(&KL); printf("madhouse: tile 0x%x\n", rc); if (rc && (uint32_t)rc != 0x80990002u) note("MADHOUSE is running, but its icon couldn't be added (0x%x)", rc);
 }
 static int launch(const char *id) {
   int (*fn)(const char *, const char **, void *) = sym("sceSystemServiceLaunchApp"), (*fg)(uint32_t *) = sym("sceUserServiceGetForegroundUser"); uint32_t p[8] = { sizeof p, 0 }; if (!fn) return -1; if (fg) fg(&p[1]); return fn(id, 0, p) < 0 ? -1 : 0;
 }
-static void console_init(void) { sceUserServiceInitialize(0); net_init(); }
+static void console_init(void) { pthread_mutexattr_t a; pthread_mutexattr_init(&a); pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE); pthread_mutex_init(&KL, &a); sceUserServiceInitialize(0); net_init(); }
 #endif
 static void tile(void) {
   static const char J[] = "{\"applicationCategoryType\":66048,\"titleId\":\"" TILE "\",\"deeplinkUri\":\"http://127.0.0.1:6660/\",\"localizedParameters\":{\"defaultLanguage\":\"en-US\",\"en-US\":{\"titleName\":\"MADHOUSE\"}}}";
@@ -123,9 +125,17 @@ static int mark_off(const char *reason, int even_auto) {
   int k = 0; const char *R[] = { HOME "/mods", UEDIR }; for (int q = 0; q < 2; q++) { DIR *d = opendir(R[q]); struct dirent *e; while (d && (e = readdir(d))) { const char *tid = e->d_name; char p[P]; if (!okid(tid) || (!even_auto && is_auto(tid))) continue; mod *ms; int n = mods_of(tid, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on; free(ms); snprintf(p, sizeof p, UEDIR "/%s/display.set", tid); if (!on && !isfile(p)) continue; mkdirs(TF("")); if (!isfile(TF("switch-off"))) k++; spit(p, reason, strlen(reason)); } if (d) closedir(d); } return k;
 }
 /* a game that was deleted from the console leaves nothing behind that could load */
+static int missing_soon;
+#ifdef MOCK
+#define MISS_WAIT 1
+#else
+#define MISS_WAIT 300                              /* drives and ShadowMount+ can be slow to come back after a restart */
+#endif
 static void gone_games(void) {
-  const char *R[] = { HOME "/active", UEDIR }; for (int q = 0; q < 2; q++) { DIR *d = opendir(R[q]); struct dirent *e; while (d && (e = readdir(d))) { const char *tid = e->d_name; game g; char p[P], w[P]; if (!okid(tid) || getgame(tid, &g)) continue; snprintf(p, sizeof p, UEDIR "/%s/where", tid); char *t = slurp(p, P - 1, 0); int old4 = strncmp(tid, "PPSA", 4) != 0; if (!t && !old4) continue; snprintf(w, sizeof w, "%s", t ? t : ""); free(t);   /* PS4 games from an earlier version are let go */
+  missing_soon = 0;
+  const char *R[] = { HOME "/active", UEDIR }; for (int q = 0; q < 2; q++) { DIR *d = opendir(R[q]); struct dirent *e; while (d && (e = readdir(d))) { const char *tid = e->d_name; game g; char p[P], w[P]; if (!okid(tid)) continue; if (getgame(tid, &g)) { snprintf(p, sizeof p, UEDIR "/%s/missing", tid); unlink(p); continue; } snprintf(p, sizeof p, UEDIR "/%s/where", tid); char *t = slurp(p, P - 1, 0); int old4 = strncmp(tid, "PPSA", 4) != 0; if (!t && !old4) continue; snprintf(w, sizeof w, "%s", t ? t : ""); free(t);   /* PS4 games from an earlier version are let go */
       if (old4) ; else if (!NG || !*w || !strncmp(w, ROOTFS "/mnt/", strlen(ROOTFS "/mnt/")) || isdir(w) || isfile(w)) continue;   /* on a drive that may come back, or only hidden */
+      if (!old4) { struct stat ms_; snprintf(p, sizeof p, UEDIR "/%s/missing", tid); if (stat(p, &ms_)) { spit(p, "1", 1); missing_soon = 1; continue; } if (time(0) - ms_.st_mtime < MISS_WAIT) { missing_soon = 1; continue; } }
       own_file(tid, p); t = slurp(p, 8192, 0); if (t) { char *k = strchr(t, '\n'); if (k) { *k++ = 0; k[strcspn(k, "\n")] = 0; if (strstr(t, "/backports/")) rmtree(t); if (*k && isdir(k) && rename(k, t)) {} } unlink(p); free(t); }
       mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(tid, &ms[i]); } free(ms); snprintf(p, sizeof p, UEDIR "/%s", tid); rmtree(p); forget_resume(tid); printf("madhouse: %s was deleted, its mods are off\n", tid); }
     if (d) closedir(d); }
@@ -248,6 +258,7 @@ static void w_state(int s) {
   for (int i = 0; i < n; i++) { mod *ms; int c = mods_of(a[i].id, &ms), on = 0; for (int k = 0; k < c; k++) on += ms[k].on; free(ms); sbs(&b, i ? ",{\"id\":" : "{\"id\":"); sbj(&b, a[i].id); sbs(&b, ",\"name\":"); sbj(&b, a[i].name); sbs(&b, ",\"engine\":"); sbj(&b, a[i].engine); sbs(&b, ",\"src\":"); sbj(&b, a[i].src); sbs(&b, ",\"ver\":"); sbj(&b, a[i].ver); char mp[P]; struct stat st; snprintf(mp, sizeof mp, HOME "/mods/%s", a[i].id); sbf(&b, ",\"ps5\":%d,\"files\":%d,\"mods\":%d,\"on\":%d,\"t\":%ld}", a[i].ps5, a[i].files, c, on, c && !stat(mp, &st) ? (long)st.st_mtime : 0L); }
   pthread_mutex_unlock(&GL); sbs(&b, "]}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
 }
+static void report(const char *tid, sb *o);
 static void w_game(int s, const char *tid) {
   sb b = { 0 }; sbs(&b, "{\"mods\":["); mod *ms; int n = mods_of(tid, &ms);
   for (int i = 0; i < n; i++) { char p[P]; if (i) sbs(&b, ","); mod_json(&b, &ms[i]); moddir(p, tid, ms[i].id, "plan.json"); char *t = slurp(p, 8 << 20, 0); sbs(&b, ",\"plan\":"); sbs(&b, t ? t : "null"); sbs(&b, "}"); free(t); } free(ms);
@@ -257,7 +268,7 @@ static void w_game(int s, const char *tid) {
   { disp d; disp_load(tid, &d); ue_profile pr; int k2 = !prof_load(tid, &pr); sbs(&b, ",\"display\":{"); for (int i = 0, c = 0; i < NDK; i++) if (d.v[i][0]) sbf(&b, "%s\"%s\":\"%s\"", c++ ? "," : "", DK[i].k, d.v[i]); char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/preset-mod.ini", tid);
     sbf(&b, "},\"studied\":%d,\"unreal\":%d,\"fxok\":%d,\"rateok\":%d,\"modlook\":%d,\"stats\":[", k2, k2 && pr.unreal, k2 && pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR], k2 && pr.got[GOT_RATE], isfile(p));
     snprintf(p, sizeof p, UEDIR "/%s/files/stats.txt", tid); struct stat ss; char *t = stat(p, &ss) ? 0 : slurp(p, 1000, 0), *sv; int c = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { if (c++) sbs(&b, ","); sbj(&b, l); } { char p2[P], wy[16] = ""; int nr = 0; snprintf(p2, sizeof p2, HOME "/mods/%s/resume", tid); char *r = slurp(p2, 1 << 16, 0); if (r) { snprintf(wy, sizeof wy, "%.*s", (int)strcspn(r, "\n"), r); for (char *x = r; *x; x++) nr += *x == '\n'; } free(r); sbf(&b, "],\"auto\":%d,\"resume\":%d,\"why\":", is_auto(tid), nr); sbj(&b, wy); } sbf(&b, ",\"live\":%d", t && time(0) - ss.st_mtime < 8); free(t); }
-  { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); char *t = scr_on(tid) ? slurp(p, 500, 0) : 0; { char *w = 0, *r = 0; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); w = slurp(p, 300, 0); if (!w) { snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); if (!isfile(p)) w = strdup("This part is still experimental and has turned a PS5 off in testing"); } else { snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); r = slurp(p, 1 << 20, 0); } sbs(&b, ",\"lock\":"); sbj(&b, w ? w : ""); sbs(&b, ",\"report\":"); sbj(&b, r ? r : ""); free(w); free(r); snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); }
+  { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); char *t = scr_on(tid) ? slurp(p, 500, 0) : 0; { char *w = 0, *r = 0; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); w = slurp(p, 300, 0); if (!w) { snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); if (!isfile(p)) { w = strdup("This part is still experimental and has turned a PS5 off in testing"); sb rb; report(tid, &rb); r = rb.s; } } else { snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); r = slurp(p, 1 << 20, 0); } sbs(&b, ",\"lock\":"); sbj(&b, w ? w : ""); sbs(&b, ",\"report\":"); sbj(&b, r ? r : ""); free(w); free(r); snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); }
     sbs(&b, ",\"startmsg\":"); sbj(&b, t ? t : ""); free(t); }
   sbs(&b, "}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
 }
@@ -382,6 +393,7 @@ static void *lookout(void *u) {                    /* restarts, and MADHOUSE its
     { static const char *W[] = { HB, ROOTFS "/user/app", ROOTFS "/data/etaHEN/games" }; struct stat ws; sum = 0; for (int i = 0; i < 3; i++) if (!stat(W[i], &ws)) sum = sum * 31 + (long long)ws.st_mtime + (long long)ws.st_nlink;   /* a game came or went: look again once it's quiet */
       if (seen == -1) seen = sum; else if (sum != seen) { seen = sum; calm = 3; } else if (calm && !--calm) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "scan"); strcpy(o.a, "q"); push(o); } }
     if (why && mark_off("gone", 1)) { note("%s, so all mods are being turned off.", why); t = 12; }
+    if (missing_soon && t % 12 == 0) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "scan"); strcpy(o.a, "q"); push(o); }
     if (t % 12 == 0 && due(0)) { pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); if (!k) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); push(o); } } }
   return 0;
 }

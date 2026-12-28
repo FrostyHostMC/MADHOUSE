@@ -2,6 +2,19 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.1 beta (December 28, 2026)
+
+**Fixed**
+- The likely cause of the PS5 turning off. When MADHOUSE's part started inside a game, two threads used the same unprotected way into system memory at the same moment, so one could write to the wrong place. It now goes one at a time, and the step that clashed is gone. **Not confirmed on a real PS5 yet.**
+- Closing a game can no longer release memory that this part was still pointing at.
+- A game that is missing for a moment after a restart no longer loses its saved notes.
+
+**New**
+- **What happened** in the Picture tab now shows the logs even without a crash report.
+
+**Known problems**
+- Picture settings and script mods stay locked until the fix is confirmed.
+
 ## 0.6.0 beta (December 28, 2026)
 
 First version on GitHub.

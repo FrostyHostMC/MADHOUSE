@@ -1,4 +1,4 @@
-/* The PS5 side: an ELF that nexHEN starts inside the game when MADHOUSE asks (start.h). Returns at once; the engine lives on its own thread. */
+/* The PS5 side: an ELF that nexHEN starts inside the game when MADHOUSE asks (start.h). Stays on the thread it was given; the engine lives on another. */
 #include "engine.h"
 #include <stdlib.h>
 #include <string.h>
@@ -16,17 +16,30 @@
 #include <ps5/kernel.h>
 #include <ps5/klog.h>
 #include <ps5/mdbg.h>
+#include <ps5/payload.h>
 #include "gfx.h"
 int sceKernelSendNotificationRequest(int,void*,size_t,int);
-void payload_exit(int);
+/* The SDK reaches system memory through one shared channel with no lock: two threads in it at once can write to the wrong
+ * place and take the console down. Every use in this file holds KL, and main() never returns, because the SDK's own exit
+ * path uses the channel too. */
+static pthread_mutex_t KL=PTHREAD_MUTEX_INITIALIZER;
+#define K_IN pthread_mutex_lock(&KL)
+#define K_OUT pthread_mutex_unlock(&KL)
 static int root_=-1, game_=-1;
 double plat_now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec/1e9;}
 void plat_notify(const char*m){struct{char pad[45];char msg[3075];}r;memset(&r,0,sizeof r);strncpy(r.msg,m,sizeof r.msg-1);sceKernelSendNotificationRequest(0,&r,sizeof r,0);}
 /* The game can't see /data. Borrow the real root for one open, then work from that folder handle. */
 static int open_root(void){
-  pid_t me=getpid(); intptr_t old=kernel_get_proc_rootdir(me),top=kernel_get_root_vnode(); if(!old||!top)return -1;
   int fd=open("/data/madhouse/ue",O_RDONLY|O_DIRECTORY); if(fd>=0)return fd;
-  if(kernel_set_proc_rootdir(me,top))return -1; fd=open("/data/madhouse/ue",O_RDONLY|O_DIRECTORY); kernel_set_proc_rootdir(me,old); return fd;
+  K_IN; pid_t me=getpid(); intptr_t old=kernel_get_proc_rootdir(me),top=kernel_get_root_vnode();
+  if(old&&top&&!kernel_set_proc_rootdir(me,top)){ fd=open("/data/madhouse/ue",O_RDONLY|O_DIRECTORY); kernel_set_proc_rootdir(me,old); } K_OUT; return fd;
+}
+/* The channel's pipe points at system memory after use, and the console frees what a closing pipe points at. Hold one extra
+ * reference so closing the game never tears it down. nexHEN does this too since December 2026; then there is nothing to do. */
+static void keep_pipe(void){
+  payload_args_t*a=payload_get_args(); if(!a||!a->rwpipe)return; K_IN; pid_t me=getpid(); unsigned long fdp=kernel_get_proc_filedesc(me),tab=0,file=0; unsigned short type=0; unsigned flag=0,count=0;
+  if(fdp&&!kernel_copyout(fdp,&tab,8)&&tab&&!kernel_copyout(tab+8+0x30*a->rwpipe[0],&file,8)&&file&&!kernel_copyout(file+0x20,&type,2)&&!kernel_copyout(file+0x24,&flag,4)&&!kernel_copyout(file+0x28,&count,4)&&type==3&&flag==3&&count==1){count=2;kernel_copyin(&count,file+0x28,4);}
+  K_OUT; eng_log("channel: type %u, flags %x, count %u",type,flag,count);
 }
 /* PC mods don't care about upper and lower case in file names; the console does */
 static void fix_case(const char*rel,char*out,size_t cap){
@@ -45,19 +58,19 @@ int plat_rename(const char*a,const char*b){char p[1400],q[1400];fix_case(a,p,siz
 int plat_list(const char*r,void(*cb)(void*,const char*,int),void*u){char p[1400];fix_case(r,p,sizeof p);int d=openat(game_,p[0]?p:".",O_RDONLY|O_DIRECTORY);if(d<0)return -1;DIR*D=fdopendir(d);if(!D){close(d);return -1;}
   struct dirent*e;while((e=readdir(D))){if(e->d_name[0]=='.')continue;struct stat st;int dir=e->d_type==DT_DIR;if(e->d_type==DT_UNKNOWN&&!fstatat(dirfd(D),e->d_name,&st,0))dir=S_ISDIR(st.st_mode);cb(u,e->d_name,dir);}closedir(D);return 0;}
 /* Controller: the game has already opened it, so ask for its handle and read the current state */
+static int(*pad_handle)(int,int,int),(*pad_state)(int,void*),(*pad_user)(int*);
+static void pad_find(void){pad_handle=(void*)plat_sym("libScePad.sprx","scePadGetHandle");pad_state=(void*)plat_sym("libScePad.sprx","scePadReadState");pad_user=(void*)plat_sym("libSceUserService.sprx","sceUserServiceGetInitialUser");if(!pad_handle||!pad_state||!pad_user)eng_log("the controller can't be read in this game");}
 int plat_pad(eng_pad*o){
-  static int(*handle)(int,int,int),(*state)(int,void*),(*user)(int*);static int h=-1,tried;static double next;
-  if(!tried){tried=1;uint32_t m;pid_t p=getpid();if(!kernel_dynlib_handle(p,"libScePad.sprx",&m)){handle=(void*)kernel_dynlib_dlsym(p,m,"scePadGetHandle");state=(void*)kernel_dynlib_dlsym(p,m,"scePadReadState");}
-    if(!kernel_dynlib_handle(p,"libSceUserService.sprx",&m))user=(void*)kernel_dynlib_dlsym(p,m,"sceUserServiceGetInitialUser");if(!handle||!state||!user)eng_log("the controller can't be read in this game");}
+  static int h=-1;static double next; int(*handle)(int,int,int)=pad_handle,(*state)(int,void*)=pad_state,(*user)(int*)=pad_user;
   if(!handle||!state||!user)return -1; if(h<0){int u;if(plat_now()<next)return -1;next=plat_now()+1;if(user(&u)||(h=handle(u,0,0))<0)return -1;}
   union{uint8_t b[512];uint32_t w;}d;memset(&d,0,sizeof d);if(state(h,&d)){h=-1;return -1;} if(!d.b[76]||d.w>>31){o->buttons=0;o->touch=0;return 0;}
   static const struct{uint32_t p,o;}M[]={{0x10,B_UP},{0x40,B_DOWN},{0x80,B_LEFT},{0x20,B_RIGHT},{0x4000,B_CROSS},{0x2000,B_CIRCLE},{0x8000,B_SQUARE},{0x1000,B_TRIANGLE},{0x400,B_L1},{0x800,B_R1},{0x100,B_L2},{0x200,B_R2},{2,B_L3},{4,B_R3},{8,B_OPTIONS},{0x100000,B_PAD}};
   o->buttons=0;for(size_t i=0;i<sizeof M/sizeof*M;i++)if(d.w&M[i].p)o->buttons|=M[i].o; o->touch=d.b[52]>0; return 0;
 }
-void*plat_sym(const char*lib,const char*name){uint32_t h;pid_t p=getpid();if(kernel_dynlib_handle(p,lib,&h))return 0;return(void*)kernel_dynlib_dlsym(p,h,name);}
-int plat_poke(void*at,uint64_t v){pid_t p=getpid();intptr_t pg=(intptr_t)at&~0x3FFFll;if(!kernel_mprotect(p,pg,0x4000,3)){*(volatile uint64_t*)at=v;return 0;}mdbg_copyin(p,&v,(intptr_t)at,8);return*(volatile uint64_t*)at==v?0:-1;}
+void*plat_sym(const char*lib,const char*name){uint32_t h;void*r=0;K_IN;pid_t p=getpid();if(!kernel_dynlib_handle(p,lib,&h))r=(void*)kernel_dynlib_dlsym(p,h,name);K_OUT;return r;}
+int plat_poke(void*at,uint64_t v){K_IN;pid_t p=getpid();intptr_t pg=(intptr_t)at&~0x3FFFll;if(!kernel_mprotect(p,pg,0x4000,3))*(volatile uint64_t*)at=v;else mdbg_copyin(p,&v,(intptr_t)at,8);K_OUT;return*(volatile uint64_t*)at==v?0:-1;}
 void*plat_gpumem(size_t n,size_t al){
-  pid_t p=getpid();uint32_t h=1;if(!kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory"))h=0x2001; uint64_t(*size)(void)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelGetDirectMemorySize");int(*get)(int64_t,int64_t,uint64_t,uint64_t,int,int64_t*)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelAllocateDirectMemory");int(*map)(void**,uint64_t,int,int,int64_t,uint64_t)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory");
+  K_IN; pid_t p=getpid();uint32_t h=1;if(!kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory"))h=0x2001; uint64_t(*size)(void)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelGetDirectMemorySize");int(*get)(int64_t,int64_t,uint64_t,uint64_t,int,int64_t*)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelAllocateDirectMemory");int(*map)(void**,uint64_t,int,int,int64_t,uint64_t)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory"); K_OUT;
   int64_t off=0;void*va=0;if(!size||!get||!map||get(0,(int64_t)size(),n,al,3,&off)||map(&va,n,0x33,0,off,al))return 0;return va;}
 long plat_mtime(const char*r){char p[1400];struct stat st;fix_case(r,p,sizeof p);return fstatat(game_,p,&st,0)?-1:(long)(st.st_mtime*7+st.st_size);}
 static uint8_t*base_;
@@ -77,14 +90,13 @@ static void*engine(void*x){
   /* after a restart nothing runs until MADHOUSE has been opened again, unless the player asked for that */
   { struct timeval tv={0,0};size_t z=sizeof tv;char t[40]="";struct stat a;int f=openat(root_,"boot",O_RDONLY);if(f>=0){ssize_t k=read(f,t,sizeof t-1);if(k<0)t[0]=0;close(f);}long long was=atoll(t);
     if(was&&!sysctlbyname("kern.boottime",&tv,&z,0,0)&&tv.tv_sec&&llabs(was-(long long)tv.tv_sec)>600&&fstatat(game_,"auto",&a,0)){plat_notify("The PS5 restarted, so script mods and picture settings are off. Open MADHOUSE to turn them back on.");return 0;}}
-  eng_openlog(); struct stat st; if(!fstatat(game_,"files/display.txt",&st,0))gfx_start(base_,&p);
+  eng_openlog(); eng_log("MADHOUSE's part is in the game"); keep_pipe(); pad_find(); struct stat st; if(!fstatat(game_,"files/display.txt",&st,0)){eng_log("picture and frame rate: starting");gfx_start(base_,&p);}
   if(fstatat(game_,"scripts-on",&st,0))return 0;          /* nothing here needs the script engine */
   int r=eng_boot(base_,&p);if(r){char m[128];snprintf(m,sizeof m,"MADHOUSE: script mods are off in this game (step %d).",-r);plat_notify(m);}
   return 0;
 }
 int main(void){
-  base_=(uint8_t*)kernel_dynlib_mapbase_addr(getpid(),0); pthread_t t;pthread_attr_t a;pthread_attr_init(&a);pthread_attr_setstacksize(&a,1<<20);pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED);
+  K_IN; base_=(uint8_t*)kernel_dynlib_mapbase_addr(getpid(),0); K_OUT; pthread_t t;pthread_attr_t a;pthread_attr_init(&a);pthread_attr_setstacksize(&a,1<<20);pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED);
   if(base_)pthread_create(&t,&a,engine,0);
-  payload_exit(0);          /* hand the game back without unloading what the thread still uses */
-  return 0;
+  for(;;)sleep(3600);       /* nexHEN gave us a thread of our own; it stays here so the exit path never runs */
 }

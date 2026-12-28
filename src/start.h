@@ -30,7 +30,7 @@ static int proc_all(int *o, int max) {
   for (uint8_t *q = b; q + 76 <= b + z && n < max;) { int k = *(int *)q; if (k < 76 || q + k > b + z) break; o[n++] = *(int *)(q + 72); q += k; } free(b); return n;
 }
 /* its picture library is in, so its own start-up links are too */
-static int proc_ready(int pid) { uint32_t h; return !kernel_dynlib_handle(pid, "libSceVideoOut.sprx", &h) && !kernel_dynlib_handle(pid, "libkernel.sprx", &h) && kernel_dynlib_mapbase_addr(pid, 0) != 0; }
+static int proc_ready(int pid) { uint32_t h; pthread_mutex_lock(&KL); int r = !kernel_dynlib_handle(pid, "libSceVideoOut.sprx", &h) && !kernel_dynlib_handle(pid, "libkernel.sprx", &h) && kernel_dynlib_mapbase_addr(pid, 0) != 0; pthread_mutex_unlock(&KL); return r; }
 #endif
 static int alive(int pid) { return
 #ifdef MOCK
@@ -54,10 +54,14 @@ static void tail_of(sb *b, const char *head, const char *f, int lines, const cha
   for (int i = k > lines ? k - lines : 0; i < k; i++) { char o[240]; size_t z = 0; for (char *q = l[i % lines]; *q && z < sizeof o - 8; ) { int a[4], e = 0; if (isdigit((uint8_t)*q) && (q == l[i % lines] || !isalnum((uint8_t)q[-1])) && sscanf(q, "%3d.%3d.%3d.%3d%n", a, a + 1, a + 2, a + 3, &e) == 4 && e) { memcpy(o + z, "x.x.x.x", 7); z += 7; q += e; } else o[z++] = *q++; } o[z] = 0; sbs(b, o); sbs(b, "\n"); }
   free(l); free(t);
 }
-static void lock_game(const char *tid, const char *why) {
-  char p[P]; snprintf(p, sizeof p, UEDIR "/%s", tid); mkdirs(p); sb b = { 0 }; char *t = slurp(UEDIR "/started", 80, 0); sbf(&b, "signed in: %s", t ? t : "never\n"); free(t);
+static void report(const char *tid, sb *o) {
+  char p[P]; sb b = { 0 }; char *t = slurp(UEDIR "/started", 80, 0); sbf(&b, "signed in: %s", t ? t : "never\n"); free(t);
   tail_of(&b, "MADHOUSE", UEDIR "/start.log", 12, 0); snprintf(p, sizeof p, UEDIR "/%s/log.txt", tid); tail_of(&b, "in the game", p, 25, 0); snprintf(p, sizeof p, UEDIR "/%s/files/stats.txt", tid); tail_of(&b, "frames", p, 4, 0);
   tail_of(&b, "nexHEN before", NXH "/logs/previous/daemon.txt", 40, 0); tail_of(&b, "nexHEN about MADHOUSE", NXH "/logs/previous/daemon.txt", 12, "madhouse"); tail_of(&b, "nexHEN now", NXH "/logs/daemon.txt", 12, "madhouse");
+  *o = b;
+}
+static void lock_game(const char *tid, const char *why) {
+  char p[P]; sb b; snprintf(p, sizeof p, UEDIR "/%s", tid); mkdirs(p); report(tid, &b);
   snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); if (b.n) spit(p, b.s, b.n); free(b.s); snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); unlink(p); snprintf(p, sizeof p, UEDIR "/%s/locked", tid); hard(p, why, 0);
 }
 static int try_pid;
