@@ -92,8 +92,8 @@ static void settings(void){
   eng_log("effects: %d ready%s%s",n,pl.nmiss?", not supported: ":"",pl.miss);
 }
 static void*watcher(void*x){
-  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();}
-    double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; FILE*o=plat_open("files/stats.txt","w"); if(o){fprintf(o,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes);fclose(o);} last=f;t=n;} } return 0;
+  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); static FILE*o; for(;;){ usleep(plat_raised()?3000000:500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();}
+    double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; if(!o)o=plat_open("files/stats.txt","w"); if(o){rewind(o);if(ftruncate(fileno(o),0)){} fprintf(o,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes);fflush(o);} last=f;t=n;} } return 0;
 }
 void gfx_start(uint8_t*base,const ue_profile*p){
   static void*const mine[GOT_N]={(void*)on_flip,(void*)on_reg,(void*)on_attr,(void*)on_rate,(void*)on_cpuflip,(void*)on_unreg};

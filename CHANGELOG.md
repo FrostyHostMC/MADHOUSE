@@ -2,6 +2,17 @@
 
 Newest first. Each version says what is new, what is fixed, and what is still broken.
 
+## 0.6.5 beta (December 28, 2026)
+
+**Changed (not confirmed on a real PS5 yet)**
+- The part that runs inside games could be started without being able to open its own files. It then said "this game was updated" or "it never answered". It now works out which rights it needs, raises them only for each file call and puts them back.
+- It waits up to 30 seconds for a game to settle before deciding that it doesn't match.
+- Messages now say what failed, with a code.
+- **Read again** also studies the game's program again.
+
+**Known problems**
+- Picture settings and script mods stay locked until they are confirmed on a real PS5.
+
 ## 0.6.4 beta (December 28, 2026)
 
 **Changed**

@@ -5,7 +5,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.4"
+#define MH_VERSION "0.6.5"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -158,6 +158,12 @@ static int learn_now(game *g) {                    /* 0 when the files are known
   if (learn(g)) return had ? 0 : -1; getgame(g->id, g); char p[P]; snprintf(p, sizeof p, HOME "/index/%s.ver", g->id); spit(p, g->ver, strlen(g->ver));
   if (had) { mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) if (!replan(g, &ms[i])) mod_save(g->id, &ms[i]); free(ms); } return 0;
 }
+/* look at the game's program again, if the in-game part has notes about it */
+static void restudy(game *g) {
+  ue_profile pr; if (prof_load(g->id, &pr)) return; char tree[P], lay[P] = "", o[P], why[300]; snprintf(o, sizeof o, UEDIR "/%s/studied.txt", g->id); unlink(o);
+  own_file(g->id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(HB "/backports", g->id, lay)) lay[0] = 0;
+  int opened = 0; find_tree(g, tree); if (!tree[0]) opened = tree_open(g, tree); scr_study(g->id, tree, lay, why, sizeof why); tree_close(g, opened);
+}
 /* The game can't be read yet: keep the mod in the inbox and finish the job once the game has been opened */
 static void park(const game *g, const char *file, const char *name, const char *src) {
   char f[P], p[P]; snprintf(f, sizeof f, "%s", file); if (!strncmp(f, HOME "/tmp/", strlen(HOME "/tmp/"))) { mkdirs(HOME "/inbox"); snprintf(p, sizeof p, HOME "/inbox/%.200s", base(f)); for (int i = 2; isfile(p) && i < 99; i++) snprintf(p, sizeof p, HOME "/inbox/%d %.200s", i, base(f)); if (rename(f, p)) { if (copyfile(f, p)) return; unlink(f); } snprintf(f, sizeof f, "%s", p); }
@@ -212,7 +218,7 @@ static void run_job(jobt *j) {
   if (!strcmp(j->act, "learn")) {
     mod *ms; int n = mods_of(g.id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on;
     if (on && strcmp(g.src, "folder")) { free(ms); done(1, "Turn the mods off first, so I read the original files."); return; }
-    if (learn(&g)) done(1, "I can't see inside %s right now. Start the game and I'll read it by myself.", g.name); else { getgame(g.id, &g); snprintf(p, sizeof p, HOME "/index/%s.ver", g.id); spit(p, g.ver, strlen(g.ver)); for (int i = 0; i < n; i++) { replan(&g, &ms[i]); mod_save(g.id, &ms[i]); } done(0, "Read %s: %d files, %s engine.", g.name, g.files, g.engine); } free(ms);
+    if (learn(&g)) done(1, "I can't see inside %s right now. Start the game and I'll read it by myself.", g.name); else { getgame(g.id, &g); snprintf(p, sizeof p, HOME "/index/%s.ver", g.id); spit(p, g.ver, strlen(g.ver)); for (int i = 0; i < n; i++) { replan(&g, &ms[i]); mod_save(g.id, &ms[i]); } restudy(&g); done(0, "Read %s: %d files, %s engine.", g.name, g.files, g.engine); } free(ms);
   } else if (!strcmp(j->act, "file")) {            /* a = path, mid[0] = 't' when it's a temporary upload */
     if (learn_now(&g)) { park(&g, j->a, j->name, ""); return; } if (!add_mod(&g, j->a, j->name, "", &m, 0)) newmsg(&m, &g); if (j->mid[0] == 't') unlink(j->a);
   } else if (!strcmp(j->act, "waiting")) { unpark(&g);
