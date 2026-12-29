@@ -22,7 +22,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ## What's new in 0.9.15
 
-- **More Lua mods can run.** The script engine now has data tables, enum names and typed commands, among others. 56 more real mods were [checked on a PC](docs/TESTED.md#checked-on-a-pc).
+- **More Lua mods can run.** The script engine now has data tables, enum names and typed commands, among others. About 50 more real mods were [checked on a PC](docs/TESTED.md#checked-on-a-pc).
 - **Another try at the app sounds.** They could stay silent on a PS5 although the output was open. If you still hear nothing, press Test next to Sounds in Settings: it goes through five ways.
 - **Spider-Man 2 mods, FusionFix and Dismemberment IV** came in 0.9.13. Not confirmed on a PS5 yet.
 

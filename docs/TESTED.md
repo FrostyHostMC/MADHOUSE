@@ -39,7 +39,7 @@
 
 ## Checked on a PC
 
-Real open-source script mods, run through MADHOUSE's installer and compared with what its script engine offers. All 26 land in the right place, every script file can be read, and the UE4SS commands they use exist. **That doesn't prove they work in the game.** It means nothing on MADHOUSE's side is known to stop them, apart from the notes.
+Real open-source script mods, run through MADHOUSE's installer and compared with what its script engine offers. Each one's `main.lua` lands in the right place and every script file can be read. The UE4SS commands they use exist, except `ImportText`, which OverchargeReimagined and Easier Parry use, so part of those two won't work. **That doesn't prove they work in the game.** It means nothing on MADHOUSE's side is known to stop them, apart from the notes.
 
 | Game | Mod | Notes |
 |---|---|---|
