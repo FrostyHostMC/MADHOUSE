@@ -146,6 +146,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **HSgod** and contributors for [ViceTuner](https://github.com/HSgod/ViceTuner), which the picture effects build on
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes
+- **crosire** for [ReShade](https://github.com/crosire/reshade), and the **OpenGNM** contributors for [opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc), used in the [effect compiler](src/ue/fxc) being worked on
 - The makers of Lua, libarchive, xz, zlib and the Manrope font
 
 © 2026 StoneByte. Licensed under [GPL-3.0](LICENSE): you may share and change MADHOUSE if you keep the [notice](NOTICE), share your source under the same license, and give a changed version its own name. Licenses for the parts by others are in [`licenses`](licenses).

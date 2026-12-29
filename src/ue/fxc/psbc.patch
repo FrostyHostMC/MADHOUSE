@@ -1,0 +1,24 @@
+diff --git a/libpsbc/psbc_compile.c b/libpsbc/psbc_compile.c
+index 1b011b5..fab5b19 100644
+--- a/libpsbc/psbc_compile.c
++++ b/libpsbc/psbc_compile.c
+@@ -915,8 +915,8 @@ static void setup_target(PsbcTarget target,
+                          bool* neo) {
+     switch (target) {
+     case PSBC_TARGET_PS5:
+-        *gfxlevel = GFX10_3;
+-        *chipfamily = CHIP_NAVI21;
++        *gfxlevel = GFX10; /* the PS5 is GFX10 with extras, not GFX10.3 */
++        *chipfamily = CHIP_GFX1013;
+         *neo = false;
+         break;
+     case PSBC_TARGET_PS4_NEO:
+@@ -1194,6 +1194,8 @@ PsbcResult psbc_compile_shader(
+         return layoutres;
+     }
+ 
++    /* arrays read or written with a changing index, as radv's pipeline does */
++    NIR_PASS(_, nir, nir_lower_indirect_derefs_to_if_else_trees, nir_var_function_temp | nir_var_shader_temp, UINT32_MAX);
+     /* Optimize NIR */
+     radv_optimize_nir(nir, !opts->optimise);
+ 
