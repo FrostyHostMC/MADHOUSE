@@ -58,6 +58,7 @@ static struct{u32 skel;int n;double until;u8 to[128];}x_cut[XCUTS]; static x_fn*
 static u32 xh(u32 a){return __builtin_bswap16(*(volatile u16*)(xb+a));}
 static u32 x_list_raw(u32 sk,int*n){ u32 d=xg(sk+4); *n=(int)xh(d+20); return xg(xg(sk+24)+xh(sk+34)*8); }          /* the game is about to read the very same */
 static u32 x_list_of(u32 sk,int*n){ u32 d; if(!xok(sk,40)||!(d=xg(sk+4))||!xok(d,40))return 0; *n=(int)xh(d+20); u32 k=xg(sk+24); if(*n<1||*n>128||!k||!xok(k+xh(sk+34)*8,8))return 0; u32 m=xg(k+xh(sk+34)*8); return m&&xok(m,16)&&xok(m+(u32)*n*64-16,16)?m:0; }
+static volatile int x_drew;
 static void x_boneshook(u8*c,u8*b){
   u32 p=(u32)XR3(c),sk=0; int e=-1,n=0; if(p>=0x10000u)sk=xg(p+4);
   if(sk)for(int i=0;i<XCUTS;i++)if(__atomic_load_n(&x_cut[i].skel,__ATOMIC_ACQUIRE)==sk&&x_cut[i].until>plat_now()){e=i;break;}
@@ -65,24 +66,24 @@ static void x_boneshook(u8*c,u8*b){
   u8 was[128*64]; u8 to[128]; memcpy(was,xb+m,(size_t)n*64); memcpy(to,x_cut[e].to,n);
   /* a thousandth instead of nothing: a flat matrix has no length to divide by */
   for(int i=0;i<n;i++)if(to[i]<n){ u32 a=m+(u32)i*64; for(int r=0;r<3;r++)for(int q=0;q<3;q++)xp(a+r*16+q*4,xi(r==q?0.001:0)); memcpy(xb+a+48,was+to[i]*64+48,12); }
-  x_bones(c,b); memcpy(xb+m,was,(size_t)n*64);
+  { static int said; if(!said){said=1;x_drew=1;} } x_bones(c,b); memcpy(xb+m,was,(size_t)n*64);
 }
 static u32 x_guest(u32 f,u32 r3){ x_fn**s=x_slot(f); if(!s||!*s)return 0; u8 keep[X_KEEP]; memcpy(keep,x_ctx,X_KEEP); XR3(x_ctx)=r3; (*s)(x_ctx,xb); u32 r=(u32)XR3(x_ctx); memcpy(x_ctx,keep,X_KEEP); return r; }
 static u32 x_ent(int w,u32 h){ u32 i=h>>8,p=xg(x_pool[w]); return !p||!xok(p,16)||i>=xg(p+8)||!xok(xg(p+4)+i,1)||xb[xg(p+4)+i]!=(h&255)?0:xg(p)+i*xg(p+12); }
 /* someone's skeleton, asked for the way the game does it */
-static u32 x_skel(u32 h){ u32 o=x_ent(0,h),vt,f; if(!o||!x_ctx||!xok(o,260)||!(vt=xg(o))||!xok(vt+156,4))return 0; f=x_guest(xg(vt+156),o); u32 sk;
-  if(f){u32 v2=xok(f,4)?xg(f):0; if(!v2||!xok(v2+224,4))return 0; sk=x_guest(xg(v2+224),f);}else sk=xg(o+256); int n; return x_list_of(sk,&n)?sk:0; }
+static const char*x_no=""; static u32 x_skel(u32 h){ u32 o=x_ent(0,h),vt,f; x_no="nobody there"; if(!o||!x_ctx||!xok(o,260)||!(vt=xg(o))||!xok(vt+156,4))return 0; x_no="the body has no fragments"; f=x_guest(xg(vt+156),o); u32 sk;
+  if(f){u32 v2=xok(f,4)?xg(f):0; if(!v2||!xok(v2+224,4))return 0; sk=x_guest(xg(v2+224),f);}else{x_no="the body isn't loaded";sk=xg(o+256);} if(f&&sk)x_no="its bones can't be read"; int n; return x_list_of(sk,&n)?sk:0; }
 static int x_tag(u32 sk,u32 id){ u32 d=xg(sk+4); int n=(int)xh(d+20); if(!(xg(d+28)&2))return (int)id<n?(int)id:-1; u32 t=xg(d+32),c=xh(d+36); if(c>512||!xok(t,c*4))return -1; for(u32 i=0;i<c;i++)if(xh(t+i*4)==id){int x=(int)xh(t+i*4+2);return x<n?x:-1;} return -1; }
 static int x_under(u32 par,int i,int j){ for(int k=0;k<130&&i>=0;k++){ if(i==j)return 1; if(!i)return 0; i=(int)xg(par+(u32)i*4); } return 0; }
 static int x_put(u32 sk,int n,const u8*to){ int at=-1; double t=plat_now(); for(int i=0;i<XCUTS;i++){if(x_cut[i].skel==sk){at=i;break;}if(at<0&&(!x_cut[i].skel||x_cut[i].until<t-1))at=i;} if(at<0)return 0;
   if(x_cut[at].skel!=sk){__atomic_store_n(&x_cut[at].skel,0,__ATOMIC_RELEASE);x_cut[at].n=n;} memcpy(x_cut[at].to,to,n); x_cut[at].until=t+2; __atomic_store_n(&x_cut[at].skel,sk,__ATOMIC_RELEASE);
   if(!x_bones){x_fn**s=x_slot(X_BONES);if(!s||!*s)return 0;x_bones=*s;__atomic_store_n(s,(x_fn*)x_boneshook,__ATOMIC_RELEASE);eng_log("bodies: connected");} return 1; }
 /* cut(ped, bone, only): everything past the bone goes, or everything else does. Returns the skeleton to renew it with */
-static int x_lcut(lua_State*L){ u32 h=(u32)luaL_checkinteger(L,1); u32 id=(u32)luaL_checkinteger(L,2); int only=lua_toboolean(L,3); u32 sk=x_skel(h); if(!sk)return 0; int j=x_tag(sk,id); u32 d=xg(sk+4),par=xg(d+4); int n=(int)xh(d+20); if(j<=0||!xok(par,n*4))return 0;
+static int x_lcut(lua_State*L){ u32 h=(u32)luaL_checkinteger(L,1); u32 id=(u32)luaL_checkinteger(L,2); int only=lua_toboolean(L,3); u32 sk=x_skel(h); if(!sk){lua_pushnil(L);lua_pushstring(L,x_no);return 2;} int j=x_tag(sk,id); u32 d=xg(sk+4),par=xg(d+4); int n=(int)xh(d+20); if(j<=0||!xok(par,n*4)){lua_pushnil(L);lua_pushfstring(L,"no such bone (%d of %d)",j,n);return 2;}
   u8 to[128]; memset(to,255,sizeof to); if(!only)for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk&&x_cut[i].until>plat_now()&&x_cut[i].n==n)memcpy(to,x_cut[i].to,n);
-  for(int i=0;i<n;i++)if(x_under(par,i,j)!=only)to[i]=(u8)j; if(!x_put(sk,n,to))return 0; lua_pushinteger(L,sk); return 1; }
+  for(int i=0;i<n;i++)if(x_under(par,i,j)!=only)to[i]=(u8)j; if(!x_put(sk,n,to)){lua_pushnil(L);lua_pushstring(L,"too many at once");return 2;} lua_pushinteger(L,sk); return 1; }
 /* renew(ped, skeleton): false once this isn't the same body any more */
-static int x_lrenew(lua_State*L){ u32 sk=x_skel((u32)luaL_checkinteger(L,1)); int ok_=0; if(sk&&sk==(u32)luaL_checkinteger(L,2))for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk){x_cut[i].until=plat_now()+2;ok_=1;} lua_pushboolean(L,ok_); return 1; }
+static int x_lrenew(lua_State*L){ if(x_drew==1){x_drew=2;eng_log("bodies: the first one is drawn without its part");} u32 sk=x_skel((u32)luaL_checkinteger(L,1)); int ok_=0; if(sk&&sk==(u32)luaL_checkinteger(L,2))for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk){x_cut[i].until=plat_now()+2;ok_=1;} lua_pushboolean(L,ok_); return 1; }
 static int x_lmend(lua_State*L){ u32 sk=(u32)luaL_checkinteger(L,1); for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk)x_cut[i].until=0; return 0; }
 static int x_lbone(lua_State*L){ u32 sk=x_skel((u32)luaL_checkinteger(L,1)); if(!sk)return 0; int j=x_tag(sk,(u32)luaL_checkinteger(L,2)); u32 g=xg(sk+20)+(u32)j*64; if(j<0||!xok(g,64))return 0; for(int i=0;i<3;i++)lua_pushnumber(L,xf(xg(g+48+i*4))); return 3; }
 extern const char eng_sdis[],eng_sdisc[],eng_sff[];extern const unsigned eng_sdis_len,eng_sdisc_len,eng_sff_len;extern const char eng_gta4[],eng_gta4s[],eng_gta4o[];extern const unsigned eng_gta4_len,eng_gta4s_len,eng_gta4o_len;

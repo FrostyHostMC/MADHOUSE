@@ -1,4 +1,4 @@
--- DISMEMBERMENT 1.0 for GTA IV on PS5, by StoneByte
+-- DISMEMBERMENT 1.1 for GTA IV on PS5, by StoneByte
 -- Heads, arms and legs come off where you hit them. Made for the port of the Xbox 360 game, with MADHOUSE's Body functions.
 local C = require("config")
 local HEAD, NECK, PELVIS = 0x4B5, 0x4B4, 0x1A1
@@ -16,7 +16,7 @@ local UP = { [LHAND] = LFORE, [LFORE] = LARM, [LARM] = 0, [RHAND] = RFORE, [RFOR
 local LEG = { [LTHIGH] = 1, [LCALF] = 1, [LFOOT] = 1, [RTHIGH] = 1, [RCALF] = 1, [RFOOT] = 1 }
 local NAME = { [HEAD] = "head", [LARM] = "left arm", [LFORE] = "left forearm", [LHAND] = "left hand", [RARM] = "right arm", [RFORE] = "right forearm", [RHAND] = "right hand", [LTHIGH] = "left leg", [LCALF] = "left lower leg", [LFOOT] = "left foot", [RTHIGH] = "right leg", [RCALF] = "right lower leg", [RFOOT] = "right foot" }
 --                          points a hit is worth, up to how many metres it is worth that much
-local GUN = { { { 10, 11 }, 100, 9 }, { { 16, 17 }, 100, 400 }, { { 14, 15 }, 38, 90 }, { { 9 }, 45, 30 }, { { 20 }, 60, 80 }, { { 12, 13, 52 }, 20, 45 }, { { 7 }, 15, 25 }, { { 3 }, 30, 5 } }
+local GUN = { { { 10, 11 }, 100, 12 }, { { 16, 17 }, 100, 400 }, { { 14, 15 }, 60, 90 }, { { 9 }, 80, 40 }, { { 20 }, 80, 80 }, { { 12, 13, 52 }, 40, 45 }, { { 7 }, 36, 30 }, { { 3 }, 40, 5 } }
 local BLAST, CAR = { 4, 6, 18, 51 }, { 49, 50 }
 local LEVEL = ({ real = 1, brutal = 1.8, insane = 6 })[C.LEVEL] or 1
 local bodies, pieces, clones, told, busy = {}, {}, {}, 0, nil
@@ -46,7 +46,7 @@ end
 
 local function off(p, bone, dx, dy, push)
   local b = bodies[p]; if not b then b = { p = p, off = {}, n = 0, t = now(), next = 0 }; bodies[p] = b end; if gone(b, bone) then return end
-  local id = Body.Cut(p, bone); if not id then say("no " .. (NAME[bone] or bone) .. " to take off this one"); return end
+  local id, no = Body.Cut(p, bone); if not id then say("the " .. (NAME[bone] or bone) .. " can't come off: " .. tostring(no)); return end
   b.id = id; b.off[bone] = true; b.n = b.n + 1; b.t = now(); spurt(p, UP[bone] ~= 0 and UP[bone] or bone == HEAD and NECK or PELVIS, true); spurt(p, NECK == UP[bone] and NECK or bone, true)
   say(string.format("%s off%s", NAME[bone] or bone, dead(p) and "" or ", still alive")); piece(p, bone, dx, dy, push)
   if dead(p) then return true end
@@ -55,15 +55,21 @@ local function off(p, bone, dx, dy, push)
     b.bleed = (b.bleed or 0) + (UP[bone] == 0 and 14 or 7) end; return true
 end
 
+-- Somebody who was alive a moment ago and is dead now, by the player's hand: that shot counts for more. When the game doesn't say
+-- where it hit, a likely place is taken.
+local lived, hits, blind = {}, 0, 0
 local function struck(p, me)
-  local hit, bone = GetCharLastDamageBone(p); local blast = by(p, BLAST); local car = not blast and by(p, CAR); if not (hit and hit ~= 0) and not blast and not car then return end
+  local killed = lived[p] and dead(p); lived[p] = not dead(p)
+  local hit, bone = GetCharLastDamageBone(p); if killed and not (hit and hit ~= 0 and WHERE[bone]) and HasCharBeenDamagedByChar(p, me, false) then blind = blind + 1; if blind <= 3 then print("killed, but the game names no place (" .. tostring(hit) .. ", " .. tostring(bone) .. ")") end; hit, bone = 1, rnd() < .45 and HEAD or ({ LFORE, RFORE, LCALF, RCALF, LARM, RARM })[rnd(6)] end local blast = by(p, BLAST); local car = not blast and by(p, CAR); if not (hit and hit ~= 0) and not blast and not car then return end
   local isdead = dead(p); local x, y, z = where(p); local mx, my, mz = where(me); local d = math.sqrt((x - mx) ^ 2 + (y - my) ^ 2 + (z - mz) ^ 2); local l = math.max(d, .1); local dx, dy = (x - mx) / l, (y - my) / l
   local may = isdead and C.CORPSES or C.LIVING and not (C.STORY_SAFE and IsPedAMissionPed(p)); local b = bodies[p]
   if may then
     if blast then local n = 0; local all = { HEAD, LARM, RARM, LFORE, RFORE, LTHIGH, RTHIGH, LCALF, RCALF }; if isdead then for _ = 1, 9 do local k = all[rnd(#all)]; if n < 2 + rnd(2) and rnd() < .6 * LEVEL then if off(p, k, dx, dy, 4) then n = n + 1 end end end end
     elseif car then local vx, vy, vz = GetCharVelocity(p); if math.sqrt(vx * vx + vy * vy + vz * vz) * 3.6 * math.min(LEVEL, 2) > 55 and isdead then local k = ({ LCALF, RCALF, LFORE, RFORE })[rnd(4)]; off(p, k, dx, dy, 3) end
     elseif WHERE[bone] then local power, w = 0, nil; for _, g in ipairs(GUN) do if by(p, g[1]) then w = g; break end end
-      if w then power = w[2] * math.min(1, (w[3] / l) ^ 1.5) * LEVEL end
+      if not w then local _, held = GetCurrentCharWeapon(me); for _, g in ipairs(GUN) do for _, x in ipairs(g[1]) do if x == held then w = g end end end end
+      if w then power = w[2] * math.min(1, (w[3] / l) ^ 1.5) * LEVEL end; if killed and power > 0 then power = power + 35 + rnd() * 55 end
+      hits = hits + 1; if hits <= 25 then print(string.format('hit %s, gun %s, %.0f m, worth %.0f%s', NAME[WHERE[bone][1]] or bone, w and w[1][1] or 'unknown', d, power, killed and ', killed' or '')) end
       b = b or { p = p, off = {}, n = 0, t = now(), next = 0 }; bodies[p] = b; b.hurt = b.hurt or {}; local spot = WHERE[bone]; local k = spot[(#spot > 1 and power < 90 and 1) or (#spot > 1 and rnd() < .35 and 2) or 1]
       if gone(b, k) then k = nil end
       if k then b.hurt[k] = (b.hurt[k] or 0) + power; b.t = now(); if b.hurt[k] >= (k == HEAD and 90 or 100) * (isdead and .8 or 1) then off(p, k, dx, dy, power > 90 and 3.5 or 1.5) end end end end
@@ -84,7 +90,7 @@ local function look_after(t)
 end
 
 function main()
-  if not Body then print("this needs MADHOUSE 0.9.13 or newer"); return end; print("DISMEMBERMENT 1.0 is on, " .. tostring(C.LEVEL)); local far = C.DISTANCE * C.DISTANCE; local bad = 0
+  if not Body then print("this needs MADHOUSE 0.9.13 or newer"); return end; print("DISMEMBERMENT 1.1 is on, " .. tostring(C.LEVEL)); local far = C.DISTANCE * C.DISTANCE; local bad = 0
   while true do
     local ok, e = pcall(function() local me = GetPlayerChar(GetPlayerId()); local t = now()
       if me and me ~= 0 and DoesCharExist(me) then local mx, my, mz = where(me)

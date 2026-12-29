@@ -1,9 +1,8 @@
 {
- "version": "0.9.15",
- "sha256": "b46ef28aa21a63c9a92e790bf94626645bf9986e308153adede06db9eb36acdf",
+ "version": "0.9.16",
+ "sha256": "9b81dadd34b30fe05ded5e3d960ee60cbe778cf1a9c9eae1d5778e9650f0ad99",
  "size": 4523736,
  "notes": [
-  "More Lua mods can run: data tables, enum names, typed commands",
-  "Another try at the app sounds, and a Test with five ways"
+  "Dismemberment IV on the GTA IV port needs fewer shots"
  ]
 }

@@ -8,6 +8,17 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.16 beta (December 29, 2026)
+
+**Fixed**
+- Dismemberment IV on the GTA IV port made from the Xbox 360 game did nothing on a real PS5. A pistol needed about seven hits on the same place. Now a shot that kills usually takes the part off, and two or three hits are enough for the rest.
+- If the port doesn't say where somebody was hit, a likely place is taken.
+
+**Added**
+- Hits, and why a part can't come off, are in Save a report.
+
+Tested on a PC, not on a PS5 yet.
+
 ## 0.9.15 beta (December 29, 2026)
 
 **Added to the Lua script engine**
