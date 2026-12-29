@@ -132,16 +132,34 @@ static int ins_open(ins *x, bld *b) {                /* 1: every number in the i
 static int ins_head(const ins *x, uint32_t o) { if (x->rc) return o + 36 <= x->hz ? 36 : -1; if (x->hz < 8 || o > x->hz - 8) return -1; int n = 8 + x->hdr[o + 5] * 8 + le(x->hdr + o + 6, 2); return o + (uint32_t)n <= x->hz ? n : -1; }
 static int ins_out(ins *x, const uint8_t *b, uint32_t n, iput *p) {   /* into our own archive */
   if (x->fd < 0 || x->at + n > 0x70000000u) { char f[P]; if (x->fd >= 0) close(x->fd); int nw = x->narc; for (;; nw++) { snprintf(f, sizeof f, "%smhmods%d", x->adir, nw); lower(f); if (map_exact(x->b->m, f) < 0) break; } if (nw != x->narc) return -1; snprintf(f, sizeof f, "%.500s/%.400smhmods%d", x->b->build, x->adir, x->narc); if (mkparent(f) || (x->fd = open(f, O_RDWR | O_CREAT | O_TRUNC, 0777)) < 0) return -1; x->narc++; x->at = 0; }
-  p->arc = x->narc - 1; p->off = x->at; p->size = n; for (uint32_t k = 0; k < n;) { ssize_t w = pwrite(x->fd, b + k, n - k, x->at + k); if (w <= 0) return -1; k += w; } x->at += n; return 0;
+  p->arc = x->narc - 1; p->off = x->at; p->size = n; for (uint32_t k = 0; k < n;) { ssize_t w = pwrite(x->fd, b + k, n - k, x->at + k); if (w <= 0) return -1; k += w; } x->at = (x->at + n + 4095) & ~4095ull; return ftruncate(x->fd, x->at);   /* whole blocks, like the game's own archives: its loader stops the game when a read goes past the end */
 }
 static uint8_t *cpy(const uint8_t *b, int n) { uint8_t *r = malloc(n + 1); if (r) memcpy(r, b, n); return r; }
+/* The console reads as many bytes of a file as the parts listed in its head say, and gives them just that much memory. The
+ * PC version doesn't mind when a mod leaves the old numbers there; on the console the game would crash. So a file that isn't
+ * the same size gets a head that fits it: always the console's own, with new sizes. 0: it can't be made to fit (why) */
+static uint32_t hd_sum(const uint8_t *h) { uint32_t s = 0; for (int k = 0; k < h[5]; k++) s += rd32(h + 8 + 8 * k) & 0x3fffffff; return s; }
+static uint8_t *ins_fit(ins *x, int i, const uint8_t *b, size_t n, const uint8_t *hd, int hn, int *on, char *why, size_t wn) {
+  uint32_t ho = i >= 0 ? rd32(x->siz + 16ull * i + 12) : ~0u; int oh = ho != ~0u ? ins_head(x, ho) : 0; if (n > 0x3fffffff) { snprintf(why, wn, "This file is too big for the game"); return 0; }
+  if (oh < 8) {                                        /* new to the game: the mod's own head, or a plain one for settings */
+    if (hd) { if (hn < 8 || hn < 8 + 8 * hd[5] || hd_sum(hd) != n) { snprintf(why, wn, "The mod says this file has another size than it has. The game would crash"); return 0; } *on = hn; return cpy(hd, hn); }
+    if (n < 16 || rd32(b) != DAT_ || rd32(b + 4) != CFG_) { snprintf(why, wn, "New to the PS5 version, and the mod doesn't say how to load it"); return 0; }
+    uint8_t *q = calloc(1, 17); if (q) { wr32(q, CFG_); q[5] = 1; wr32(q + 8, n); *on = 16; } return q; }
+  const uint8_t *h = x->hdr + ho; uint32_t was = rd32(x->siz + 16ull * i); uint8_t *q = cpy(h, oh); *on = oh; if (!q) return 0; if (h[5] == 1) { wr32(q + 8, (rd32(h + 8) & 0xC0000000u) | (uint32_t)n); return q; }
+  if (n == was && !(hd && hd[5] == h[5] && memcmp(hd + 8, h + 8, 8 * h[5]))) return q;
+  if (n != was && le(h + 6, 2)) { snprintf(why, wn, "A PC texture of another size than the PS5 version's own (%zu, not %u bytes). The game would crash", n, was); free(q); return 0; }   /* its head also says how the picture is laid out */
+  if (hd && hn >= 8 + 8 * hd[5] && hd[5] == h[5] && hd_sum(hd) == n && hd_sum(h) == was) { for (int k = 0; k < h[5]; k++) wr32(q + 8 + 8 * k, (rd32(h + 8 + 8 * k) & 0xC0000000u) | (rd32(hd + 8 + 8 * k) & 0x3fffffff)); return q; }
+  uint8_t o[16]; uint32_t a = rd32(h + 8) & 0x3fffffff; if (h[5] == 2 && hd_sum(h) == was && a >= 16 && n >= 16 && rd32(b) == DAT_ && rd32(b + 8) <= n && !ins_read(x, i, 0, 16, o) && rd32(o) == DAT_ && rd32(o + 8) == a) { wr32(q + 8, (rd32(h + 8) & 0xC0000000u) | rd32(b + 8)); wr32(q + 16, (rd32(h + 16) & 0xC0000000u) | (uint32_t)(n - rd32(b + 8))); return q; }
+  snprintf(why, wn, "Another size than the PS5 version's own (%zu, not %u bytes, in %d parts). The game would crash", n, was, h[5]); free(q); return 0;
+}
 /* put one file in. 1: in, 0: left out (why), -1: failed. hd, tm: what the index keeps about it, when the mod brings it */
 static int ins_put(ins *x, int span, uint64_t id, const uint8_t *b, size_t n, const uint8_t *hd, int hn, const uint8_t *tm, char *why, size_t wn) {
   if ((uint32_t)span >= x->nsp) { snprintf(why, wn, "The PS5 version has no place for this file"); return 0; } int i = ins_find(x, span, id); uint8_t h[8];
   if (i >= 0 && n >= 8 && rd32(x->siz + 16ull * i) >= 8 && !ins_read(x, i, 0, 8, h)) { int m1 = rd32(b) == DAT_, m2 = rd32(h) == DAT_; if (m1 != m2 || (m1 && rd32(b + 4) != rd32(h + 4))) { snprintf(why, wn, "PS5 stores this file in a different format"); return 0; } }
   if (hd && i >= 0) { uint32_t o = rd32(x->siz + 16ull * i + 12); if (o != ~0u && o <= x->hz - 4 && hn >= 4 && rd32(hd) != rd32(x->hdr + o)) { snprintf(why, wn, "PS5 keeps this kind of file differently in its index"); return 0; } }
   if (tm && !(id_sec(&x->d, T_TID) && id_sec(&x->d, T_TMT) && id_sec(&x->d, T_TCN))) { snprintf(why, wn, "The PS5 version keeps its textures differently"); return 0; }
-  if (x->nv == x->cap) { iput *q = realloc(x->v, (x->cap = x->cap * 2 + 64) * sizeof *q); if (!q) return -1; x->v = q; } iput p = { .id = id, .span = span, .hn = hn, .ord = x->nv, .hd = hd ? cpy(hd, hn) : 0, .tm = tm ? cpy(tm, 72) : 0 }; if (ins_out(x, b, n, &p)) return -1; x->v[x->nv++] = p; return 1;
+  uint8_t *fh = 0; int bare = i >= 0 && rd32(x->siz + 16ull * i + 12) == ~0u && !hd; if (!x->rc && span % 8 == 0 && !bare) { int k = 0; if (!(fh = ins_fit(x, i, b, n, hd, hn, &k, why, wn))) return 0; hn = k; } else if (hd) fh = cpy(hd, hn); else hn = 0;
+  if (x->nv == x->cap) { iput *q = realloc(x->v, (x->cap = x->cap * 2 + 64) * sizeof *q); if (!q) { free(fh); return -1; } x->v = q; } iput p = { .id = id, .span = span, .hn = hn, .ord = x->nv, .hd = fh, .tm = tm ? cpy(tm, 72) : 0 }; if (ins_out(x, b, n, &p)) return -1; x->v[x->nv++] = p; return 1;
 }
 /* mode 1: first kind of .stage, with a 36 byte head to drop; 2: the same without one; 3: second kind, which may carry its index entry */
 static int ins_file(ins *x, const char *f, int span, uint64_t id, int mode, char *why, size_t wn) {

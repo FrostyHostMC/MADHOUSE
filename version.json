@@ -1,9 +1,9 @@
 {
- "version": "0.9.17",
- "sha256": "13eee80e757f1c0665219892f1d95485f7846b349a77e29c8a3cbbee5fb87bcb",
+ "version": "0.9.18",
+ "sha256": "a5b1b7d2883d228e4b09355d7d4fdbf4822cdbcf7b7b263ff68bd93ce0f17e81",
  "size": 4589272,
  "notes": [
-  "Spider-Man 2: fixes for the index that couldn't be read",
-  "ReShade: Lightroom and FilmicPass"
+  "Spider-Man 2: a fix for the crash with mods on",
+  "Turn your Spider-Man 2 mods off and on once"
  ]
 }

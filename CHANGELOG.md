@@ -8,6 +8,17 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.18 beta (December 29, 2026)
+
+**Fixed**
+- Marvel's Spider-Man 2 crashed with a mod on (CE-108255-1, APR_FATAL_ERROR_ASYNC). The console reads exactly as many bytes as the game's index says, and PC mods leave the old size there. The size is now corrected for every file.
+- MADHOUSE's own archive now ends on a whole 4 KB block, like all 225 of the game's.
+
+**Changed**
+- Spider-Man 2 files that would crash the game are left out, and the mod's page says why. That is mostly PC textures of another size than the console's.
+
+After updating, turn your Spider-Man 2 mods off and on once. Tested on a PC, not on a PS5 yet.
+
 ## 0.9.17 beta (December 29, 2026)
 
 **Fixed**
