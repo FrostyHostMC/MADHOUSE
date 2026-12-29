@@ -1,9 +1,10 @@
 {
- "version": "0.7.1",
- "sha256": "271c78283d49f33356620ecc5ff551af0a65430ec0457336e5be3fd72a71e5ed",
- "size": 8177000,
+ "version": "0.7.2",
+ "sha256": "a52a6e7fe4dd5ac42294154042e5c6aea9a8e0ee505c7a6b6b6472f2bb29a594",
+ "size": 8209768,
  "notes": [
-  "Update MADHOUSE from inside the app.",
-  "A Check button next to Version in Settings."
+  "MADHOUSE now looks for updates to your mods.",
+  "Update them with a button, or let it do GameBanana mods by itself.",
+  "You can go back to the version before."
  ]
 }

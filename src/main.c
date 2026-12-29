@@ -1,3 +1,4 @@
+#include <math.h>
 /* MADHOUSE - PC mods for PlayStation 5, on the PlayStation 5.
  * Finds your games, learns their files, fits PC mods to them and layers the result over the
  * game through ShadowMount+. Game files are never changed.
@@ -8,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile3"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.7.1"
+#define MH_VERSION "0.7.2"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -171,7 +172,7 @@ static int reapply(game *g, const char *okmsg) {
 }
 static int game_running(const char *tid);
 static int add_mod(game *g, const char *file, const char *name, const char *src, mod *out, int quiet);
-static void newmsg(const mod *m, game *g);
+static void newmsg(const mod *m, game *g); static int took_over(game *g, mod *m); static void from_new(const char *tid, const mod *m, const char *file, const char *name, const char *src);
 /* Home: when the player last did something to a game. Stays when mods come off, and counts picture settings too. */
 static void modded(const char *tid) { char p[P]; mkdirs(HOME "/recent"); snprintf(p, sizeof p, HOME "/recent/%s", tid); if (utimes(p, 0)) spit(p, "", 0); }
 static long modded_at(const char *tid, int mods) {
@@ -202,7 +203,7 @@ static void unpark(game *g) {                      /* act "waiting" */
   char p[P]; snprintf(p, sizeof p, HOME "/mods/%s/waiting", g->id); if (!isfile(p) || learn_now(g)) return; getgame(g->id, g);
   if (game_running(g->id)) { char q[P]; snprintf(q, sizeof q, HOME "/mods/%s/told", g->id); if (!isfile(q)) { spit(q, "1", 1); note("MADHOUSE has read %s. Close the game and your mod goes on.", g->name); done(0, "I've read %s. Close it and your mod goes on by itself.", g->name); } return; }
   char *t = slurp(p, 1 << 16, 0), *sv; unlink(p); snprintf(p, sizeof p, HOME "/mods/%s/told", g->id); unlink(p); int k = 0; mod last; memset(&last, 0, sizeof last);
-  for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { char *a = strchr(l, '\t'), *c = a ? strchr(a + 1, '\t') : 0; if (!c) continue; *a = *c = 0; if (!isfile(l)) continue; mod x; if (!add_mod(g, l, a + 1, c + 1, &x, 0)) { last = x; k++; } }
+  for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { char *a = strchr(l, '\t'), *c = a ? strchr(a + 1, '\t') : 0; if (!c) continue; *a = *c = 0; if (!isfile(l)) continue; mod x; if (!add_mod(g, l, a + 1, c + 1, &x, 0) && !took_over(g, &x)) { last = x; k++; } }
   free(t); if (k) { newmsg(&last, g); note(k == 1 ? "%s is ready in %s." : "%s and more are ready in %s.", last.name, g->name); }
 }
 static void waiting_look(void) {                   /* every few seconds */
@@ -220,7 +221,7 @@ static int add_mod(game *g, const char *file, const char *name, const char *src,
   moddir(d, g->id, m.id, "files"); mkdirs(d);
   if (arch_name(file)) { if (unpack(file, d, err, sizeof err) < 0) { moddir(t, g->id, m.id, ""); rmtree(t); done(1, "%s: %s", m.name, err); return -1; } unpack_nested(d); }
   else { snprintf(t, sizeof t, "%s/%s", d, base(file)); if (copyfile(file, t)) { moddir(t, g->id, m.id, ""); rmtree(t); done(1, "Couldn't copy that file"); return -1; } }
-  job(-1, "Fitting %s to %s", m.name, g->name); replan(g, &m); m.on = m.nok + m.ntry > 0; mod_save(g->id, &m); *out = m; return 0;
+  job(-1, "Fitting %s to %s", m.name, g->name); replan(g, &m); m.on = m.nok + m.ntry > 0; mod_save(g->id, &m); from_new(g->id, &m, file, name, src); *out = m; return 0;
 }
 /* the zip a mod came from, still waiting in the inbox (under any name) */
 static int inbox_purge(const mod *m) { int k = 0; DIR *d = opendir(HOME "/inbox"); struct dirent *e; while (d && (e = readdir(d))) { char f[P]; struct stat st; if (e->d_name[0] == '.' || snprintf(f, sizeof f, HOME "/inbox/%s", e->d_name) >= (int)sizeof f || stat(f, &st) || !S_ISREG(st.st_mode) || (double)st.st_size != m->size || crcfile(f) != m->crc) continue; k += !unlink(f); } if (d) closedir(d); return k; }
@@ -231,6 +232,7 @@ static void mod_erase(const char *tid, const mod *m) {
     int used = 0; char need[220]; snprintf(need, sizeof need, "\"Mods/%s/", nm); for (int k = 0; k < n && !used; k++) if (strcmp(ms[k].id, m->id)) { moddir(p, tid, ms[k].id, "plan.json"); char *o = slurp(p, 8 << 20, 0); used = o && strstr(o, need); free(o); } if (used) continue;
     snprintf(p, sizeof p, UEDIR "/%s/Mods/%s", tid, nm); rmtree(p); snprintf(p, sizeof p, UEDIR "/%s/files/keys.txt", tid); char *ks = slurp(p, 1 << 18, 0), *q; if (ks) { sb b = { 0 }; size_t z = strlen(nm); for (char *a = ks; (q = strchr(a, '\n')); a = q + 1) if (strncmp(a, nm, z) || a[z] != '|') sbn(&b, a, q + 1 - a); if (b.n) { spit(p, b.s, b.n); chmod(p, 0666); } else unlink(p); free(b.s); free(ks); } }
   free(ms); jfree(j); inbox_purge(m); moddir(p, tid, m->id, ""); rmtree(p);
+  { char o[P]; mod q; snprintf(o, sizeof o, HOME "/mods/%s/old_%s", tid, m->id); if (isdir(o)) { moddir(p, tid, "mprev", ""); rmtree(p); if (!rename(o, p) && mod_load(tid, "mprev", &q)) mod_erase(tid, &q); else rmtree(o); } }   /* and the version before it */
 }
 static void hard_copy(const char *p, const char *t) { spit(p, t, strlen(t)); }
 static void touch_game(const char *tid) { char p[P]; snprintf(p, sizeof p, HOME "/mods/%s", tid); utimes(p, 0); }
@@ -239,6 +241,36 @@ static void newmsg(const mod *m, game *g) {
   if (!m->on) { done(1, "%s was added but nothing in it can run here. Open it to see why.", m->name); return; }
   char t[400]; snprintf(t, sizeof t, "%s is on.%s", m->name, m->nno ? " Some parts can't run here, open it to see which." : ""); reapply(g, t);
 }
+/* Neither site needs an account to look. Only the game's name is sent. */
+static void plain_name(const char *s, char *o, size_t n) {   /* letters and digits only; roman numerals and digits count as the same */
+  size_t k = 0; char w[40]; o[0] = 0; for (;;) { while (*s && !isalnum((uint8_t)*s)) { if (!strncmp(s, "\xE2\x84\xA2", 3)) s += 3; else if (!strncmp(s, "\xC2\xAE", 2) || !strncmp(s, "\xC2\xA9", 2)) s += 2; else if (*s == '\'') s++; else if ((uint8_t)*s >= 0x80 && k < n - 2) o[k++] = *s++; else s++; } if (!*s) break;
+    size_t z = 0; while (*s && (isalnum((uint8_t)*s) || *s == '\'')) { if (*s != '\'' && z < sizeof w - 1) w[z++] = tolower((uint8_t)*s); s++; } w[z] = 0;
+    static const char *RN[] = { "ii", "2", "iii", "3", "iv", "4", "v", "5", "vi", "6", "vii", "7", "viii", "8", "ix", "9", 0 }; for (int i = 0; RN[i]; i += 2) if (!strcmp(w, RN[i])) strcpy(w, RN[i + 1]);
+    if (!strcmp(w, "the") || !strcmp(w, "ps5") || !strcmp(w, "ps4")) continue; for (char *q = w; *q && k < n - 2; q++) o[k++] = *q; o[k] = 0; }
+  o[k] = 0;
+}
+/* The same game, or nothing: a close name is usually another game in the series */
+static int same_game(const char *ours, const char *theirs) {
+  char a[200], b[200]; plain_name(ours, a, sizeof a); plain_name(theirs, b, sizeof b); if (!*a || !*b) return 0; if (!strcmp(a, b)) return 2; size_t n = strlen(b); if (strncmp(a, b, n)) return 0;
+  static const char *E[] = { "digitaldeluxeedition", "deluxeedition", "goldedition", "ultimateedition", "completeedition", "gameofyearedition", "standardedition", "premiumedition", "directorscut", "crossgenbundle", "edition", "bundle", 0 }; for (int i = 0; E[i]; i++) if (!strcmp(a + n, E[i])) return 1; return 0;
+}
+static void short_name(const game *g, char *o, size_t n) { size_t k = 0; for (const char *t = g->name; *t && k < n - 1; t++) { if (!strncmp(t, "\xE2\x84\xA2", 3)) { t += 2; continue; } if (!strncmp(t, "\xC2\xAE", 2)) { t++; continue; } o[k++] = *t; } o[k] = 0; }
+static int cut_name(char *nm) { char *c = strpbrk(nm, ":-("); if (!c || c < nm + 3) return 0; *c = 0; while (c > nm && c[-1] == ' ') *--c = 0; return 1; }
+#define NEXUS "https://api.nexusmods.com/v2/graphql"
+static J *nexus(const char *query, const char *vars, char *err, size_t en) {
+  sb q = { 0 }, r = { 0 }; sbs(&q, "{\"query\":"); sbj(&q, query); sbf(&q, ",\"variables\":%s}", vars); int bad = fetchp(NEXUS, q.s, &r, 0, 0, err, en); free(q.s); if (bad) { free(r.s); return 0; }
+  J *j = jparse(r.s), *d = jg(j, "data"); free(r.s); if (!d || d->t != 'o') { J *e = jg(j, "errors"); snprintf(err, en, "Nexus Mods said: %.120s", e && e->c && *js(e->c, "message") ? js(e->c, "message") : "nothing I can read"); jfree(j); return 0; } return j;
+}
+#ifdef MOCK
+#define MU_FIRST 2
+#define MU_STEP 3
+#define MU_GAP 1000
+#else
+#define MU_FIRST 25
+#define MU_STEP 30
+#define MU_GAP 400000
+#endif
+#include "follow.h"
 static void run_job(jobt *j) {
   game g; if (!strcmp(j->act, "off")) { job(-1, "Turning mods off"); int had = due(0), left = due(1); if (had > left) done(0, "Mods in %d game%s were turned off. %s", had - left, had - left == 1 ? "" : "s", j->a); return; }
   if (!strcmp(j->act, "scan")) { int before = NG; scan_games(); gone_games(); if (j->a[0] == 'q' && before == NG) return; if (due(0)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); snprintf(o.a, sizeof o.a, "Open a game to turn them back on."); push(o); } replan_all(); done(0, "Found %d game%s.", NG, NG == 1 ? "" : "s"); return; }
@@ -249,18 +281,22 @@ static void run_job(jobt *j) {
     if (on && strcmp(g.src, "folder")) { free(ms); done(1, "Turn the mods off first, so I read the original files."); return; }
     if (learn(&g)) done(1, "I can't see inside %s right now. Start the game and I'll read it by myself.", g.name); else { getgame(g.id, &g); snprintf(p, sizeof p, HOME "/index/%s.ver", g.id); spit(p, g.ver, strlen(g.ver)); for (int i = 0; i < n; i++) { replan(&g, &ms[i]); mod_save(g.id, &ms[i]); } restudy(&g); done(0, "Read %s: %d files, %s engine.", g.name, g.files, g.engine); } free(ms);
   } else if (!strcmp(j->act, "file")) {            /* a = path, mid[0] = 't' when it's a temporary upload */
-    if (learn_now(&g)) { park(&g, j->a, j->name, ""); return; } if (!add_mod(&g, j->a, j->name, "", &m, 0)) newmsg(&m, &g); if (j->mid[0] == 't') unlink(j->a);
+    if (learn_now(&g)) { park(&g, j->a, j->name, ""); return; } if (!add_mod(&g, j->a, j->name, "", &m, 0) && !took_over(&g, &m)) newmsg(&m, &g); if (j->mid[0] == 't') unlink(j->a);
   } else if (!strcmp(j->act, "waiting")) { unpark(&g);
   } else if (!strcmp(j->act, "learnq")) { learn_now(&g);
   } else if (!strcmp(j->act, "url")) {
     char nm[200]; snprintf(nm, sizeof nm, "%s", j->name); for (char *c = nm; *c; c++) if (*c == '/' || (uint8_t)*c < 32) *c = '_'; snprintf(p, sizeof p, HOME "/tmp/%.180s", *nm ? nm : "download.zip"); job(-1, "Downloading %s", j->name);
-    if (fetch(j->a, 0, p, j->size, err, sizeof err)) { unlink(p); done(1, "%s", err); return; } struct stat st; if (j->size > 0 && !stat(p, &st) && (double)st.st_size != j->size) { unlink(p); done(1, "The download came out the wrong size, so I threw it away. Try again."); return; }
+    char lk[1100]; snprintf(lk, sizeof lk, "%s", j->a); lk[strcspn(lk, "#")] = 0; if (fetch(lk, 0, p, j->size, err, sizeof err)) { unlink(p); done(1, "%s", err); return; } struct stat st; if (j->size > 0 && !stat(p, &st) && (double)st.st_size != j->size) { unlink(p); done(1, "The download came out the wrong size, so I threw it away. Try again."); return; }
     if (!arch_name(p)) { int f = open(p, O_RDONLY); char h[6] = ""; if (f >= 0) { if (read(f, h, 6) < 0) h[0] = 0; close(f); } const char *x = !memcmp(h, "PK", 2) ? ".zip" : !memcmp(h, "7z", 2) ? ".7z" : !memcmp(h, "Rar", 3) ? ".rar" : ""; char q[P + 8]; snprintf(q, sizeof q, "%s%s", p, x); if (*x && !rename(p, q)) snprintf(p, sizeof p, "%.*s", P - 1, q); }
-    if (learn_now(&g)) { park(&g, p, j->name, j->a); return; } if (!add_mod(&g, p, j->name, j->a, &m, 0)) newmsg(&m, &g); unlink(p);
+    if (learn_now(&g)) { park(&g, p, j->name, j->a); return; } if (!add_mod(&g, p, j->name, j->a, &m, 0) && !took_over(&g, &m)) newmsg(&m, &g); unlink(p);
   } else if (!strcmp(j->act, "mod")) {
     if (!mod_load(g.id, j->mid, &m)) return; int was = m.on;
     if (!strcmp(j->a, "on") || !strcmp(j->a, "off")) { m.on = j->a[1] == 'n'; mod_save(g.id, &m); if (reapply(&g, m.on ? "Mod on." : "Mod off.")) { m.on = was; mod_save(g.id, &m); } }
     else if (!strcmp(j->a, "del")) { m.on = 0; mod_save(g.id, &m); if (was && reapply(&g, 0)) { m.on = 1; mod_save(g.id, &m); return; } mod_erase(g.id, &m); touch_game(g.id); done(0, "%s is gone: off the game, out of MADHOUSE and out of the inbox.", m.name); }
+    else if (!strcmp(j->a, "update")) mod_update(&g, &m, !strcmp(j->name, "auto"));
+    else if (!strcmp(j->a, "back")) go_back(&g, &m);
+    else if (!strcmp(j->a, "skip")) { from f; pthread_mutex_lock(&FL); if (from_load(g.id, m.id, &f) && *f.nfid) { snprintf(f.skip, sizeof f.skip, "%s", f.nfid); f.nfid[0] = 0; from_save(g.id, m.id, &f); } pthread_mutex_unlock(&FL); done(0, "Skipped. I'll tell you when the next one is out."); }
+    else if (!strcmp(j->a, "page")) { pthread_mutex_lock(&FL); int bad = set_page(g.id, &m, j->name); pthread_mutex_unlock(&FL); if (bad) done(1, "That isn't a mod's page on Nexus Mods or GameBanana."); else done(0, "Saved. I'll look for updates there."); }
     else if (!strcmp(j->a, "force")) { m.force = !m.force; replan(&g, &m); mod_save(g.id, &m); if (m.on) reapply(&g, "Updated."); else done(0, "Updated."); }
     else if (!strcmp(j->a, "option")) { snprintf(m.option, sizeof m.option, "%.127s", j->name); replan(&g, &m); mod_save(g.id, &m); if (m.on) reapply(&g, "Option changed."); else done(0, "Option changed."); }
     else if (!strcmp(j->a, "up") || !strcmp(j->a, "down")) { mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (!strcmp(ms[i].id, m.id)) { int k = j->a[0] == 'u' ? i - 1 : i + 1; if (k >= 0 && k < n) { mod t = ms[i]; ms[i] = ms[k]; ms[k] = t; } break; } for (int i = 0; i < n; i++) if (ms[i].order != i) { ms[i].order = i; mod_save(g.id, &ms[i]); } free(ms); reapply(&g, "Order changed."); }
@@ -297,7 +333,7 @@ static void run_job(jobt *j) {
     for (int i = 0; i < n; i++) mod_save(g.id, &ms[i]);
     for (J *c = l->c; c; c = c->next, ord++) {
       uint32_t crc = jnum(c, "crc"); double sz = jnum(c, "size"); int f = 0; for (int i = 0; i < n && !f; i++) if (ms[i].crc == crc && ms[i].size == sz) { m = ms[i]; f = 1; }
-      const char *u = js(c, "src"); if (!f && !strncmp(u, "https://gamebanana.com/dl/", 26) && strspn(u + 26, "0123456789") == strlen(u + 26)) { snprintf(p, sizeof p, HOME "/tmp/list.dl"); job(-1, "Downloading %s", js(c, "name")); if (!fetch(u, 0, p, sz, err, sizeof err) && crcfile(p) == crc) { int h = open(p, O_RDONLY); char q[4] = ""; if (h >= 0) { if (read(h, q, 4) < 0) q[0] = 0; close(h); } char p2[P]; snprintf(p2, sizeof p2, HOME "/tmp/list.dl%s", q[0] == '7' ? ".7z" : q[0] == 'R' ? ".rar" : ".zip"); if (!rename(p, p2)) { f = !add_mod(&g, p2, js(c, "name"), u, &m, 1); unlink(p2); } } unlink(p); }
+      const char *u = js(c, "src"); if (!f && !strncmp(u, "https://gamebanana.com/dl/", 26) && strspn(u + 26, "0123456789") && !u[26 + strspn(u + 26, "0123456789") + strspn(u + 26 + strspn(u + 26, "0123456789"), "#0123456789")]) { char lk[420]; snprintf(lk, sizeof lk, "%s", u); lk[strcspn(lk, "#")] = 0; snprintf(p, sizeof p, HOME "/tmp/list.dl"); job(-1, "Downloading %s", js(c, "name")); if (!fetch(lk, 0, p, sz, err, sizeof err) && crcfile(p) == crc) { int h = open(p, O_RDONLY); char q[4] = ""; if (h >= 0) { if (read(h, q, 4) < 0) q[0] = 0; close(h); } char p2[P]; snprintf(p2, sizeof p2, HOME "/tmp/list.dl%s", q[0] == '7' ? ".7z" : q[0] == 'R' ? ".rar" : ".zip"); if (!rename(p, p2)) { f = !add_mod(&g, p2, js(c, "name"), u, &m, 1); unlink(p2); } } unlink(p); }
       if (f) { m.on = jnum(c, "on") && m.nok + m.ntry; m.order = ord; snprintf(m.option, sizeof m.option, "%s", js(c, "option")); m.force = jnum(c, "force"); replan(&g, &m); mod_save(g.id, &m); got++; } else { if (miss++ < 3) { strncat(lost, lost[0] ? ", " : "", sizeof lost - strlen(lost) - 1); strncat(lost, js(c, "name"), sizeof lost - strlen(lost) - 1); } }
     }
     for (int i = 0; i < n; i++) if (mod_load(g.id, ms[i].id, &m) && !m.on && m.order < ord) { int used = 0; for (J *c = l->c; c; c = c->next) if ((uint32_t)jnum(c, "crc") == m.crc) used = 1; if (!used) { m.order = ord + i; mod_save(g.id, &m); } }
@@ -357,15 +393,15 @@ static void *up_go(void *u) {
 }
 static double up_pct(void) { struct stat st; return UPD.stage == UP_LOAD ? (!stat(HOME "/update.elf", &st) && UPD.size > 0 ? st.st_size * 100.0 / UPD.size : 0) : 100; }
 static void w_state(int s) {
-  sb b = { 0 }; pthread_mutex_lock(&GL); sbf(&b, "{\"v\":\"" MH_VERSION "\",\"smp\":%d,\"smpver\":", smp_up); sbj(&b, smp_ver); sbf(&b, ",\"busy\":%d,\"pct\":%d,\"job\":", busy || jq, job_pct); sbj(&b, job_text); sbs(&b, ",\"msg\":"); sbj(&b, last_msg); sbf(&b, ",\"bad\":%d,\"n\":%d,\"ip\":", last_bad, msg_no); sbj(&b, ip); sbf(&b, ",\"free\":%.1f", freegb(HOME)); pthread_mutex_lock(&UL); sbf(&b, ",\"up\":{\"looked\":%d,\"stage\":%d,\"pct\":%.0f,\"size\":%.0f,\"v\":", UPD.looked, UPD.stage, up_pct(), UPD.size); sbj(&b, UPD.v); sbs(&b, ",\"notes\":"); sbj(&b, UPD.notes); sbs(&b, ",\"err\":"); sbj(&b, UPD.err); sbs(&b, "}"); pthread_mutex_unlock(&UL); sbs(&b, ",\"games\":[");
+  sb b = { 0 }; pthread_mutex_lock(&GL); sbf(&b, "{\"v\":\"" MH_VERSION "\",\"smp\":%d,\"smpver\":", smp_up); sbj(&b, smp_ver); sbf(&b, ",\"busy\":%d,\"pct\":%d,\"job\":", busy || jq, job_pct); sbj(&b, job_text); sbs(&b, ",\"msg\":"); sbj(&b, last_msg); sbf(&b, ",\"bad\":%d,\"n\":%d,\"ip\":", last_bad, msg_no); sbj(&b, ip); sbf(&b, ",\"free\":%.1f", freegb(HOME)); pthread_mutex_lock(&UL); sbf(&b, ",\"up\":{\"looked\":%d,\"stage\":%d,\"pct\":%.0f,\"size\":%.0f,\"v\":", UPD.looked, UPD.stage, up_pct(), UPD.size); sbj(&b, UPD.v); sbs(&b, ",\"notes\":"); sbj(&b, UPD.notes); sbs(&b, ",\"err\":"); sbj(&b, UPD.err); sbs(&b, "}"); pthread_mutex_unlock(&UL); { sbf(&b, ",\"mu\":{\"run\":%d,\"at\":%d,\"of\":%d,\"last\":%.0f,\"auto\":%d,\"err\":", MU.run || MU.want, MU.at, MU.of, mu_last ? difftime(time(0), mu_last) : -1, isfile(AUTOUP)); sbj(&b, MU.err); sbs(&b, "}"); } sbs(&b, ",\"games\":[");
   static game a[MAXG]; int n = NG; memcpy(a, GM, sizeof a);
-  for (int i = 0; i < n; i++) { mod *ms; int c = mods_of(a[i].id, &ms), on = 0; for (int k = 0; k < c; k++) on += ms[k].on; free(ms); sbs(&b, i ? ",{\"id\":" : "{\"id\":"); sbj(&b, a[i].id); sbs(&b, ",\"name\":"); sbj(&b, a[i].name); sbs(&b, ",\"engine\":"); sbj(&b, a[i].engine); sbs(&b, ",\"src\":"); sbj(&b, a[i].src); sbs(&b, ",\"ver\":"); sbj(&b, a[i].ver); sbf(&b, ",\"ps5\":%d,\"files\":%d,\"mods\":%d,\"on\":%d,\"t\":%ld}", a[i].ps5, a[i].files, c, on, modded_at(a[i].id, c)); }
+  for (int i = 0; i < n; i++) { mod *ms; int c = mods_of(a[i].id, &ms), on = 0; for (int k = 0; k < c; k++) on += ms[k].on; free(ms); sbs(&b, i ? ",{\"id\":" : "{\"id\":"); sbj(&b, a[i].id); sbs(&b, ",\"name\":"); sbj(&b, a[i].name); sbs(&b, ",\"engine\":"); sbj(&b, a[i].engine); sbs(&b, ",\"src\":"); sbj(&b, a[i].src); sbs(&b, ",\"ver\":"); sbj(&b, a[i].ver); int nu = 0; if (c) upd_count(a[i].id, &nu); sbf(&b, ",\"up\":%d,\"ps5\":%d,\"files\":%d,\"mods\":%d,\"on\":%d,\"t\":%ld}", nu, a[i].ps5, a[i].files, c, on, modded_at(a[i].id, c)); }
   pthread_mutex_unlock(&GL); sbs(&b, "]}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
 }
 static void report(const char *tid, sb *o);
 static void w_game(int s, const char *tid) {
   sb b = { 0 }; sbs(&b, "{\"mods\":["); mod *ms; int n = mods_of(tid, &ms);
-  for (int i = 0; i < n; i++) { char p[P]; if (i) sbs(&b, ","); mod_json(&b, &ms[i]); moddir(p, tid, ms[i].id, "plan.json"); char *t = slurp(p, 8 << 20, 0); sbs(&b, ",\"plan\":"); sbs(&b, t ? t : "null"); sbs(&b, "}"); free(t); } free(ms);
+  for (int i = 0; i < n; i++) { char p[P]; if (i) sbs(&b, ","); mod_json(&b, &ms[i]); moddir(p, tid, ms[i].id, "plan.json"); char *t = slurp(p, 8 << 20, 0); sbs(&b, ",\"plan\":"); sbs(&b, t ? t : "null"); { from f; if (from_load(tid, ms[i].id, &f)) { sbs(&b, ",\"from\":"); from_json(&b, &f); } prevdir(p, tid, ms[i].id); if (isdir(p)) { char q2[P]; snprintf(q2, sizeof q2, "%.1000s/from.json", p); char *o = slurp(q2, 65536, 0); J *oj = jparse(o); sbs(&b, ",\"prev\":"); sbj(&b, *js(oj, "ver") ? js(oj, "ver") : "?"); jfree(oj); free(o); } } sbs(&b, "}"); free(t); } free(ms);
   sbs(&b, "],\"drop\":["); int k = 0; for (int i = 0; DROP[i]; i++) k = drop_list(&b, k, DROP[i]); { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", tid); sbf(&b, "],\"scripts\":%d,\"nexhen\":%d,\"keys\":[", isfile(lf), isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini")); }
   { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/keys.txt", tid); char *t = slurp(p, 1 << 18, 0), *e; int c = 0; for (char *s2 = t; s2 && (e = strchr(s2, '\n')); s2 = e + 1) { *e = 0; char *x = strchr(s2, '|'), *y = x ? strchr(x + 1, '|') : 0; if (!y) continue; *x = *y = 0; sbs(&b, c++ ? ",[" : "["); sbj(&b, s2); sbs(&b, ","); sbj(&b, x + 1); sbs(&b, ","); sbj(&b, y + 1); sbs(&b, "]"); } free(t);
     snprintf(p, sizeof p, UEDIR "/%s/log.txt", tid); size_t z = 0; t = slurp(p, 8 << 20, &z); sbs(&b, "],\"log\":"); sbj(&b, t ? t + (z > 6000 ? z - 6000 : 0) : ""); free(t); }
@@ -381,26 +417,6 @@ static void w_list(int s, const game *g) {
   sb b = { 0 }; sbs(&b, "{\"madhouse\":1,\"game\":"); sbj(&b, g->id); sbs(&b, ",\"gameName\":"); sbj(&b, g->name); sbs(&b, ",\"mods\":["); mod *ms; int n = mods_of(g->id, &ms);
   for (int i = 0; i < n; i++) { sbs(&b, i ? ",\n{\"name\":" : "\n{\"name\":"); sbj(&b, ms[i].name); sbs(&b, ",\"src\":"); sbj(&b, ms[i].src); sbs(&b, ",\"option\":"); sbj(&b, ms[i].option); sbf(&b, ",\"crc\":%u,\"size\":%.0f,\"on\":%d,\"force\":%d}", ms[i].crc, ms[i].size, ms[i].on, ms[i].force); }
   free(ms); sbs(&b, "\n]}\n"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
-}
-/* Neither site needs an account to look. Only the game's name is sent. */
-static void plain_name(const char *s, char *o, size_t n) {   /* letters and digits only; roman numerals and digits count as the same */
-  size_t k = 0; char w[40]; o[0] = 0; for (;;) { while (*s && !isalnum((uint8_t)*s)) { if (!strncmp(s, "\xE2\x84\xA2", 3)) s += 3; else if (!strncmp(s, "\xC2\xAE", 2) || !strncmp(s, "\xC2\xA9", 2)) s += 2; else if (*s == '\'') s++; else if ((uint8_t)*s >= 0x80 && k < n - 2) o[k++] = *s++; else s++; } if (!*s) break;
-    size_t z = 0; while (*s && (isalnum((uint8_t)*s) || *s == '\'')) { if (*s != '\'' && z < sizeof w - 1) w[z++] = tolower((uint8_t)*s); s++; } w[z] = 0;
-    static const char *RN[] = { "ii", "2", "iii", "3", "iv", "4", "v", "5", "vi", "6", "vii", "7", "viii", "8", "ix", "9", 0 }; for (int i = 0; RN[i]; i += 2) if (!strcmp(w, RN[i])) strcpy(w, RN[i + 1]);
-    if (!strcmp(w, "the") || !strcmp(w, "ps5") || !strcmp(w, "ps4")) continue; for (char *q = w; *q && k < n - 2; q++) o[k++] = *q; o[k] = 0; }
-  o[k] = 0;
-}
-/* The same game, or nothing: a close name is usually another game in the series */
-static int same_game(const char *ours, const char *theirs) {
-  char a[200], b[200]; plain_name(ours, a, sizeof a); plain_name(theirs, b, sizeof b); if (!*a || !*b) return 0; if (!strcmp(a, b)) return 2; size_t n = strlen(b); if (strncmp(a, b, n)) return 0;
-  static const char *E[] = { "digitaldeluxeedition", "deluxeedition", "goldedition", "ultimateedition", "completeedition", "gameofyearedition", "standardedition", "premiumedition", "directorscut", "crossgenbundle", "edition", "bundle", 0 }; for (int i = 0; E[i]; i++) if (!strcmp(a + n, E[i])) return 1; return 0;
-}
-static void short_name(const game *g, char *o, size_t n) { size_t k = 0; for (const char *t = g->name; *t && k < n - 1; t++) { if (!strncmp(t, "\xE2\x84\xA2", 3)) { t += 2; continue; } if (!strncmp(t, "\xC2\xAE", 2)) { t++; continue; } o[k++] = *t; } o[k] = 0; }
-static int cut_name(char *nm) { char *c = strpbrk(nm, ":-("); if (!c || c < nm + 3) return 0; *c = 0; while (c > nm && c[-1] == ' ') *--c = 0; return 1; }
-#define NEXUS "https://api.nexusmods.com/v2/graphql"
-static J *nexus(const char *query, const char *vars, char *err, size_t en) {
-  sb q = { 0 }, r = { 0 }; sbs(&q, "{\"query\":"); sbj(&q, query); sbf(&q, ",\"variables\":%s}", vars); int bad = fetchp(NEXUS, q.s, &r, 0, 0, err, en); free(q.s); if (bad) { free(r.s); return 0; }
-  J *j = jparse(r.s), *d = jg(j, "data"); free(r.s); if (!d || d->t != 'o') { J *e = jg(j, "errors"); snprintf(err, en, "Nexus Mods said: %.120s", e && e->c && *js(e->c, "message") ? js(e->c, "message") : "nothing I can read"); jfree(j); return 0; } return j;
 }
 static void w_nexus(int s, const game *g, const char *q, int page) {
   char dom[80] = "", p[P], err[200] = "Couldn't reach Nexus Mods"; snprintf(p, sizeof p, HOME "/index/%s.nexus", g->id); char *c = slurp(p, 70, 0); if (c) snprintf(dom, sizeof dom, "%s", c); free(c); if (strspn(dom, "abcdefghijklmnopqrstuvwxyz0123456789") != strlen(dom)) dom[0] = 0;
@@ -474,6 +490,8 @@ static void *client(void *u) {
     if (!strcmp(t, "/update")) { const char *no = 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); int part = part_running(); pthread_mutex_lock(&UL);
       if (!*UPD.v) no = "There's nothing to update"; else if (UPD.stage > UP_IDLE && UPD.stage < UP_FAIL) no = ""; else if (k) no = "MADHOUSE is still working. Try again when it's done"; else if (part) no = "A game is open with MADHOUSE inside it. Close the game first"; else { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL);
       if (no && *no) { text(s, 409, no); goto out; } if (!no) { pthread_t th; if (pthread_create(&th, 0, up_go, 0)) up_stage(UP_FAIL, "The update didn't start."); else pthread_detach(th); } text(s, 200, "ok"); goto out; }
+    if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
+    if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/tile")) { unlink(TILEV); tile(); text(s, 200, "ok"); goto out; }
     jobt j; memset(&j, 0, sizeof j); if (!strcmp(t, "/scan")) { strcpy(j.act, "scan"); push(j); text(s, 200, "ok"); goto out; } if (!known) { text(s, 404, "no"); goto out; } strcpy(j.tid, tid);
     if (!strcmp(t, "/upload") || !strcmp(t, "/import")) {
@@ -481,7 +499,7 @@ static void *client(void *u) {
       static unsigned seq; char dir[P]; snprintf(dir, sizeof dir, HOME "/tmp/%lx-%u", (long)time(0), __sync_add_and_fetch(&seq, 1)); mkdirs(dir); snprintf(j.a, sizeof j.a, "%s/%s", dir, nm); snprintf(j.name, sizeof j.name, "%s", nm); int f = open(j.a, O_WRONLY | O_CREAT | O_TRUNC, 0666); double got = 0; int bad = f < 0; if (have > want) have = want; if (!bad && have && write(f, h, have) != (ssize_t)have) bad = 1; got = have;
       while (!bad && got < want) { size_t k = want - got > 262144 ? 262144 : (size_t)(want - got); ssize_t r = recv(s, b, k, 0); if (r <= 0 || write(f, b, r) != r) { bad = 1; break; } got += r; } if (f >= 0) close(f); if (bad) { rmtree(dir); text(s, 500, "Upload failed"); goto out; } strcpy(j.act, im ? "import" : "file"); strcpy(j.mid, "t"); push(j); text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/drop")) { qarg(q, "p", v, sizeof v); int ok = !strstr(v, "..") && isfile(v); if (ok) { ok = 0; for (int i = 0; DROP[i]; i++) if (!strncmp(v, DROP[i], strlen(DROP[i])) && v[strlen(DROP[i])] == '/') ok = 1; } if (!ok) { text(s, 404, "no"); goto out; } strcpy(j.act, "file"); snprintf(j.a, sizeof j.a, "%s", v); snprintf(j.name, sizeof j.name, "%.199s", base(v)); }
-    else if (!strcmp(t, "/get")) { char id[24], sz[24]; qarg(q, "id", id, sizeof id); qarg(q, "size", sz, sizeof sz); qarg(q, "name", nm, sizeof nm); if (!*id || strspn(id, "0123456789") != strlen(id)) { text(s, 400, "no"); goto out; } strcpy(j.act, "url"); snprintf(j.a, sizeof j.a, "https://gamebanana.com/dl/%s", id); snprintf(j.name, sizeof j.name, "%.199s", nm); j.size = atof(sz); }
+    else if (!strcmp(t, "/get")) { char id[24], sz[24]; qarg(q, "id", id, sizeof id); qarg(q, "size", sz, sizeof sz); qarg(q, "name", nm, sizeof nm); if (!*id || strspn(id, "0123456789") != strlen(id)) { text(s, 400, "no"); goto out; } strcpy(j.act, "url"); { char pg[24]; qarg(q, "page", pg, sizeof pg); snprintf(j.a, sizeof j.a, digits(pg) ? "https://gamebanana.com/dl/%s#%s" : "https://gamebanana.com/dl/%s", id, pg); } snprintf(j.name, sizeof j.name, "%.199s", nm); j.size = atof(sz); }
     else if (!strcmp(t, "/link")) { qarg(q, "u", v, sizeof v); if (strncmp(v, "https://", 8)) { text(s, 400, "The link must start with https://"); goto out; } strcpy(j.act, "url"); snprintf(j.a, sizeof j.a, "%s", v); char c[1100]; snprintf(c, sizeof c, "%s", v); c[strcspn(c, "?#")] = 0; snprintf(j.name, sizeof j.name, "%.199s", base(c)); }
     else if (!strcmp(t, "/mod")) { qarg(q, "mid", j.mid, sizeof j.mid); qarg(q, "act", j.a, 12); qarg(q, "v", j.name, sizeof j.name); if (!okmid(j.mid)) { text(s, 400, "no"); goto out; } strcpy(j.act, "mod"); }
     else if (!strcmp(t, "/key")) {               /* the player picks another button for a mod's key */
@@ -526,7 +544,7 @@ int main(void) {
   rmtree(HOME "/tmp"); static const char *D[] = { HOME "/tmp", HOME "/inbox", HOME "/index", HOME "/mods", HOME "/active", HOME "/covers", 0 }; for (int i = 0; D[i]; i++) mkdirs(D[i]); find_ip();
   { char *b = slurp(BOOTF, 40, 0); long long was = b ? atoll(b) : 0, now = boot_time(); free(b); if (was && now && llabs(was - now) > 600) mark_off("restart", 0); if ((isfile(HOME "/tile2") || isfile(TILEV)) && !isdir(APPDIR)) mark_off("gone", 1); boot_stamp(); }
   pthread_attr_t at; pthread_t th; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 4 << 20); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); pthread_create(&th, &at, worker, 0); jobt j; memset(&j, 0, sizeof j); strcpy(j.act, "scan"); push(j);
-  orphans(); nx_write(); lock_check(); if (any_wants()) part_save(); tile(); pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, starter, 0); pthread_create(&th, &at, up_watch, 0); note("MADHOUSE is open.\nUse its icon, or on your phone: http://%s:%d", ip, PORT); pthread_attr_setstacksize(&at, 1 << 20);
+  orphans(); nx_write(); lock_check(); if (any_wants()) part_save(); tile(); pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, starter, 0); pthread_create(&th, &at, up_watch, 0); pthread_create(&th, &at, follow_watch, 0); note("MADHOUSE is open.\nUse its icon, or on your phone: http://%s:%d", ip, PORT); pthread_attr_setstacksize(&at, 1 << 20);
   while (running) { int s = accept(lfd, 0, 0); if (s < 0) { if (!running) break; if (errno == EINTR || errno == ECONNABORTED) continue; close(lfd); while (running && listen_on()) sleep(1); find_ip(); continue; } if (pthread_create(&th, &at, client, (void *)(intptr_t)s)) close(s); }
   for (int i = 0; i < 100; i++) { pthread_mutex_lock(&GL); int k = busy; pthread_mutex_unlock(&GL); if (!k) break; usleep(100000); } _exit(0);
 }

@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.7.1_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.7.2_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -107,6 +107,18 @@ That's all. **Don't delete the icon or `/data/madhouse`.** That folder holds you
 4. Start the game.
 
 MADHOUSE reads the game's files by itself. If it can't yet, it saves your mod and asks you to start the game once. Close the game again and the mod goes on by itself.
+
+## Update your mods
+
+MADHOUSE looks for newer versions of your mods on Nexus Mods and GameBanana, soon after you add one and then twice a day. When there is one, you get a message on the PS5, and the mod shows an **Update** button.
+
+- **GameBanana:** press **Update** and MADHOUSE does the rest. Turn on **Update mods by itself** in Settings and you don't have to press anything. It waits until the game is closed.
+- **Nexus Mods:** you have to sign in there to download, so MADHOUSE shows a code to scan with your phone. Add the new zip like any mod. It takes the old one's place and keeps your settings.
+- **Go back:** the version before is kept. Open the mod and press **Go back**.
+
+It knows where a mod is from by its download, by the zip itself, or by the name Nexus gave the zip. If it can't tell, open the mod and press **Add its page**.
+
+<img src="docs/images/mod-updates.jpg" width="640" alt="Mods with an update">
 
 ## Remove mods
 

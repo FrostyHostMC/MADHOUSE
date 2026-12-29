@@ -6,6 +6,17 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.7.2 beta (December 28, 2026)
+
+**Added**
+- **Mod updates.** MADHOUSE looks for newer versions of your mods on Nexus Mods and GameBanana, and tells you when there is one.
+- An **Update** button on each mod. GameBanana mods update right there. Nexus mods show a code to scan, because Nexus needs you to sign in to download.
+- **Update mods by itself**, a switch in Settings for GameBanana mods. It's off until you turn it on, and never runs while the game is open.
+- **Go back** to the version before an update, and **Skip this version**.
+- A new zip of a mod you already have now takes the old one's place, instead of showing up twice.
+
+Not confirmed on a real PS5 yet.
+
 ## 0.7.1 beta (December 28, 2026)
 
 **Added**
