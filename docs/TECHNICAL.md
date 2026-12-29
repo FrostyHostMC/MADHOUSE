@@ -61,3 +61,7 @@ Nothing here is tied to one game. Formats are recognised by their content.
 ## Games with files outside the app
 
 `side.h` reads the paths a game's own program names. If it knows a folder both as `/app0/<name>` and as `/data/.../<name>` (or on USB), and only the outside one exists, MADHOUSE treats that folder as part of the game. When a mod changes something in it, the mod layer gets hard links to every other file, because such a program uses one folder or the other, never both. If links don't work, the files are copied. The outside folder is never written to.
+
+## ZDIR packs and samples
+
+`zdir.h` handles games that keep everything in numbered `ZZDATA` files listed in `ZDIR.BIN`. Entries only have a checksum of their path, so a mod's path is hashed and looked up. Changes go to the end of a copy of the last data file, and only that file and the list are written to the layer. `sample.h` collects the game's own versions of the files a mod names, for working out a conversion.

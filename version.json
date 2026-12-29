@@ -1,8 +1,10 @@
 {
- "version": "0.8.2",
- "sha256": "af0d80fd32af9f4ada3772dcc5a3b13be5f971f442d56506b94be9614e4fda31",
- "size": 2868688,
+ "version": "0.8.3",
+ "sha256": "96fd1b3841f969d405c5eb6124e41bbe49ca94892f544e0faa327201d55f820e",
+ "size": 3098064,
  "notes": [
-  "Ports that keep their files outside the app can now be modded."
+  "Another kind of packed game file can be modded.",
+  "Save a sample: one zip that helps get PC mods converted.",
+  "Fixed a crash when adding mods to some packed games."
  ]
 }

@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.8.2_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.8.3_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -56,7 +56,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Uninstall and Back to original | 🧪 Needs testing | New in 0.6.0. Passes on the test setup |
 | Nexus Mods and GameBanana search | 🧪 Needs testing | Rebuilt in 0.6.0 |
 | Other engines and loose files | 🧪 Needs testing | Passes on the test setup |
-| Mods inside packed game files | 🧪 Needs testing | New in 0.8.0. RPF, BSA, BA2 (not texture packs), FAT/DAT version 8, PSARC, PAK and ZIP. Tested on copies of real game files, not on a PS5 yet |
+| Mods inside packed game files | 🧪 Needs testing | New in 0.8.0. RPF, BSA, BA2 (not texture packs), FAT/DAT version 8, PSARC, PAK, ZDIR/ZZDATA and ZIP. Tested on copies of real game files, not on a PS5 yet |
 | Merging mods, OpenIV packages, FOMOD installers | 🧪 Needs testing | New in 0.8.0. Same |
 | FPS limit, 120 Hz, ReShade looks, graphics settings | 🔒 Locked | Turned a PS5 off in testing. Likely fixed in 0.6.1, needs confirming |
 | UE4SS Lua script mods | 🔒 Locked | Same part, same fix |
@@ -186,6 +186,7 @@ Want to talk about it, share a modlist or get help? Join the [MADHOUSE Discord](
 - **drakmor** for [ShadowMount+](https://github.com/drakmor/ShadowMountPlus) and [ampr_emu](https://github.com/drakmor/ampr_emu)
 - **ItsJokerZz** for [nexHEN](https://github.com/ItsJokerZz/nexHEN)
 - **John Törnblom** and contributors for the [PS5 payload SDK](https://github.com/ps5-payload-dev/sdk)
+- **Ekey** for [NFS.BIN.Tool](https://github.com/Ekey/NFS.BIN.Tool), which documents the ZDIR/ZZDATA format
 - **HSgod** and contributors for [ViceTuner](https://github.com/HSgod/ViceTuner), which the picture effects build on
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes

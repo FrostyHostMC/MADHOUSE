@@ -8,10 +8,11 @@
 #ifdef __x86_64__
 #include <immintrin.h>
 #endif
-enum { A_NONE, A_RPF, A_BSA, A_BA2, A_FAT, A_PSARC, A_ZIP, A_PACK };
+enum { A_NONE, A_RPF, A_BSA, A_BA2, A_FAT, A_PSARC, A_ZIP, A_PACK, A_ZDIR };
 typedef struct { char *n; uint64_t off, st, sz; uint32_t a, b; int ix; uint8_t cmp, enc, res; } aent;     /* st: bytes on disk, sz: real size */
 typedef struct { char eboot[P]; uint8_t k[4][32]; int nk; uint8_t tab[3232]; int ht, tried; } akeys;       /* found in the game's own program */
-typedef struct { int kind, fd, fdat, own, n, cap, bad; uint64_t base, len; char name[256]; aent *e; uint8_t key[32]; int enc, keyed; uint32_t h[12]; uint8_t *toc; size_t tocn; akeys *ks; } arc;
+typedef struct { int kind, fd, fdat, own, n, cap, bad; uint64_t base, len; char name[256]; aent *e; uint8_t key[32]; int enc, keyed; uint32_t h[12]; uint8_t *toc; size_t tocn; akeys *ks; char path[P]; int zfd[32], zn; uint64_t zl[32]; } arc;
+static int a_fd(const arc *a, int i) { return a->kind == A_ZDIR ? a->zfd[a->e[i].a] : a->fdat >= 0 ? a->fdat : a->fd; }
 typedef struct { const char *name, *file; const uint8_t *mem; size_t n; int hit; } achg;                        /* new contents: a file, or memory */
 #define A_MAX (512u << 20)
 
@@ -71,7 +72,7 @@ static int unlz4f(const uint8_t *s, size_t n, uint8_t *o, size_t z) {      /* LZ
 static int unlzma1(const uint8_t *s, size_t n, const uint8_t props[5], uint8_t *o, size_t z) { uint8_t h[13]; memcpy(h, props, 5); wr64(h + 5, z); lzma_stream q = LZMA_STREAM_INIT; if (lzma_alone_decoder(&q, UINT64_MAX) != LZMA_OK) return -1; q.next_in = h; q.avail_in = 13; q.next_out = o; q.avail_out = z; lzma_ret r = lzma_code(&q, LZMA_RUN); if (r == LZMA_OK) { q.next_in = s; q.avail_in = n; r = lzma_code(&q, LZMA_FINISH); } size_t g = q.total_out; lzma_end(&q); return g == z ? 0 : -1; }
 
 static aent *a_add(arc *a, const char *n) { if (a->n == a->cap) { int c = a->cap * 2 + 256; aent *q = realloc(a->e, c * sizeof *q); if (!q) return 0; a->e = q; a->cap = c; } aent *e = &a->e[a->n]; memset(e, 0, sizeof *e); e->n = strdup(n); for (char *s = e->n; *s; s++) if (*s == '\\') *s = '/'; e->ix = a->n++; return e; }
-static void arc_close(arc *a) { for (int i = 0; i < a->n; i++) free(a->e[i].n); free(a->e); free(a->toc); if (a->own) close(a->fd); if (a->fdat >= 0) close(a->fdat); memset(a, 0, sizeof *a); a->fd = a->fdat = -1; }
+static void arc_close(arc *a) { for (int i = 0; i < a->n; i++) free(a->e[i].n); free(a->e); free(a->toc); if (a->own) close(a->fd); if (a->fdat >= 0) close(a->fdat); for (int i = 0; i < a->zn; i++) if (a->zfd[i] >= 0) close(a->zfd[i]); memset(a, 0, sizeof *a); a->fd = a->fdat = -1; }
 
 /* ---- RPF7 ---- */
 #define RDIR 0x7fffff00u
@@ -167,13 +168,18 @@ static int zip_open(arc *a) {
 }
 static int pack_open(arc *a) { uint8_t h[12]; if (rdat(a->fd, h, 12, a->base)) return -1; uint32_t o = rd32(h + 4), z = rd32(h + 8); if ((uint64_t)o + z > a->len || z % 64 || z > (64u << 20) || !(a->toc = malloc(z + 1)) || rdat(a->fd, a->toc, z, a->base + o)) return -1; for (uint32_t i = 0; i < z / 64; i++) { char nm[57]; snprintf(nm, sizeof nm, "%.56s", a->toc + 64 * i); aent *e = a_add(a, nm); if (!e) return -1; e->off = rd32(a->toc + 64 * i + 56); e->st = e->sz = rd32(a->toc + 64 * i + 60); if (e->off + e->st > a->len) return -1; } return 0; }
 
+typedef struct { int fd, bad; uint64_t at; } awr;
+typedef struct { uint8_t *b; size_t n, raw; int fd; uint64_t off; uint32_t a, b2; uint8_t cmp, enc, res; char tmp[P]; } anew;   /* ready to store: memory, or part of a file */
+static void aw(awr *w, const void *b, size_t n); static void apad(awr *w, uint64_t to); static void acopy(awr *w, int fd, uint64_t off, uint64_t n);
+#include "zdir.h"
 static int arc_kind(const uint8_t *b, const char *name) {
+  if (!strcasecmp(base(name), "zdir.bin")) return A_ZDIR;
   if (!memcmp(b, "7FPR", 4)) return A_RPF; if (!memcmp(b, "BSA\0", 4)) return A_BSA; if (!memcmp(b, "BTDX", 4)) return A_BA2; if (!memcmp(b, "3TAF", 4)) return A_FAT; if (!memcmp(b, "PSAR", 4)) return A_PSARC; if (!memcmp(b, "PACK", 4)) return A_PACK;
   if (!memcmp(b, "PK\3\4", 4) && !in(ext(name), ".zip|.7z|.rar|.jar|.apk")) return A_ZIP; return A_NONE;
 }
 static int arc_start(arc *a, const char *path, char *err, size_t en) {
   uint8_t b[16] = { 0 }; if (a->len < 16 || rdat(a->fd, b, 16, a->base)) return -1; a->kind = arc_kind(b, a->name); err[0] = 0; int r = -1;
-  switch (a->kind) { case A_RPF: r = rpf_open(a, err, en); break; case A_BSA: r = bsa_open(a); break; case A_BA2: r = ba2_open(a, err, en); break; case A_FAT: r = path ? fat_open(a, path, err, en) : -1; break; case A_PSARC: r = psarc_open(a, err, en); break; case A_ZIP: r = zip_open(a); break; case A_PACK: r = pack_open(a); break; default: snprintf(err, en, "Not an archive"); }
+  switch (a->kind) { case A_RPF: r = rpf_open(a, err, en); break; case A_BSA: r = bsa_open(a); break; case A_BA2: r = ba2_open(a, err, en); break; case A_FAT: r = path ? fat_open(a, path, err, en) : -1; break; case A_PSARC: r = psarc_open(a, err, en); break; case A_ZIP: r = zip_open(a); break; case A_PACK: r = pack_open(a); break; case A_ZDIR: r = zdir_open(a, path, err, en); break; default: snprintf(err, en, "Not an archive"); }
   if (r && !err[0]) snprintf(err, en, "This archive is damaged or of a kind MADHOUSE can't open"); return r;
 }
 static uint8_t *arc_get(arc *a, int i, size_t *n);
@@ -181,16 +187,16 @@ static void psarc_names(arc *a) {                 /* its first file is the list 
   if (a->n < 2) return; size_t z; uint8_t *t = arc_get(a, 0, &z); if (!t) return; int i = 1; for (char *p = (char *)t, *e = p + z; p < e && i < a->n; i++) { char *q = memchr(p, '\n', e - p); if (!q) q = e; size_t l = q - p; while (l && (p[l - 1] == '\r' || !p[l - 1])) l--; free(a->e[i].n); a->e[i].n = malloc(l + 1); memcpy(a->e[i].n, p, l); a->e[i].n[l] = 0; char *s = a->e[i].n; while (*s == '/') s++; memmove(s - (s - a->e[i].n), s, strlen(s) + 1); p = q + 1; } a->h[7] = i == a->n; free(t);
 }
 static int arc_open(arc *a, const char *path, akeys *ks, char *err, size_t en) {
-  memset(a, 0, sizeof *a); a->fdat = -1; a->ks = ks; a->own = 1; snprintf(a->name, sizeof a->name, "%.255s", base(path)); if ((a->fd = open(path, O_RDONLY)) < 0) { a->own = 0; snprintf(err, en, "Couldn't open it"); return -1; } a->len = lseek(a->fd, 0, SEEK_END);
+  memset(a, 0, sizeof *a); a->fdat = -1; a->ks = ks; a->own = 1; snprintf(a->name, sizeof a->name, "%.255s", base(path)); snprintf(a->path, P, "%s", path); if ((a->fd = open(path, O_RDONLY)) < 0) { a->own = 0; snprintf(err, en, "Couldn't open it"); return -1; } a->len = lseek(a->fd, 0, SEEK_END);
   if (arc_start(a, path, err, en)) { arc_close(a); return -1; } if (a->kind == A_PSARC) psarc_names(a); return 0;
 }
 static int arc_sub(arc *a, int i, arc *s, char *err, size_t en) {   /* an archive stored plainly inside this one */
   aent *e = &a->e[i]; if (e->cmp || e->enc || e->st < 32) return -1; memset(s, 0, sizeof *s); s->fd = a->fd; s->fdat = -1; s->ks = a->ks; s->base = a->base + e->off; s->len = e->st; snprintf(s->name, sizeof s->name, "%.255s", base(e->n)); if (arc_start(s, 0, err, en)) { arc_close(s); return -1; } if (s->kind == A_PSARC) psarc_names(s); return 0;
 }
-static int nested_kind(arc *a, int i) { aent *e = &a->e[i]; uint8_t b[16]; if (a->fdat >= 0 || e->cmp || e->enc || e->res || e->st < 32 || rdat(a->fd, b, 16, a->base + e->off)) return 0; int k = arc_kind(b, e->n); return k == A_FAT || k == A_ZIP ? 0 : k; }
+static int nested_kind(arc *a, int i) { aent *e = &a->e[i]; uint8_t b[16]; if (a->fdat >= 0 || e->cmp || e->enc || e->res || e->st < 32 || rdat(a->fd, b, 16, a->base + e->off)) return 0; int k = arc_kind(b, e->n); return k == A_FAT || k == A_ZIP || k == A_ZDIR ? 0 : k; }
 /* the unpacked contents of one file */
 static uint8_t *arc_get(arc *a, int i, size_t *n) {
-  aent *e = &a->e[i]; uint64_t st = e->st, off = e->off; *n = 0; if (st > A_MAX || e->sz > A_MAX) return 0; uint8_t *s = malloc(st + 16), *o = 0; if (!s) return 0; if (rdat(a->fdat >= 0 ? a->fdat : a->fd, s, st, (a->fdat >= 0 ? 0 : a->base) + off)) goto bad;
+  aent *e = &a->e[i]; uint64_t st = e->st, off = e->off; *n = 0; if (st > A_MAX || e->sz > A_MAX) return 0; uint8_t *s = malloc(st + 16), *o = 0; if (!s) return 0; if (rdat(a_fd(a, i), s, st, (a->fdat >= 0 ? 0 : a->base) + off)) goto bad;
   if (a->kind == A_RPF) {
     if (e->res) { if (st < 16 || !(o = malloc(e->sz + 1))) goto bad; if (unz(s + 16, st - 16, o + 16, e->sz - 16, -15)) goto bad; memcpy(o, "RSC7", 4); wr32(o + 4, (e->a >> 28 & 15) << 4 | (e->b >> 28 & 15)); wr32(o + 8, e->a); wr32(o + 12, e->b); *n = e->sz; free(s); return o; }
     if (e->enc) { const uint8_t *ky[5]; int nk = 0; if (a->keyed && a->ks->ht) ky[nk++] = rpf_key(a, e->n, e->sz); else { ky[nk++] = a->key; for (int k = 0; a->ks && k < a->ks->nk; k++) ky[nk++] = a->ks->k[k]; } uint8_t *c = malloc(st + 16); if (!c || !(o = malloc(e->sz + 1))) { free(c); goto bad; } int ok = 0;
@@ -206,11 +212,9 @@ bad: free(s); free(o); return 0;
 }
 
 /* ---- write a copy with changes ---- */
-typedef struct { int fd, bad; uint64_t at; } awr;
 static void aw(awr *w, const void *b, size_t n) { const uint8_t *p = b; while (n && !w->bad) { ssize_t r = write(w->fd, p, n > (64u << 20) ? 64u << 20 : n); if (r <= 0) { w->bad = 1; return; } p += r; n -= r; w->at += r; } }
 static void apad(awr *w, uint64_t to) { static const uint8_t z[4096]; while (w->at < to && !w->bad) aw(w, z, to - w->at > 4096 ? 4096 : to - w->at); }
 static void acopy(awr *w, int fd, uint64_t off, uint64_t n) { static __thread uint8_t *b; if (!b) b = malloc(4 << 20); if (!b) { w->bad = 1; return; } while (n && !w->bad) { size_t k = n > (4u << 20) ? 4u << 20 : n; if (rdat(fd, b, k, off)) { w->bad = 1; return; } aw(w, b, k); off += k; n -= k; } }
-typedef struct { uint8_t *b; size_t n, raw; int fd; uint64_t off; uint32_t a, b2; uint8_t cmp, enc, res; char tmp[P]; } anew;   /* ready to store: memory, or part of a file */
 static int achg_load(const achg *c, uint8_t **b, size_t *n) { if (c->mem) { if (!(*b = malloc(c->n + 16))) return -1; memcpy(*b, c->mem, c->n); *n = c->n; return 0; } *b = (uint8_t *)slurp(c->file, A_MAX, n); return *b ? 0 : -1; }
 static int cmp_path(const char *a, const char *b) { for (;; a++, b++) { int x = *a == '\\' ? '/' : tolower((uint8_t)*a), y = *b == '\\' ? '/' : tolower((uint8_t)*b); if (x != y || !x) return x - y; } }
 static int arc_find(arc *a, const char *n) { for (int i = 0; i < a->n; i++) if (!cmp_path(a->e[i].n, n)) return i; return -1; }
@@ -288,12 +292,12 @@ static int arc_put(arc *a, achg *c, int nc, const char *out, char *err, size_t e
       int in_ = -1; size_t il = 0; for (const char *s = c[i].name; (s = strchr(s, '/')); s++) { char q[P]; snprintf(q, sizeof q, "%.*s", (int)(s - c[i].name), c[i].name); int f = arc_find(a, q); if (f >= 0 && nested_kind(a, f)) { in_ = f; il = s - c[i].name; break; } } if (in_ < 0) continue;
       achg *sub = calloc(nc, sizeof *sub); int sn = 0; for (int k = i; k < nc; k++) if (!done[k] && !strncasecmp(c[k].name, a->e[in_].n, il) && c[k].name[il] == '/') { sub[sn] = c[k]; sub[sn++].name = c[k].name + il + 1; done[k] = 1; } arc s; char tp[P]; snprintf(tp, sizeof tp, "%.1000s.in%d", out, m); int bad = arc_sub(a, in_, &s, err, en); if (!bad) { bad = arc_put(&s, sub, sn, tp, err, en); arc_close(&s); } free(sub); if (bad) { unlink(tp); goto end; }
       nw[tn].fd = open(tp, O_RDONLY); snprintf(nw[tn].tmp, P, "%s", tp); nw[tn].n = nw[tn].raw = lseek(nw[tn].fd, 0, SEEK_END); nw[tn].a = nw[tn].n; t[tn].name = a->e[in_].n; t[tn].hit = in_; who[in_] = tn; tn++; m++; }
-  for (int i = 0; i < nc; i++) { if (done[i]) continue; char id[16]; const char *nm = c[i].name; if (a->kind == A_FAT && nm[0] != '#') { snprintf(id, sizeof id, "#%08x", dunia_id(nm)); nm = id; } int h = arc_find(a, nm); if (h >= 0 && who[h] >= 0) continue; anew *q = &nw[tn]; size_t n; uint8_t *b; if (achg_load(&c[i], &b, &n)) { snprintf(err, en, "Couldn't read %.100s", c[i].name); goto end; } q->fd = -1; q->b = b; q->n = q->raw = n; t[tn] = c[i]; t[tn].hit = h; if (h >= 0) who[h] = tn; else for (int k = 0; k < tn; k++) if (t[k].hit < 0 && !cmp_path(t[k].name, c[i].name)) { free(b); q->b = 0; h = -2; break; } if (h == -2) continue; const aent *e = h >= 0 ? &a->e[h] : 0; tn++;
+  for (int i = 0; i < nc; i++) { if (done[i]) continue; char id[16]; const char *nm = c[i].name; if ((a->kind == A_FAT || a->kind == A_ZDIR) && nm[0] != '#') { snprintf(id, sizeof id, "#%08x", a->kind == A_ZDIR ? zd_id(nm) : dunia_id(nm)); nm = id; } int h = arc_find(a, nm); if (h >= 0 && who[h] >= 0) continue; anew *q = &nw[tn]; size_t n; uint8_t *b; if (achg_load(&c[i], &b, &n)) { snprintf(err, en, "Couldn't read %.100s", c[i].name); goto end; } q->fd = -1; q->b = b; q->n = q->raw = n; t[tn] = c[i]; t[tn].hit = h; if (h >= 0) who[h] = tn; else for (int k = 0; k < tn; k++) if (t[k].hit < 0 && !cmp_path(t[k].name, c[i].name)) { free(b); q->b = 0; h = -2; break; } if (h == -2) continue; const aent *e = h >= 0 ? &a->e[h] : 0; tn++;
     if (a->kind == A_RPF) { if (n > 16 && !memcmp(b, "RSC7", 4)) { q->res = 1; q->a = rd32(b + 8); q->b2 = rd32(b + 12); size_t z = rpf_pages(q->a) + rpf_pages(q->b2); uint8_t *x = malloc(z + 1); int raw = x && n - 16 == z; if (raw) { size_t cn; uint8_t *cp = defl(b + 16, z, &cn, -15); if (cp) { free(b); q->b = b = malloc(cn + 16); memset(b, 0, 16); memcpy(b + 16, cp, cn); free(cp); n = cn + 16; } } else if (!x || unz(b + 16, n - 16, x, z, -15)) { free(x); snprintf(err, en, "%.100s isn't a file this archive can hold", c[i].name); goto end; } free(x); if (n >= 0xffffff) { b[7] = n; b[14] = n >> 8; b[5] = n >> 16; b[2] = n >> 24; } q->n = n; }
       else { if (e && e->res) { snprintf(err, en, "%.100s isn't in the form this archive needs", c[i].name); goto end; } uint8_t mg[16] = { 0 }; memcpy(mg, b, n < 16 ? n : 16); q->a = n; if ((e ? e->cmp : 1) && n && !arc_kind(mg, c[i].name)) { size_t cn; uint8_t *cp = defl(b, n, &cn, -15); if (cp && cn < 0xffffff) { free(b); q->b = cp; q->n = cn; q->cmp = 1; } else free(cp); } if (e && e->enc && a->enc && a->enc != 0x4e45504f) { aes_run(a->keyed && a->ks->ht ? rpf_key(a, e->n, n) : a->key, q->b, q->n, 1); q->enc = 1; q->b2 = e->b; } } }
     else if (a->kind == A_ZIP) { q->a = crc32(0, b, n); if (e ? e->cmp : 1) { size_t cn; uint8_t *cp = defl(b, n, &cn, -15); if (cp) { free(b); q->b = cp; q->n = cn; q->cmp = 1; } } } }
   { char tp[P]; snprintf(tp, sizeof tp, "%.1010s.part", out); awr w = { open(tp, O_RDWR | O_CREAT | O_TRUNC, 0777), 0, 0 }; if (w.fd < 0) { snprintf(err, en, "Couldn't write the archive"); goto end; }
-    switch (a->kind) { case A_RPF: rc = rpf_put(a, t, tn, nw, who, &w, err, en); break; case A_BSA: rc = bsa_put(a, t, tn, nw, who, &w); break; case A_BA2: rc = ba2_put(a, t, tn, nw, who, &w); break; case A_FAT: rc = fat_put(a, t, tn, nw, who, &w, out); break; case A_PSARC: rc = psarc_put(a, t, tn, nw, who, &w, err, en); break; case A_ZIP: rc = zip_put(a, t, tn, nw, who, &w); break; case A_PACK: rc = pack_put(a, t, tn, nw, who, &w); break; }
+    switch (a->kind) { case A_RPF: rc = rpf_put(a, t, tn, nw, who, &w, err, en); break; case A_BSA: rc = bsa_put(a, t, tn, nw, who, &w); break; case A_BA2: rc = ba2_put(a, t, tn, nw, who, &w); break; case A_FAT: rc = fat_put(a, t, tn, nw, who, &w, out); break; case A_PSARC: rc = psarc_put(a, t, tn, nw, who, &w, err, en); break; case A_ZIP: rc = zip_put(a, t, tn, nw, who, &w); break; case A_PACK: rc = pack_put(a, t, tn, nw, who, &w); break; case A_ZDIR: rc = zdir_put(a, t, tn, nw, who, &w, out, err, en); break; }
     if (close(w.fd) || w.bad) rc = -1; if (!rc && rename(tp, out)) rc = -1; if (rc) { unlink(tp); if (!err[0]) snprintf(err, en, "Couldn't write the archive. Is there enough free space?"); } }
 end: for (int i = 0; i < nc; i++) { free(nw ? nw[i].b : 0); if (nw && nw[i].tmp[0]) { close(nw[i].fd); unlink(nw[i].tmp); } } free(nw); free(t); free(who); free(done); return rc;
 }

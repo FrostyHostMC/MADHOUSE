@@ -6,6 +6,20 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.8.3 beta (December 28, 2026)
+
+**Added**
+- Another kind of packed game file (`ZDIR` and `ZZDATA`). MADHOUSE finds the right entry from the mod's own file path and changes a copy.
+- **Save a sample**, under a game's mods. For mods that need converting: it puts the game files those mods want to change in one zip, so the format can be worked out. It stays on your console until you share it.
+
+**Changed**
+- Models and textures made for the PC version are kept out of these console packs, because they would only crash the game. Converting them is being worked on.
+
+**Fixed**
+- Adding a mod for a game with number-named packs could crash MADHOUSE.
+
+Not confirmed on a real PS5 yet.
+
 ## 0.8.2 beta (December 28, 2026)
 
 **Added**

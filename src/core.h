@@ -420,10 +420,11 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
       const char *sl = strrchr(l2, '/'); char D[P] = "", mine[256] = ""; int same = sl != 0, any = -1; if (sl) { const char *q = sl; while (q > l2 && q[-1] != '/') q--; snprintf(mine, sizeof mine, "%.*s", (int)(sl - q), q); }
       for (int k = m->hb[hashs(base(l2)) % HN]; k >= 0 && same; k = m->e[k].nb) { if (strcmp(base(m->e[k].low), base(l2))) continue; char t[P]; snprintf(t, sizeof t, "%s", m->e[k].low); char *z = strrchr(t, '/'); if (!z) { same = 0; break; } *z = 0; z = strrchr(t, '/'); if (!z) { same = 0; break; } *z = 0; if (arc_host(m, m->e[k].low)) continue; if (!*D) { strcpy(D, t); any = k; } else if (strcmp(D, t)) same = 0; }
       if (same && *D && *mine && !in(mine, PATHWORD)) { char f[256], t[256]; snprintf(f, sizeof f, "%.*s", (int)(sl - l2 + 1), l2); snprintf(t, sizeof t, "%.*s/%.*s/", (int)strlen(D), m->e[any].path, (int)strlen(mine) > 100 ? 100 : (int)strlen(mine), PTH(it) + (sl - l2) - strlen(mine)); if (ns < 64) { strcpy(sh[ns].from, f); strcpy(sh[ns].to, t); sh[ns++].n = 1000; hit[i] = -1; } } }
-    if (!best && ids) for (const char *s = l2; s && !best; s = strchr(s, '/') ? strchr(s, '/') + 1 : 0) { char h[16]; snprintf(h, sizeof h, "#%08x", dunia_id(s)); for (int k = m->hb[hashs(h) % HN]; k >= 0; k = m->e[k].nb) if (!strcmp(base(m->e[k].low), h)) { best = 1; if (bi < 0 || !strncmp(base(m->e[k].low) - 0, h, 0)) bi = k; const char *q = m->e[k].low; size_t z = strlen(q) - 10; while (z && q[z - 1] != '/') z--; if (!strncmp(q + z, "patch.", 6)) { bi = k; break; } } if (best) { hit[i] = bi; break; } }
+    if (!best && ids) for (const char *s = l2; s && !best; s = strchr(s, '/') ? strchr(s, '/') + 1 : 0) { char h[16]; for (int zq = 0; zq < 2 && !best; zq++) { snprintf(h, sizeof h, "#%08x", zq ? zd_id(s) : dunia_id(s)); for (int k = m->hb[hashs(h) % HN]; k >= 0; k = m->e[k].nb) if (!strcmp(base(m->e[k].low), h) && (strstr(m->e[k].low, "zdir.bin/") != 0) == zq) { best = 1; if (bi < 0 || !strncmp(base(m->e[k].low) - 0, h, 0)) bi = k; const char *q = m->e[k].low; size_t z = strlen(q) - 10; while (z && q[z - 1] != '/') z--; if (!strncmp(q + z, "patch.", 6)) { bi = k; break; } } } if (best) { hit[i] = bi; break; } }
     if (hit[i] >= 0) {                          /* learn "mod folder X lives at game folder Y" */
       const char *a = l2, *b = m->e[bi].low; const char *x = a + strlen(a), *y = b + strlen(b); while (x > a && y > b && x[-1] == y[-1]) { x--; y--; }
-      while ((x > a && x[-1] != '/') || (y > b && y[-1] != '/')) { x++; y++; }
+      while (*x && *y && ((x > a && x[-1] != '/') || (y > b && y[-1] != '/'))) { x++; y++; }
+      if (base(m->e[bi].low)[0] == '#') continue;   /* found by its checksum: that teaches nothing about folders */
       char f[256], t[256]; snprintf(f, sizeof f, "%.*s", (int)(x - a), a); snprintf(t, sizeof t, "%.*s", (int)(y - b), m->e[bi].path); int k = 0; for (; k < ns; k++) if (!strcmp(sh[k].from, f) && !strcmp(sh[k].to, t)) break;
       if (k == ns && ns < 64) { strcpy(sh[k].from, f); strcpy(sh[k].to, t); sh[k].n = 0; ns++; } if (k < ns) sh[k].n++;
     }
@@ -460,6 +461,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     if (hit[i] == -2) dst[0] = 0;                /* never guess between several candidates */
     if (dst[0] && hit[i] < 0 && all_lower(m, dst)) lower(dst);
     char dl[P]; snprintf(dl, sizeof dl, "%s", dst); lower(dl);
+    if (dst[0] && hit[i] < 0) { size_t zh = arc_host(m, dst); if (zh > 8 && !strncasecmp(dst + zh - 8, "zdir.bin", 8)) { it->st = NO; it->why = "New to this game. Its packs only take changes to files it already has"; continue; } }
     if (!dst[0]) { it->st = NO; it->why = hit[i] == -2 ? "Several game files have this name, can't tell which" : "The game has nothing that matches this file"; continue; }
     if (is_system(dl)) { it->st = NO; it->why = "Would change protected system files"; continue; }
     judge(it, root, m, hit[i], g); it->dst = strdup(dst); if (it->st == NO && md->force && strcmp(it->why, "Windows program code")) { it->st = TRY; }
