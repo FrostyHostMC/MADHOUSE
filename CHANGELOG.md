@@ -15,11 +15,10 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 **Added**
 - **Script mods packed without a `Scripts` folder** are recognised and put in the right place.
 - A few more commands for script mods, and scripts can now read which buttons are held.
-- **Old Country Driving**, a new mod, and new versions of Vendetta, Smart Enemies and MiniMap. They're on the [mods page](docs/MODS.md).
 
 **Changed**
 - Files that only matter to a mod's maker, such as `.github` and `.gitignore`, are left out quietly.
-- These pages are sorted anew: a [guide](docs/GUIDE.md), [what works](docs/FEATURES.md), [games](docs/GAMES.md), [mods](docs/MODS.md) and [test results](docs/TESTED.md).
+- These pages are sorted anew: a [guide](docs/GUIDE.md), [what works](docs/FEATURES.md), [games](docs/GAMES.md) and [test results](docs/TESTED.md).
 
 Tested on a PC, not on a PS5 yet.
 

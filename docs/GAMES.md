@@ -19,7 +19,7 @@ What fits: Lua scripts (UE4SS), `.pak` `.ucas` `.utoc` mods, graphics tweaks. Sc
 
 | Game | | Good first mod |
 |---|---|---|
-| Mafia: The Old Country | ✅ | [The mods on our own page](MODS.md) |
+| Mafia: The Old Country | ✅ | A ReShade preset, then a Lua script |
 | Stellar Blade | 🟢 | A Lua script. Outfits are 🟡 |
 | Hogwarts Legacy | 🟢 | A small Lua script |
 | Clair Obscur: Expedition 33 | 🟢 | A gameplay `.pak` that changes numbers |

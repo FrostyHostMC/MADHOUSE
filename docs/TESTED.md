@@ -23,10 +23,7 @@
 | Mafia: The Old Country | White Dot Reticle (With Black Backing) 1.6 | `.pak` `.ucas` `.utoc` | ✅ | The normal crosshair is back with the mod off |
 | Mafia: The Old Country | ReShade presets, many of them | ReShade | ✅ | Nearly every one tried works. The first was BISRESHADE |
 | Mafia: The Old Country | An intro skip | Game files | ✅ | |
-| Mafia: The Old Country | [Vendetta](MODS.md) 1.0 | UE4SS Lua | ✅ | Ragdolls and gore |
-| Mafia: The Old Country | [Smart Enemies](MODS.md) 1.2 | UE4SS Lua | ✅ | |
-| Mafia: The Old Country | [MiniMap](MODS.md) 1.3 and 1.4 | UE4SS Lua | ⏳ | 1.3 showed the map and enemies. 1.4 didn't show. 1.5 is out |
-| Mafia: The Old Country | Settings rows in the game's menu | UE4SS Lua | ⏳ | The rows show with proper text. Changing them did nothing, and they could vanish. Rebuilt since |
+| Mafia: The Old Country | Private test scripts | UE4SS Lua | ✅ | Gameplay scripts run through whole fights |
 | Mafia: The Old Country | MafiaFreeRide 0.2.0 | UE4SS Lua | ⚠️ | Starts, and its menu opens with the chosen buttons. The game crashed later |
 
 ### Features

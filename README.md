@@ -9,7 +9,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![Version](https://img.shields.io/badge/version-0.9.12_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
-[**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Mods](docs/MODS.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
+[**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
 </div>
 
@@ -23,7 +23,6 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 ## What's new in 0.9.12
 
 - **App sounds rebuilt.** In 0.9.11 they came out distorted on the PS5.
-- **A new mod: Old Country Driving**, and new versions of the other three [mods made by StoneByte](docs/MODS.md) for Mafia: The Old Country.
 - **More script mods install by themselves**, including ones packed without a `Scripts` folder. Checked with [26 real mods](docs/TESTED.md#checked-on-a-pc) for games like Phantom Blade Zero, Hogwarts Legacy and Oblivion Remastered.
 - **ReShade presets are confirmed.** Nearly every one tried on a real PS5 works.
 
@@ -85,7 +84,6 @@ To check the download, compare it with [`madhouse.elf.sha256`](madhouse.elf.sha2
 | [Guide](docs/GUIDE.md) | Adding, updating and removing mods, and what to do when something goes wrong |
 | [What works](docs/FEATURES.md) | Every feature and every kind of mod, with its status |
 | [Games](docs/GAMES.md) | Which popular games are likely to work, and why |
-| [Mods](docs/MODS.md) | Free mods made for MADHOUSE by StoneByte |
 | [Test results](docs/TESTED.md) | What was tried on a real PS5, and what was checked on a PC |
 | [Changelog](CHANGELOG.md) | Every version, newest first |
 | [How it works](docs/TECHNICAL.md) | For developers, and how to build it |

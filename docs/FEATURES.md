@@ -25,7 +25,7 @@
 | Mod | Games | Status | Notes |
 |---|---|---|---|
 | `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
-| Lua scripts (UE4SS) | Unreal | ✅ | Several [mods](MODS.md) run well, in one game so far. One large mod still crashed the game |
+| Lua scripts (UE4SS) | Unreal | ✅ | Several mods run well, in one game so far. One large mod still crashed the game |
 | ReShade presets | Native PS5 games | ✅ | Nearly every preset tried works, in one game so far. MADHOUSE rebuilds the look from the preset's own values |
 | ReShade effect files (`.fx`) | Native PS5 games | ❌ | A [test tool](../src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. Not in the app yet |
 | FPS limit, 120 Hz, graphics settings | Native PS5 games | ⚠️ | The frame counter works. Going above a game's own limit isn't confirmed |
