@@ -366,6 +366,12 @@ static void judge(item *it, const char *root, gmap *m, int gi, const game *g) { 
   char full[P]; snprintf(full, sizeof full, "%s/%s", root, it->src); uint8_t s[16]; sig16(full, it->size, s); const char *x = ext(it->src);
   const uint8_t *o = gi >= 0 ? m->e[gi].sig : 0; int dd = !memcmp(s, "DDS ", 4);
   it->st = OK; it->why = gi >= 0 ? "Replaces a game file" : "Adds a new file";
+  if (g->ps5 && !strcmp(m->engine, "Creation")) {   /* Skyrim on PS5 reads PC plugins and scripts as they are, but not everything else */
+    uint8_t h[80] = { 0 }; int f = open(full, O_RDONLY); ssize_t r = f < 0 ? 0 : read(f, h, sizeof h); if (f >= 0) close(f);
+    if (!strcasecmp(x, ".nif") && r > 60 && !memcmp(h, "Gamebryo File Format", 20)) { uint8_t *q = memchr(h, 10, r); if (q && q + 18 <= h + r && le(q + 1, 4) == 0x14020007 && le(q + 14, 4) == 83) { it->st = NO; it->why = "A model made for the 2011 Skyrim. It can crash this version"; return; } }
+    if (!strcasecmp(x, ".hkx") && r > 0x20 && le(h, 4) == 0x57e0e057 && !h[0x12]) { it->st = NO; it->why = "A PC animation. The PS5 needs its own kind, and MADHOUSE can't convert it yet"; return; }
+    if (gi < 0 && dd) { it->st = TRY; it->why = "A PC texture. The PS5 needs its own kind, so it will probably show black"; return; }
+    if (in(x, ".wav|.xwm|.fuz")) { it->st = TRY; it->why = "A PC sound. It will probably be silent"; return; } }
   if (gi < 0 && !memcmp(s, "BTDX", 4)) { for (int i = 0; i < m->n; i++) if (!memcmp(m->e[i].sig, "BTDX", 4)) { if (!memcmp(s + 8, "DX10", 4) && !memcmp(m->e[i].sig + 8, "GNMF", 4)) o = m->e[i].sig; else if (!o) o = m->e[i].sig; } }
   if (gi < 0 && (!memcmp(s, "UPAK", 4) || !memcmp(s, "UTOC", 4))) for (int i = 0; i < m->n && !o; i++) if (!memcmp(m->e[i].sig, s, 4)) o = m->e[i].sig;
   if (!memcmp(s, "UPAK", 4) || !memcmp(s, "UTOC", 4)) {

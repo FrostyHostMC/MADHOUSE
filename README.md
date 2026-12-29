@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.3_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.4_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -24,7 +24,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-> **This is an early beta.** It has been tried on one console so far. Swapping game files works. Script mods and picture settings start locked, because an older version of that part turned a PS5 off. Since 0.6.6 it has started and closed cleanly on that same console, but it needs more testing. See [what works](#what-works-right-now) before you install.
+> **This is an early beta, tested on one console so far.** File mods, ReShade looks, Lua script mods and their controller buttons have all worked on a real PS5, in one game. Script mods and picture settings start locked for each game, because a version before 0.6.1 once turned the console off. See [what works](#what-works-right-now) before you install.
 
 ## What it does
 
@@ -48,27 +48,39 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ## What works right now
 
+✅ works on a real PS5 · 🧪 passes on the test setup, not tried on a PS5 yet · ⚠️ partly · ❌ not yet
+
+### The app
+
 | Feature | Status | Notes |
 |---|---|---|
-| Finding games, covers, interface | ✅ Works on a real PS5 | |
-| Adding a mod from the inbox | ✅ Works on a real PS5 | |
-| Unreal file mods (`.pak` `.ucas` `.utoc`) | ✅ Works on a real PS5 | One mod in one game so far. See [tested games](docs/TESTED.md) |
-| Turning a mod off and on | ✅ Works on a real PS5 | |
-| Uninstall and Back to original | 🧪 Needs testing | New in 0.6.0. Passes on the test setup |
-| Nexus Mods and GameBanana search | 🧪 Needs testing | Rebuilt in 0.6.0 |
-| Other engines and loose files | 🧪 Needs testing | Passes on the test setup |
-| Mods inside packed game files | 🧪 Needs testing | New in 0.8.0. RPF, BSA, BA2 (not texture packs), FAT/DAT version 8, PSARC, PAK, ZDIR/ZZDATA and ZIP. Tested on copies of real game files, not on a PS5 yet |
-| Merging mods, OpenIV packages, FOMOD installers | 🧪 Needs testing | New in 0.8.0. Same |
-| ReShade looks | ✅ Works | Confirmed with a preset in Mafia: The Old Country. Off until you unlock it per game |
-| FPS limit, 120 Hz, graphics settings | 🧪 Needs testing | Off until you unlock it per game |
-| UE4SS Lua script mods | ⚠️ Partly | Scripts, menus and your own buttons work in Mafia: The Old Country. A big mod still crashed it. Off until you unlock it per game |
-| C# script mods for Unity games (BepInEx, MelonLoader, Unity Mod Manager) | 🔒 Locked | New in 0.9.0. Works on a stand-in game on a PC, not tried on a PS5 yet |
-| Choosing a controller button for any PC key | 🧪 Needs testing | New in 0.9.0. Per game and per mod |
-| GTA V scripts (ScriptHookVDotNet) | ❌ Not yet | Recognised, but the PS5 version's functions are unknown |
-| PC models in some engines | ⚠️ Often won't load | They need a PS5 version of the model. MADHOUSE converts many textures, not models |
-| Windows machine code (native `.dll`, `.asi`) | ❌ Not yet | It needs a stand-in for Windows and for each game's script hook. C# `.dll` scripts are a different thing, see above |
+| Finding games, covers, interface | ✅ | |
+| Adding a mod from the inbox | ✅ | |
+| Turning a mod off and on | ✅ | |
+| Controller buttons for a mod's keys | ✅ | Confirmed with a script mod's menu. Per game and per mod |
+| Uninstall and Back to original | 🧪 | |
+| Merging mods, OpenIV packages, FOMOD installers | 🧪 | |
+| Nexus Mods and GameBanana search, mod updates | 🧪 | |
+| Updating MADHOUSE from inside the app | ⚠️ | Failed where the DNS blocks GitHub. 0.9.2 goes around that, not confirmed yet |
+| Save a report | 🧪 | |
 
-A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.
+### Mods, by type
+
+| Mod | Games | Status | Notes |
+|---|---|---|---|
+| `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
+| Lua scripts (UE4SS) | Unreal | ⚠️ | Scripts, menus and buttons work. One big mod still crashed the game |
+| ReShade presets | Native PS5 games | ✅ | One game so far |
+| FPS limit, 120 Hz, graphics settings | Native PS5 games | ⚠️ | The frame counter works. Going above a game's own limit isn't confirmed |
+| C# scripts (BepInEx, MelonLoader, Unity Mod Manager) | Unity | 🧪 | |
+| Plugins and scripts (`.esp` `.esm` `.esl` `.pex`) | Skyrim | 🧪 | |
+| PC textures and animations | Skyrim | ❌ | They need converting to the PS5's own kind. MADHOUSE says so when you add one |
+| SKSE plugins | Skyrim | ❌ | Windows machine code |
+| Files inside packed game files | RPF, BSA, BA2, FAT/DAT, PSARC, PAK, ZDIR, ZIP | 🧪 | Checked on copies of real game files. Not BA2 texture packs |
+| ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
+| Windows machine code (native `.dll`, `.asi`) | All | ❌ | It needs a stand-in for Windows and for each game's script hook |
+
+Every result from a real console is on the [tested list](docs/TESTED.md). A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.
 
 ## What you need
 
@@ -196,6 +208,7 @@ Want to talk about it, share a modlist or get help? Join the [MADHOUSE Discord](
 - **Ekey** for [NFS.BIN.Tool](https://github.com/Ekey/NFS.BIN.Tool), which documents the ZDIR/ZZDATA format
 - **HSgod** and contributors for [ViceTuner](https://github.com/HSgod/ViceTuner), which the picture effects build on
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
+- **bt-rs** for [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding), which documents what the PS5 version of Skyrim accepts
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes
 - **crosire** for [ReShade](https://github.com/crosire/reshade), and the **OpenGNM** contributors for [opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc), used in the [effect compiler](src/ue/fxc) being worked on
 - The makers of Lua, Mbed TLS, libarchive, xz, zlib and the Big Shoulders and Hanken Grotesk fonts

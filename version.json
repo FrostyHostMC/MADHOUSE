@@ -1,8 +1,8 @@
 {
- "version": "0.9.3",
- "sha256": "47e2abe732bd3c70bd2b3d87861553daff39875abe0076c83e360b283a361eef",
+ "version": "0.9.4",
+ "sha256": "639aeeb649c655484d0ad479f16c8084a699762f430fa6c812265e06fdc00b56",
  "size": 3704304,
  "notes": [
-  "Script mods can place new people, cars and objects in the world"
+  "Says before you play which Skyrim files the PS5 version can use"
  ]
 }

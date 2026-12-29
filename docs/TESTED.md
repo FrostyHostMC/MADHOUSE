@@ -12,6 +12,8 @@ Only results from a **real PS5** go here. [Send yours in](https://github.com/Fro
 
 ## Mods
 
+The version in the notes is the MADHOUSE version it was tried with.
+
 | Game | Mod | Type | Result | Notes |
 |---|---|---|---|---|
 | Mafia: The Old Country | White Dot Reticle (With Black Backing) 1.6 | `.pak` `.ucas` `.utoc` | ✅ | The dot shows on the revolver and shotgun. The normal crosshair is back with the mod off |
@@ -27,3 +29,8 @@ Only results from a **real PS5** go here. [Send yours in](https://github.com/Fro
 | Frame counter | 14.42 | ✅ | 0.6.6. Showed 45 with the limit at 60, and 30 in the game's Quality mode |
 | Frame rate limit above the game's own | 14.42 | ⏳ | Didn't lift Quality mode's 30 in 0.6.6. Changed in 0.6.7 |
 | Buttons picked in MADHOUSE work in a script mod | 14.42 | ✅ | 0.9.0, Mafia: The Old Country |
+| Updating from inside the app | 14.42 | ❌ | 0.9.0. The console's DNS blocked GitHub. 0.9.2 has a second way online, not confirmed yet |
+
+## Not tried on a console yet
+
+These pass on the test setup, which is a PC with stand-in games: C# scripts for Unity games, Skyrim plugins, mods inside packed game files, merging, OpenIV and FOMOD installers, mod updates, and Save a report. A result for any of them, good or bad, is very welcome.

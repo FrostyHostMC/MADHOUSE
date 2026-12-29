@@ -6,6 +6,23 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.4 beta (December 29, 2026)
+
+**Added**
+- **Clear answers for Skyrim mods.** MADHOUSE looks inside each file and says before you play if the PS5 version can use it:
+  - Models made for the 2011 game are left out, because they can crash this version.
+  - PC animations are left out, because the PS5 lays them out differently.
+  - PC textures and sounds are marked as likely black or silent.
+  - Plugins, scripts and Special Edition models go in as they are.
+
+**Changed**
+- The README lists what works by type of mod, with real console results kept apart from test results.
+
+**Known limits**
+- MADHOUSE can't convert Skyrim textures, animations or sounds yet. What each file needs is documented in [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding).
+
+Tested on a stand-in game on a PC, not in Skyrim on a PS5 yet.
+
 ## 0.9.3 beta (December 29, 2026)
 
 **Fixed**

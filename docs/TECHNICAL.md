@@ -15,7 +15,7 @@ All artwork is original. `art/wood.py` prints every picture as a woodcut in thre
 
 GPL-3.0-or-later. Uses libarchive (BSD), liblzma (0BSD), zlib and Mbed TLS (Apache-2.0 or GPL-2.0-or-later). Overlay behaviour learned from ShadowMountPlus; API notes from Akeno PS5 Mod Manager.
 
-## Script mods (Unreal games, locked for now)
+## Script mods (locked until you unlock them for a game)
 
 A mod folder that holds `Scripts/main.lua` is a UE4SS-style Lua mod. MADHOUSE runs these with its own engine in `ue/`:
 
@@ -41,7 +41,7 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 
 `ue/lua` is Lua 5.4.7 (MIT).
 
-## Picture and frame rate (native PS5 games, locked for now)
+## Picture and frame rate (native PS5 games, locked until you unlock them)
 
 - `ue/uefind.c` also finds the game's import slots for a few Sony graphics calls by their system names. Works for any engine that imports them. Only native PS5 games are listed: the ID must start with PPSA and the program must be stamped for PS5, so PS4 games, homebrew and apps stay out wherever they are stored.
 - `ue/gfx.c` runs inside the game and listens to those calls. It sets the flip rate, asks for 120 Hz, and adds one compute pass to the game's own command list just before each frame is shown. Pictures that are compressed or in an unknown format are left alone.
@@ -70,6 +70,10 @@ Nothing here is tied to one game. Formats are recognised by their content.
 ## Games with files outside the app
 
 `side.h` reads the paths a game's own program names. If it knows a folder both as `/app0/<name>` and as `/data/.../<name>` (or on USB), and only the outside one exists, MADHOUSE treats that folder as part of the game. When a mod changes something in it, the mod layer gets hard links to every other file, because such a program uses one folder or the other, never both. If links don't work, the files are copied. The outside folder is never written to.
+
+## Skyrim
+
+The PS5 version reads PC plugins, Papyrus scripts and Special Edition models as they are. Textures have to be GNF with the PS5's tiling, animations need another memory layout, and sounds are ATRAC9. `judge()` in `core.h` reads each file's first bytes and marks what won't work: models with stream version 83, Havok files with PC layout rules (byte `0x12` is 0), and PC textures and sounds. New plugins are added to the game's `.ccc` list. The format facts come from [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding) by bt-rs.
 
 ## ZDIR packs and samples
 
