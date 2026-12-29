@@ -7,11 +7,20 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.7.0_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713)
+![Version](https://img.shields.io/badge/version-0.7.0_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
-[**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md)
+[**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
 </div>
+
+> [!CAUTION]
+> **Always check that you have the newest version.** MADHOUSE doesn't update itself, and updates come out often.
+>
+> 1. Open MADHOUSE on your PS5, go to **Settings** and look at **Version**.
+> 2. Compare it with the **version** badge at the top of this page.
+> 3. If this page has a higher number, [download the new madhouse.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf), copy it over the old one and run it. The [changelog](CHANGELOG.md) says what changed.
+>
+> Please do this before you report a problem. It may already be fixed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
@@ -122,6 +131,8 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 ## Help test
 
 Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose), good or bad, and it goes on the [tested list](docs/TESTED.md). **Hide your IP address** in any photo or log you post.
+
+Want to talk about it, share a modlist or get help? Join the [MADHOUSE Discord](https://discord.gg/j3BX7GkHWm).
 
 ## Good to know
 
