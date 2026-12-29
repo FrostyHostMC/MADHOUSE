@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.5_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.6_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 

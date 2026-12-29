@@ -6,6 +6,13 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.6 beta (December 29, 2026)
+
+**Fixed**
+- **Script mods no longer lose a little memory every time they ask the game for a list**, such as every character nearby. The loss was small, but it added up over a long session with mods that ask often.
+
+Tested on a PC with four script mods running together, not on a PS5 yet.
+
 ## 0.9.5 beta (December 29, 2026)
 
 **Fixed**

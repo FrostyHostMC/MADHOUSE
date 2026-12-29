@@ -294,6 +294,7 @@ static int call_fn(lua_State*L,u8*o,u8*f,int first){
         else {prop_name(p,b,sizeof b);push_val(L,p,at,own);lua_setfield(L,a,b);} }
       else if(k==K_STRUCT&&(u=luaL_testudata(L,a,MS)))memcpy(u->p,at,RD(int,PTR(p,G.sub),G.size));
     } else if(k==K_STR&&a<=top)eng_free(PTR(at,0));
+    if(k==K_ARRAY){int e=kind(inner(p)); if(e!=K_STRUCT&&e!=K_ARRAY&&e!=K_MAP&&e!=K_SET&&e!=K_RAW&&e!=K_STR&&e!=K_TEXT&&e!=K_SOFT&&e!=K_BAD){eng_free(PTR(at,0));PTR(at,0)=0;RD(u64,at,8)=0;}}   /* its values are copied by now; the caller owns the list */
     a++; }
   if(!ret)return 0; push_val(L,ret,pm+RD(int,ret,G.poff),own); if(kind(ret)==K_STR)eng_free(PTR(pm,RD(int,ret,G.poff))); return 1;
 }

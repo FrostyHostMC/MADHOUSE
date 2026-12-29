@@ -1,10 +1,8 @@
 {
- "version": "0.9.5",
- "sha256": "3d61a97375d6d17a583a77c5c3feec3df76dc7b01790bc4cc756a3f753b839b1",
+ "version": "0.9.6",
+ "sha256": "792c3101aa056a8940bfd18d5d214745229895ed346170d573cb4d9c37ea7ce1",
  "size": 4097520,
  "notes": [
-  "Script mods zipped without their folder work now",
-  "Sounds have a second way to play, with a test in Settings",
-  "Shuffled tips while you update"
+  "Script mods no longer lose a little memory each time they ask the game for a list"
  ]
 }
