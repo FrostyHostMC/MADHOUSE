@@ -76,7 +76,7 @@ cil.typeof_tok = typeof_tok
 
 -- classes a mod defines -----------------------------------------------------------
 local Obj = {}; Obj.__index = nil; cil.Obj = Obj
-local function sigkey(n, p) local s = {}; for i, x in ipairs(p) do s[i] = x.key end; return n .. "(" .. table.concat(s, ",") .. ")" end
+local function sigkey(n, p, r) local s = {}; for i, x in ipairs(p) do s[i] = x.key end; local k = n .. "(" .. table.concat(s, ",") .. ")"; if r and (n == "op_Implicit" or n == "op_Explicit") then k = k .. r.key end; return k end   -- conversions may differ only in what they give back
 local defs = {}; cil.defs = defs                 -- name -> { A, row }
 function cil.load(data, label)
   local A, e = open(data, label); if not A then return nil, e end
@@ -103,7 +103,7 @@ function cil.class(t)                            -- the runtime class for a type
   c.ifs = {}; for _, e in ipairs(A.impl[i] or {}) do local it = typeof_tok(A, e[1], e[2], t.a); c.isa[it.key] = true; c.isa[it.n] = true; c.ifs[#c.ifs + 1] = it; local ic = cil.class(it); if ic then for k in pairs(ic.isa) do c.isa[k] = true end end end
   for x = r[5], f1 - 1 do local fr = A.row(4, x); local q = A.blob(fr[3]); local ft = rdtype(A, q + 1, t.a); local fd = { n = fr[2], t = ft, i = x, flags = fr[1] }; if fr[1] & 0x10 ~= 0 then c.s[fr[2]] = fd; c.s[#c.s + 1] = fd else c.f[#c.f + 1] = fd end end
   c.own = {}; for x = r[6], m1 - 1 do local mr = A.row(6, x); local gp = rdsig(A, mr[5], t.a); local m = { A = A, i = x, name = mr[4], sig = gp, static = mr[3] & 0x10 ~= 0, rva = mr[1], virt = mr[3] & 0x40 ~= 0, c = c, abs = mr[3] & 0x400 ~= 0, flags = mr[3], po = mr[6] }
-    c.own[#c.own + 1] = m; c.m[x] = m; local k = sigkey(m.name, gp.p); if not m.abs then m.call = method_body(c, m) end; m.key = k; if gp.gen == 0 then c.m[k] = m; c.m[m.name] = m; c.m[m.name .. "/" .. #gp.p] = m; if m.call and not m.static then c.vt[k] = m.call; c.vt[m.name .. "/" .. #gp.p] = m.call end else c.m["<" .. m.name .. "/" .. #gp.p] = m; if m.virt then c.vt["<" .. m.name .. "/" .. #gp.p] = m end end end
+    c.own[#c.own + 1] = m; c.m[x] = m; local k = sigkey(m.name, gp.p, gp.ret); if not m.abs then m.call = method_body(c, m) end; m.key = k; if gp.gen == 0 then c.m[k] = m; c.m[m.name] = m; c.m[m.name .. "/" .. #gp.p] = m; if m.call and not m.static then c.vt[k] = m.call; c.vt[m.name .. "/" .. #gp.p] = m.call end else c.m["<" .. m.name .. "/" .. #gp.p] = m; if m.virt then c.vt["<" .. m.name .. "/" .. #gp.p] = m end end end
   for _, x in ipairs(A.mimpl[i] or {}) do local body = x[2][1] == 6 and c.m[x[2][2]]; if body and body.call then local d1 = x[3]; local nm, sg, pt; if d1[1] == 10 then local mr = A.row(10, d1[2]); nm = mr[2]; pt = typeof_tok(A, mr[1][1], mr[1][2], t.a); sg = rdsig(A, mr[3], pt.a) else local mr = A.row(6, d1[2]); nm = mr[4]; sg = rdsig(A, mr[5], t.a) end; if nm then c.vt[sigkey(nm, sg.p)] = body.call; c.vt[(pt and pt.n or "") .. "." .. nm .. "/" .. #sg.p] = body.call; c.vt[nm .. "/" .. #sg.p] = c.vt[nm .. "/" .. #sg.p] or body.call end end end
   c.mt = { __index = function(_, k) if k == "cls" then return c end end, cls = c, __tostring = function(o) return cil.tostr(o) end }; return c
 end
@@ -177,7 +177,7 @@ local function resolve(A, tok, tv, mv)           -- a method token: { t = declar
   if tab == 6 then local mr = A.row(6, n); local lo, hi = 1, A.rows[2]; while lo < hi do local mid = (lo + hi + 1) // 2; if A.row(2, mid)[6] <= n then lo = mid else hi = mid - 1 end end; local t = typeof_tok(A, 2, lo); r = { t = t, name = mr[4], sig = rdsig(A, mr[5], tv, ma), i = n, ma = ma, A = A }
     local gp = A.gcount and A.gcount[lo]; if tv and A.isgen(lo) then r.t = mk(t.n, t.vt, tv) end
   else local mr = A.row(10, n); local pt = mr[1]; local t; if pt[1] == 6 then local z = resolve(A, 6 << 24 | pt[2], tv, mv); t = z.t elseif pt[1] == 26 then t = OBJ else t = typeof_tok(A, pt[1], pt[2], tv, mv) end; r = { t = t, name = mr[2], sig = rdsig(A, mr[3], t.a, ma), ma = ma, A = A, psig = mr[3] } end
-  r.pn = r.t.n; r.key = sigkey(r.name, r.sig.p); r.short = r.name .. "/" .. #r.sig.p; if ck then A.cache[ck] = r end; return r
+  r.pn = r.t.n; r.key = sigkey(r.name, r.sig.p, r.sig.ret); r.short = r.name .. "/" .. #r.sig.p; if ck then A.cache[ck] = r end; return r
 end
 local function findm(x) local c = cil.class(x.t); if not c then return nil end; if x.ma then local g = (x.i and c.m[x.i]) or c.m["<" .. x.short]; if not g then return nil, c end; local k = {}; for i, a in ipairs(x.ma) do k[i] = a.key end; k = table.concat(k, ","); g.inst = g.inst or {}; local m = g.inst[k]; if not m then m = setmetatable({ mv = x.ma, sig = rdsig(g.A, g.A.row(6, g.i)[5], g.c.tv, x.ma) }, { __index = g }); m.call = method_body(g.c, m); g.inst[k] = m end; return m, c end
   local m = x.i and c.m[x.i] or c.m[x.key] or c.m[x.short]; return m, c end
@@ -229,6 +229,7 @@ local function decode(A, m)
     if (a == "sb" or a == "i") and (o[1]:sub(1, 1) == "b" or o[1] == "leave") then v = q - p + v end; I[#I + 1] = { at = at, op = o[1], v = v, nx = q - p } end
   return I, lt, eh, ms
 end
+cil.decode = decode
 local function i4(x) return (x + 0x80000000 & 0xFFFFFFFF) - 0x80000000 end
 local R = { copy = copy, assign = assign, isinst = isinst, wrapex = wrapex, box = box, unbox = unbox, newarr = newarr, aidx = aidx, fref = fref, xref = xref, i4 = i4 }; cil.R = R
 function R.idiv(a, b) if b == 0 then cil.throw("System.DivideByZeroException", "Attempted to divide by zero.") end; local q = a // b; if q < 0 and q * b ~= a then q = q + 1 end; return q end

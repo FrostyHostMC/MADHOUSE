@@ -233,6 +233,7 @@ for i = 1, 24 do Key["F" .. i] = 111 + i end
 ModifierKey = { SHIFT = 16, CONTROL = 17, ALT = 18 }
 ModifierKeys = ModifierKey
 local keyname = {}; for k, v in pairs(Key) do keyname[v] = k end
+reg["mh.keyname"] = keyname
 local modname = { [16] = "SHIFT", [17] = "CONTROL", [18] = "ALT" }
 local BTN = { Up = 1, Down = 2, Left = 4, Right = 8, Cross = 16, Circle = 32, Square = 64, Triangle = 128, L1 = 256, R1 = 512, L2 = 1024, R2 = 2048, L3 = 4096, R3 = 8192, Options = 16384 }
 -- A finger resting on the touchpad is a signal games don't use, so nothing the game does is overridden.

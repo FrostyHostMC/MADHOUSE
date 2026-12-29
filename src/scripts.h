@@ -111,6 +111,9 @@ static void disp_load(const char *tid, disp *d) { memset(d, 0, sizeof *d); char 
 static int disp_save(const char *tid, const disp *d) { char f[P]; sb b = { 0 }; for (int i = 0; i < NDK; i++) if (d->v[i][0]) sbf(&b, "%s=%s\n", DK[i].k, d->v[i]); snprintf(f, sizeof f, UEDIR "/%s", tid); mkdirs(f); snprintf(f, sizeof f, UEDIR "/%s/display.set", tid); int r = b.n ? spit(f, b.s, b.n) : (unlink(f), 0); free(b.s); return r; }
 /* the part that runs inside games; rewritten only when it changed, so a new version reaches games that already had it */
 static int part_save(void) { const char *f = HOME "/madhouse-ue.elf"; size_t n = 0; char *o = slurp(f, 8 << 20, &n); int same = o && n == ue_elf_size() && !memcmp(o, a_ue_elf, n); free(o); int r = same ? 0 : spit(f, a_ue_elf, ue_elf_size()); chmod(f, 0777); return r; }
+/* what .NET scripts for GTA IV call: ScriptHookDotNet's own classes, built for this engine */
+extern const unsigned char a_gta4_dll[]; static size_t gta4_dll_size(void); static uint8_t *unxz(const uint8_t *, size_t, size_t *);
+static int x4_api(const char *f) { size_t n = 0, m = 0; uint8_t *d = unxz(a_gta4_dll, gta4_dll_size(), &n); if (!d) return -1; char *o = slurp(f, 4 << 20, &m); int same = o && m == n && !memcmp(o, d, n); free(o); int r = same ? 0 : spit(f, (char *)d, n); chmod(f, 0666); free(d); return r; }
 /* bring everything the engine reads in line with the choices and the mods that are on */
 static int scr_refresh(const char *tid, char *why, size_t wn) {
   char dir[P], f[P], g[P]; disp d; disp_load(tid, &d); ue_profile pr; int known = !prof_load(tid, &pr), ue = known && pr.unreal; snprintf(dir, sizeof dir, UEDIR "/%s", tid);
@@ -119,11 +122,12 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
   int lua = isfile(FN("lua")), cv = isfile(FN("files/cvars.txt")), modp = isfile(FN("files/preset-mod.ini")); const char *look = DV("look"); if (!*look && modp) look = "mod"; if (!strcmp(look, "mod") && !modp) look = "";
   int fx = *look && strcmp(DV("fx"), "0"), fps = atoi(DV("fps")), hz = atoi(DV("hz120")); sb b = { 0 }; if (fps) sbf(&b, "fps %d\n", fps); if (hz) sbs(&b, "hz120 1\n"); if (fx) sbf(&b, "fx 1\nstrength %s\n", *DV("strength") ? DV("strength") : "100"); size_t plain = b.n;
   if (ue) { if (fps) { int iv = (hz ? 120 : 60) / (fps > 0 ? fps : 120); sbf(&b, "cvar t.MaxFPS=%d\ncvar rhi.SyncInterval=%d\n", fps > 0 ? fps : 0, iv < 1 ? 1 : iv); } if (*DV("res")) sbf(&b, "cvar r.DynamicRes.OperationMode=0\ncvar r.ScreenPercentage=%s\n", DV("res")); for (size_t i = 0; i < sizeof SETS / sizeof *SETS; i++) if (!strcmp(DV(SETS[i].k), SETS[i].v)) sbs(&b, SETS[i].cv); }
-  int uni = isfile(FN("unity")) && lua; int cvd = b.n > plain, on = uni || (known && (lua || cv || b.n)), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
+  int x4 = isfile(FN("gta4")) && lua, uni = (isfile(FN("unity")) || x4) && lua; int cvd = b.n > plain, on = uni || (known && (lua || cv || b.n)), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
   mkdirs(FN("files")); chmod(dir, 0777); chmod(f, 0777);
   if (fx) { snprintf(g, sizeof g, "%s/files/preset.ini", dir); const char *t = 0; char *own = 0; if (!strcmp(look, "mod")) t = own = slurp(FN("files/preset-mod.ini"), 1 << 18, 0); else for (size_t i = 0; i < sizeof LOOK / sizeof *LOOK; i++) if (!strcmp(LOOK[i].id, look)) t = LOOK[i].ini;
     if (t) { char *old = slurp(g, 1 << 18, 0); if (!old || strcmp(old, t)) bad |= spit(g, t, strlen(t)); chmod(g, 0666); free(old); } free(own); }
   bad |= spit(FN("files/display.txt"), b.n ? b.s : "\n", b.n ? b.n : 1); chmod(f, 0666); free(b.s);
+  if (x4) bad |= x4_api(FN("files/gta4.dll")); else unlink(FN("files/gta4.dll"));
   int eng = uni || (ue && (lua || cv || cvd)); if (eng) bad |= spit(FN("scripts-on"), "1", 1); else unlink(FN("scripts-on"));
   if (on) { bad |= part_save() || spit(FN("on"), "1", 1); } else unlink(FN("on"));
   if (bad) { snprintf(why, wn, "Couldn't save the settings"); return -1; } return 0;
@@ -132,7 +136,7 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
 static int scr_commit(const char *tid, slist *l, const char *cv, char *why, size_t wn) {
   char f[P], dir[P]; snprintf(dir, sizeof dir, UEDIR "/%s", tid); int lua = 0; for (int i = 0; i < l->n; i++) lua |= !strncmp(l->v[i].dst, "Mods/", 5) && strncmp(l->v[i].dst, "Mods/shared/", 12);
   if (scr_sync(tid, l)) { snprintf(why, wn, "Couldn't copy the mod's files"); return -1; }
-  if (lua) { if (spit(FN("lua"), "1", 1)) return -1; } else unlink(FN("lua")); if (cv) { mkdirs(FN("files")); if (spit(FN("files/cvars.txt"), cv, strlen(cv))) return -1; chmod(f, 0666); } else unlink(FN("files/cvars.txt"));
+  if (lua) { if (spit(FN("lua"), "1", 1)) return -1; } else { unlink(FN("lua")); unlink(FN("unity")); unlink(FN("gta4")); } if (cv) { mkdirs(FN("files")); if (spit(FN("files/cvars.txt"), cv, strlen(cv))) return -1; chmod(f, 0666); } else unlink(FN("files/cvars.txt"));
   return scr_refresh(tid, why, wn);
 }
 static int scr_on(const char *tid) { char on[P]; snprintf(on, sizeof on, UEDIR "/%s/on", tid); return isfile(on); }

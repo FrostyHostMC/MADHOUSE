@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.10_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.11_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -64,7 +64,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Nexus Mods and GameBanana search, mod updates | 🧪 | |
 | Updating MADHOUSE from inside the app | ✅ | From 0.9.2 on, also where the DNS blocks GitHub |
 | Save a report | 🧪 | |
-| App sounds | ⚠️ | Silent on the console they were tried on. 0.9.5 has a second way to play them and a test in Settings |
+| App sounds | ⚠️ | Silent on the console they were tried on. Since 0.9.11 MADHOUSE plays them itself instead of the browser. Not confirmed yet |
 
 ### Mods, by type
 
@@ -79,12 +79,13 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | PC textures and animations | Skyrim | ❌ | They need converting to the PS5's own kind. MADHOUSE says so when you add one |
 | SKSE plugins | Skyrim | ❌ | Windows machine code |
 | Files inside packed game files | RPF, IMG, BSA, BA2, FAT/DAT, PSARC, PAK, ZDIR, ZIP | 🧪 | Checked on copies of real game files. Not BA2 texture packs |
+| .NET scripts (`.net.dll`) and Lua scripts | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's own engine. `.cs` source files don't |
 | ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
 | `.asi`, `.dll` and loose files | Windows games run through Wine on the PS5 | 🧪 | Placed in the game's own folder. The mod loader and script hook are added for you |
 | .NET scripts (`.cs`, `.net.dll`) | Windows games run through Wine on the PS5 | 🧪 | Placed with their script hook. The port must have .NET for them to start, and that isn't confirmed |
 | Windows machine code (native `.dll`, `.asi`) | Native PS5 games | ❌ | It needs a stand-in for Windows and for each game's script hook |
 
-Every result from a real console is on the [tested list](docs/TESTED.md). A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.
+Every result from a real console is on the [tested list](docs/TESTED.md). Ideas for what to try next are in [games worth trying](docs/GAMES.md). A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.
 
 ## What you need
 
@@ -180,7 +181,7 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | A game is missing | Press **Scan** in Settings. Only native PS5 games are listed |
 | The mod sites don't load | Check the PS5's internet and DNS. A DNS that blocks Sony may block other sites too |
 | The update says it can't reach the site | Your DNS blocks GitHub. From 0.9.2 MADHOUSE goes around that. On an older version, load the newest `madhouse.elf` once by hand |
-| The app has no sound | In **Settings**, press **Test** next to **Sounds**. It tries both ways and keeps the one you can hear |
+| The app has no sound | In **Settings**, press **Test** next to **Sounds**. It tries every way and keeps the one you can hear |
 | A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 
@@ -212,6 +213,8 @@ Want to talk about it, share a modlist or get help? Join the [MADHOUSE Discord](
 - **John Törnblom** and contributors for the [PS5 payload SDK](https://github.com/ps5-payload-dev/sdk)
 - **Ekey** for [NFS.BIN.Tool](https://github.com/Ekey/NFS.BIN.Tool), which documents the ZDIR/ZZDATA format
 - **HSgod** and contributors for [ViceTuner](https://github.com/HSgod/ViceTuner), which the picture effects build on
+- **Hazard** for ScriptHookDotNet and **Aru** for the first GTA IV script hook, which GTA IV scripts are written for
+- **elripalda**, **OZORDI** and **ReXGlue** for the open source of the GTA IV port, which showed how to reach the game's script functions
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **bt-rs** for [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding), which documents what the PS5 version of Skyrim accepts
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes

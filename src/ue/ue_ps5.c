@@ -59,8 +59,8 @@ void*plat_gpumem(size_t n,size_t al){
 static uint8_t*base_;
 static int readable(const void*p,size_t n){static int f[2]={-1,-1};if(f[0]<0&&pipe(f))return 0;char j[64];if(n>64)n=64;ssize_t w=write(f[1],p,n);if(w<=0)return 0;read(f[0],j,w);return 1;}
 static void tell(const char*m){box_say(m);plat_notify(m);}
-int eng_boot_unity(void);
-static void*unity(void*x){(void)x;char m[220];int r=eng_boot_unity();if(r){snprintf(m,sizeof m,"C# script mods didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}return 0;}
+int eng_boot_unity(void),eng_boot_gta(void); static int is_x4;
+static void*unity(void*x){(void)x;char m[220];int r=is_x4?eng_boot_gta():eng_boot_unity();if(r){snprintf(m,sizeof m,"Script mods didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}return 0;}
 static void*engine(void*x){
   (void)x; char m[220]; int e=box_open(30);
   if(e==1)return 0;                                       /* MADHOUSE doesn't want us in this game */
@@ -68,7 +68,7 @@ static void*engine(void*x){
   box_run();
   /* Only go on when the notes match the game in memory. It may still be settling, so look for a while.
    * A different version agrees nowhere; one pointer the game changed itself is no reason to stop. */
-  int uni=plat_mtime("unity")>=0&&plat_mtime("scripts-on")>=0; if(uni){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t ut;pthread_attr_t ua;pthread_attr_init(&ua);pthread_attr_setstacksize(&ua,1<<20);pthread_attr_setdetachstate(&ua,PTHREAD_CREATE_DETACHED);pthread_create(&ut,&ua,unity,0);if(plat_mtime("files/display.txt")<0||plat_mtime("profile.txt")<0)return 0;}
+  is_x4=plat_mtime("gta4")>=0; int uni=(is_x4||plat_mtime("unity")>=0)&&plat_mtime("scripts-on")>=0; if(uni){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t ut;pthread_attr_t ua;pthread_attr_init(&ua);pthread_attr_setstacksize(&ua,1<<20);pthread_attr_setdetachstate(&ua,PTHREAD_CREATE_DETACHED);pthread_create(&ut,&ua,unity,0);if(plat_mtime("files/display.txt")<0||plat_mtime("profile.txt")<0)return 0;}
   static ue_profile p; char*t=plat_get("profile.txt",0); if(!t||ue_profile_parse(t,&p)){free(t);tell("MADHOUSE has no notes about this game yet. Set the picture choice again, then restart the game.");return 0;} free(t);
   int same=0; for(int go=0;go<60;go++){ if(go)usleep(500000); same=0; for(int i=0;i<p.nck;i++)same+=readable(base_+p.ck_at[i],8)&&*(uint8_t**)(base_+p.ck_at[i])==base_+p.ck_to[i]; if(same*4>=p.nck*3)break; }
   if(!p.nck||same*4<p.nck*3){snprintf(m,sizeof m,"This game doesn't match MADHOUSE's notes (%d of %d). In MADHOUSE, press Read again on the game's page.",same,p.nck);tell(m);return 0;}

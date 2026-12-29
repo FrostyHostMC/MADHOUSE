@@ -3,7 +3,7 @@
 #pragma once
 /* ---- where a mod's file goes ---- */
 static int mm(const char *h, size_t n, const char *w);
-static int win_net(const char *file) { int k = dll_kind(file); return k == DLL_CS || k == DLL_GTA || k == DLL_UNITY; }
+static int win_net(const char *file) { int k = dll_kind(file); return k == DLL_CS || k == DLL_GTA || k == DLL_UNITY || k == DLL_IV || k == DLL_IVSDK; }
 static int win_item(plan *p, const char *root, gmap *m, item *it, const char *l, char *dst, size_t dn) {   /* 1: placed, 0: look for a game file of that name, -1: no */
   const char *sp = PTH(it), *b = base(l), *x = ext(l); char f[P]; if (in(x, ".bat|.cmd|.ps1|.msi|.reg|.vbs|.lnk|.sys")) { it->why = "A Windows helper file, not needed"; return -1; }
   if (!strcmp(x, ".exe")) { if (map_exact(m, b) >= 0) { it->why = "Replaces the game's own program. MADHOUSE leaves that alone"; return -1; } it->why = "A Windows tool, not part of the game"; return -1; }

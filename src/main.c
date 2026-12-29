@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.10"
+#define MH_VERSION "0.9.11"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -136,6 +136,8 @@ static void replan_all(void) {                    /* a new version judges the mo
   for (int i = 0; i < NG; i++) { game g; char id[16]; snprintf(id, sizeof id, "%s", GM[i].id); if (!getgame(id, &g)) continue; mod *ms; int n = mods_of(id, &ms); for (int k = 0; k < n; k++) if (!replan(&g, &ms[k])) mod_save(id, &ms[k]); free(ms); } spit(HOME "/planned", PLANV, strlen(PLANV));
 }
 static size_t ue_elf_size(void) { return ue_elf_len; }
+static size_t gta4_dll_size(void) { return gta4_dll_len; }
+static uint8_t *unxz(const uint8_t *d, size_t n, size_t *on) { uint64_t lim = 64 << 20; size_t in = 0, out = 0, cap = 2 << 20; uint8_t *o = malloc(cap); if (!o || lzma_stream_buffer_decode(&lim, 0, 0, d, &in, n, o, &out, cap) != LZMA_OK) { free(o); return 0; } *on = out; return o; }
 /* ---------------- mods switch themselves off after a restart, or when MADHOUSE or the game is deleted ---------------- */
 #define BOOTF UEDIR "/boot"
 static long long boot_time(void) {                /* when the console was last started; 0 = unknown */
@@ -554,6 +556,7 @@ static void *play_go(void *u) {
   if (r < 0) note("MADHOUSE couldn't start %s (0x%x). Start it from the home screen.", a.name, r); pthread_mutex_unlock(&one); return 0;
 }
 static void part_link(int s);
+#include "sound.h"
 static void *client(void *u) {
   int s = (int)(intptr_t)u; struct timeval tv = { 30, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
   char *b = malloc(262145), m[8] = "", t[8192] = "", *h = 0; size_t n = 0; if (!b) { close(s); return 0; }
@@ -564,7 +567,7 @@ static void *client(void *u) {
       if (!strcmp(t, "/")) reply(s, 200, "text/html; charset=utf-8", a_page_html, page_html_len); else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strncmp(t, "/a/", 3)) {
         #define AS(n, x, ty) { #n x, ty, a_##n, n##_len }
         static const struct { const char *n, *ty; const unsigned char *d; size_t l; } A[] = { AS(font, ".woff2", "font/woff2"), AS(head, ".woff2", "font/woff2"), AS(hero, ".png", "image/png"), AS(home_b, ".png", "image/png"), AS(home_f, ".png", "image/png"), AS(cover_b, ".png", "image/png"), AS(cover_f, ".png", "image/png"), AS(cyl, ".png", "image/png"), AS(cut, ".png", "image/png"), AS(tick, ".wav", "audio/wav"), AS(spin, ".wav", "audio/wav"), AS(shot, ".wav", "audio/wav"), AS(open, ".wav", "audio/wav") };
-        size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
+        size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; { size_t z = 0; uint8_t *own = in(t + 3, "shot.wav|spin.wav|open.wav") ? (t[strlen(t) - 4] = 0, snd_file(t + 3, &z)) : 0; if (own) { reply(s, 200, "audio/wav", own, z); free(own); goto out; } } if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
       else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip") || !strcmp(t, "/report.zip")) w_zip(s, t + 1); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s); else if (!known) text(s, 404, "no");
       else if (!strcmp(t, "/game")) w_game(s, tid); else if (!strcmp(t, "/list")) w_list(s, &g); else if (!strcmp(t, "/keysrc")) { char w[4]; qarg(q, "web", w, sizeof w); w_keysrc(s, tid, *w == '1'); } else if (!strcmp(t, "/find")) { char pg[8]; qarg(q, "q", nm, sizeof nm); qarg(q, "page", pg, sizeof pg); { char si[12]; qarg(q, "site", si, sizeof si); if (!strcmp(si, "nexus")) w_nexus(s, &g, nm, atoi(pg)); else w_find(s, &g, nm, atoi(pg)); } } else if (!strcmp(t, "/files")) { qarg(q, "id", nm, sizeof nm); w_files(s, nm); } else text(s, 404, "no");
       goto out; }
@@ -574,6 +577,7 @@ static void *client(void *u) {
     if (!strcmp(t, "/update")) { const char *no = 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); int part = part_running(); pthread_mutex_lock(&UL);
       if (!*UPD.v) no = "There's nothing to update"; else if (UPD.stage > UP_IDLE && UPD.stage < UP_FAIL) no = ""; else if (k) no = "MADHOUSE is still working. Try again when it's done"; else if (part) no = "A game is open with MADHOUSE inside it. Close the game first"; else { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL);
       if (no && *no) { text(s, 409, no); goto out; } if (!no) { pthread_t th; if (pthread_create(&th, 0, up_go, 0)) up_stage(UP_FAIL, "The update didn't start."); else pthread_detach(th); } text(s, 200, "ok"); goto out; }
+    if (!strcmp(t, "/snd")) { char vo[8], ms[24]; qarg(q, "n", nm, sizeof nm); qarg(q, "v", vo, sizeof vo); if (!same_box(s)) { text(s, 409, "elsewhere"); goto out; } int r = snd_play(nm, atoi(vo) / 100.f); snprintf(ms, sizeof ms, "%x", r); text(s, r < 0 ? 500 : 200, r < 0 ? ms : r ? "own" : "ok"); goto out; }
     if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/note")) {                    /* a few words from the page, such as why a sound didn't play; they go in the report */

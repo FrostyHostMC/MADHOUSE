@@ -6,6 +6,24 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.11 beta (December 29, 2026)
+
+**Added**
+- **Script mods for GTA IV**, on the PS5 port made from the Xbox 360 game. Scripts written for ScriptHookDotNet (`.net.dll`) and Lua scripts run in MADHOUSE's own engine. Keys get controller buttons by themselves, and you can change them on the game's page.
+- Lua mods written for LuaModLoader, and plain Lua scripts with a `main()` function, both work.
+- **Your own app sounds.** Put `click.wav` and `intro.wav` (16-bit, 48 kHz) in `/data/madhouse/sounds`.
+- A list of [games worth trying](docs/GAMES.md).
+
+**Changed**
+- **App sounds are now played by MADHOUSE itself**, not by the PS5's browser, which stayed silent. If that fails too, the older two ways are still tried.
+
+**Fixed**
+- C# scripts: text built from several values could come out empty, and some conversions picked the wrong type.
+
+**Not possible on that GTA IV port:** `.asi` plugins such as FusionFix, because they change the PC program. `.cs` source files don't run either, only the finished `.net.dll`.
+
+Tested on a PC against the port's own script interpreter, not on a PS5 yet.
+
 ## 0.9.10 beta (December 29, 2026)
 
 **Changed**

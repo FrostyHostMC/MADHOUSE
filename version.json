@@ -1,8 +1,10 @@
 {
- "version": "0.9.10",
- "sha256": "4d9aff8e7191ab6a59c6af04002027d58a52b7202fbe42422675bf3a2cf7a584",
- "size": 4261424,
+ "version": "0.9.11",
+ "sha256": "4cb0877918ba25b00d892a59e6c3a80639cd53fd0cfe07acfa2f0fc9942a1205",
+ "size": 4474584,
  "notes": [
-  "Updating from inside the app works again after several releases in one day"
+  "GTA IV scripts (.net.dll and Lua) on the port made from the Xbox 360 game",
+  "MADHOUSE now plays its sounds itself",
+  "You can use your own click and intro sounds"
  ]
 }

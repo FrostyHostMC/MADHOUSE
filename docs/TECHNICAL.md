@@ -42,6 +42,17 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 
 `ue/lua` is Lua 5.4.7 (MIT).
 
+## GTA IV scripts (the port made from the Xbox 360 game)
+
+- The port is the original program turned into PS5 code. The game's memory sits in one block, and each original function has an entry in a table behind it. `ue/gta4.inc` finds that block, checks that the game's own list of script functions is where it belongs, and replaces the entry for `WAIT`. Every script of the game calls `WAIT` once a frame, so that is the frame signal. No program code is changed.
+- While mods run, the game sees a script of MADHOUSE's own as the running one. What a mod creates never belongs to a mission.
+- `ue/cs/gta4.lua` runs the scripts, each in a thread of its own that can wait. `ue/gta4api` is ScriptHookDotNet's API by Hazard (MIT), built for this engine.
+- The names and value types of the game's functions were checked against ScriptHookDotNet and Aru's ScriptHook SDK.
+
+## App sounds
+
+`sound.h` mixes the sounds and sends them to the PS5's main output. The output is closed after 20 seconds without a sound. A page open on another device plays its own.
+
 ## Windows games run through Wine
 
 - `side.h` collects every `/data/<name>` folder the port's program mentions. `win.h` looks there for the biggest `.exe` with `.dll` files beside it, and treats that folder as the game. Nothing is stored per game.
