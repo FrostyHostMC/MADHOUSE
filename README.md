@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.1_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.2_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -59,8 +59,9 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Other engines and loose files | 🧪 Needs testing | Passes on the test setup |
 | Mods inside packed game files | 🧪 Needs testing | New in 0.8.0. RPF, BSA, BA2 (not texture packs), FAT/DAT version 8, PSARC, PAK, ZDIR/ZZDATA and ZIP. Tested on copies of real game files, not on a PS5 yet |
 | Merging mods, OpenIV packages, FOMOD installers | 🧪 Needs testing | New in 0.8.0. Same |
-| FPS limit, 120 Hz, ReShade looks, graphics settings | 🔒 Locked | Turned a PS5 off in testing. Likely fixed in 0.6.1, needs confirming |
-| UE4SS Lua script mods | 🔒 Locked | Same part, same fix |
+| ReShade looks | ✅ Works | Confirmed with a preset in Mafia: The Old Country. Off until you unlock it per game |
+| FPS limit, 120 Hz, graphics settings | 🧪 Needs testing | Off until you unlock it per game |
+| UE4SS Lua script mods | ⚠️ Partly | Scripts, menus and your own buttons work in Mafia: The Old Country. A big mod still crashed it. Off until you unlock it per game |
 | C# script mods for Unity games (BepInEx, MelonLoader, Unity Mod Manager) | 🔒 Locked | New in 0.9.0. Works on a stand-in game on a PC, not tried on a PS5 yet |
 | Choosing a controller button for any PC key | 🧪 Needs testing | New in 0.9.0. Per game and per mod |
 | GTA V scripts (ScriptHookVDotNet) | ❌ Not yet | Recognised, but the PS5 version's functions are unknown |
@@ -75,7 +76,7 @@ A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or m
 - An ELF loader or payload manager
 - kstuff
 - [ShadowMount+](https://github.com/drakmor/ShadowMountPlus), running. It layers the mod over the game, so mods don't load without it.
-- [nexHEN](https://github.com/ItsJokerZz/nexHEN), only for script mods and picture settings (locked for now)
+- [nexHEN](https://github.com/ItsJokerZz/nexHEN), only for script mods and picture settings
 
 ## Install
 
@@ -162,6 +163,8 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | The game crashes or won't start | Press **Back to original** and choose **Turn everything off** |
 | A game is missing | Press **Scan** in Settings. Only native PS5 games are listed |
 | The mod sites don't load | Check the PS5's internet and DNS. A DNS that blocks Sony may block other sites too |
+| The update says it can't reach the site | Your DNS blocks GitHub. From 0.9.2 MADHOUSE goes around that. On an older version, load the newest `madhouse.elf` once by hand |
+| A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 
 ## Help test
@@ -195,7 +198,7 @@ Want to talk about it, share a modlist or get help? Join the [MADHOUSE Discord](
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes
 - **crosire** for [ReShade](https://github.com/crosire/reshade), and the **OpenGNM** contributors for [opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc), used in the [effect compiler](src/ue/fxc) being worked on
-- The makers of Lua, libarchive, xz, zlib and the Big Shoulders and Hanken Grotesk fonts
+- The makers of Lua, Mbed TLS, libarchive, xz, zlib and the Big Shoulders and Hanken Grotesk fonts
 
 © 2026 StoneByte. Licensed under [GPL-3.0](LICENSE): you may share and change MADHOUSE if you keep the [notice](NOTICE), share your source under the same license, and give a changed version its own name. Licenses for the parts by others are in [`licenses`](licenses).
 

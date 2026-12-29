@@ -65,8 +65,12 @@ static int dial(void) {
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &in, sizeof in); in_n = 0; return s;
 }
 static void hang(void) { if (fd_ >= 0) close(fd_); fd_ = -1; in_n = 0; pthread_mutex_lock(&L); if (q) q->at = 0; pthread_mutex_unlock(&L); }
+/* a crash may have stopped the game anywhere, even while it held our lock or asked for memory: use neither */
+static const char *volatile nt_; static volatile size_t ntn; static const char *volatile nts;
+void plat_note(const char *s, size_t n, const char *say) { nts = say; ntn = n; __sync_synchronize(); nt_ = s; for (int i = 0; i < 40 && nt_; i++) usleep(50000); }
+static int note_out(void) { const char *s = nt_, *m = nts; if (!s) return 0; uint32_t h[3] = { 'L', 0, (uint32_t)ntn }; int r = all(fd_, (char *)h, 12) || all(fd_, s, ntn); if (!r && m && *m) { h[0] = 'M'; h[2] = (uint32_t)strlen(m); r = all(fd_, (char *)h, 12) || all(fd_, m, h[2]); } nt_ = 0; return r ? -1 : 0; }
 static int turn(void) {                                    /* one step of the link: read what's there, send what's waiting */
-  for (;;) { pthread_mutex_lock(&L); frame *f = q; pthread_mutex_unlock(&L); if (!f) break; if (all(fd_, f->b, f->n)) return -1; pthread_mutex_lock(&L); q = f->next; if (!q) qt = &q; queued -= f->n; pthread_mutex_unlock(&L); free(f); }
+  for (;;) { if (nt_ && note_out()) return -1; pthread_mutex_lock(&L); frame *f = q; pthread_mutex_unlock(&L); if (!f) break; if (all(fd_, f->b, f->n)) return -1; pthread_mutex_lock(&L); q = f->next; if (!q) qt = &q; queued -= f->n; pthread_mutex_unlock(&L); free(f); }
   if (in_cap - in_n < 65536) { char *c = realloc(in_, in_cap + (1 << 18)); if (!c) return -1; in_ = c; in_cap += 1 << 18; }
   ssize_t k = recv(fd_, in_ + in_n, in_cap - in_n, 0); if (!k) return -1; if (k < 0) return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR ? 0 : -1; in_n += k; size_t at = 0;
   while (in_n - at >= 12) { uint32_t h[3]; memcpy(h, in_ + at, 12); if (h[1] > 1000 || h[2] > MAXF) return -1; if (in_n - at - 12 < (size_t)h[1] + h[2]) break; char nm[1100]; memcpy(nm, in_ + at + 12, h[1]); nm[h[1]] = 0; const char *d = in_ + at + 12 + h[1];

@@ -13,3 +13,4 @@ int   plat_rename(const char *a, const char *b);
 int   plat_list(const char *rel, void (*cb)(void *, const char *, int), void *u);
 long  plat_mtime(const char *rel);                         /* changes whenever the file does; -1 when it isn't there */
 void  plat_log(const char *line, size_t n);
+void  plat_note(const char *s, size_t n, const char *say);   /* from a crash: hand it to the link and wait until it is out */

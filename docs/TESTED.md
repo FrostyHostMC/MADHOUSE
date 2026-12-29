@@ -15,8 +15,9 @@ Only results from a **real PS5** go here. [Send yours in](https://github.com/Fro
 | Game | Mod | Type | Result | Notes |
 |---|---|---|---|---|
 | Mafia: The Old Country | White Dot Reticle (With Black Backing) 1.6 | `.pak` `.ucas` `.utoc` | ✅ | The dot shows on the revolver and shotgun. The normal crosshair is back with the mod off |
-| Mafia: The Old Country | BISRESHADE | ReShade preset | ⏳ | Needs picture settings, which are locked |
-| Mafia: The Old Country | Mafia Free Ride 0.2.0 | UE4SS Lua | ⏳ | Needs script mods, which are locked |
+| Mafia: The Old Country | BISRESHADE | ReShade preset | ✅ | 0.9.0 |
+| Mafia: The Old Country | An intro skip | Game files | ✅ | 0.9.0 |
+| Mafia: The Old Country | Mafia Free Ride 0.2.0 | UE4SS Lua | ⚠️ | 0.9.0. Starts, and its menu opens with the chosen buttons. The game crashed later |
 
 ## Features
 
@@ -25,3 +26,4 @@ Only results from a **real PS5** go here. [Send yours in](https://github.com/Fro
 | Picture settings start and stop with the game | 14.42 | ✅ | 0.6.6, Mafia: The Old Country. Versions before 0.6.1 could turn the console off |
 | Frame counter | 14.42 | ✅ | 0.6.6. Showed 45 with the limit at 60, and 30 in the game's Quality mode |
 | Frame rate limit above the game's own | 14.42 | ⏳ | Didn't lift Quality mode's 30 in 0.6.6. Changed in 0.6.7 |
+| Buttons picked in MADHOUSE work in a script mod | 14.42 | ✅ | 0.9.0, Mafia: The Old Country |

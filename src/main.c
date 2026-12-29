@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.1"
+#define MH_VERSION "0.9.2"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -17,7 +17,8 @@ static char ip[64]; static volatile int running = 1; static int lfd = -1;
 #ifdef MOCK
 #define UPSITE_ "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/main/"
 static void note(const char *f, ...) { va_list a; va_start(a, f); printf("[TOAST] "); vprintf(f, a); puts(""); fflush(stdout); va_end(a); }
-static int fetchp(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {
+static int fetchp(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en);
+static int fetchm(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {
   char pf[] = "/tmp/mhpXXXXXX", px[80] = ""; if (post) { int k = mkstemp(pf); if (write(k, post, strlen(post)) < 0) {} close(k); snprintf(px, sizeof px, "--data-binary @%s", pf); }
   char c[2600], t[] = "/tmp/mhfXXXXXX", u[1024]; const char *b = getenv("GB_BASE"); snprintf(u, sizeof u, "%s", url); if (b && !strncmp(url, "https://gamebanana.com", 22)) snprintf(u, sizeof u, "%s%s", b, url + 22); if (b && !strncmp(url, UPSITE_, sizeof UPSITE_ - 1)) snprintf(u, sizeof u, "%s/up/%s", b, url + sizeof UPSITE_ - 1); if (b && !strncmp(url, "https://api.nexusmods.com", 25)) snprintf(u, sizeof u, "%s%s", b, url + 25); (void)want;
   int fd = mkstemp(t); close(fd); if (strchr(u, '\'')) return -1; snprintf(c, sizeof c, "curl -gsSfL --noproxy '*' %s -o '%s' '%s'", px, file ? file : t, u);
@@ -30,6 +31,11 @@ static int big_app(char *tid) { char *t = slurp(ROOTFS "/bigapp", 40, 0); *tid =
 static int close_app(int id) { printf("[KILL] %d\n", id); unlink(ROOTFS "/bigapp"); return 0; }
 static int launch(const char *id) { printf("[LAUNCH] %s\n", id); fflush(stdout); spit(ROOTFS "/bigapp", id, strlen(id)); return 0; }
 static void console_init(void) {}
+#include "roots.h"
+#include "net2.h"
+static int fetchp(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {   /* NET2 "port dnsport": test the second way against local servers */
+  const char *e = getenv("NET2"); if (!e) return fetchm(url, post, mem, file, want, err, en); sscanf(e, "%d %d", &n2_port, &n2_dnsport); n2_doh[0][0] = n2_doh[1][0] = "127.0.0.1"; char e2[200] = ""; if (!n2_fetch(url, post, mem, file, want, e2, sizeof e2)) return 0; snprintf(err, en, "Couldn't reach the site: %s", e2); return -1;
+}
 #else
 #include <ps5/kernel.h>
 typedef struct { char pad[45]; char msg[3075]; } notify_t;
@@ -57,13 +63,13 @@ static void net_init(void) {
   NS(http = sceHttpInit(pool, ssl, 512 * 1024), "http"); NS(h_tmpl = sceHttpCreateTemplate(http, "MADHOUSE/" MH_VERSION, 2, 1), "template"); if (h_err < 0) { h_tmpl = -1; return; }
   sceHttpSetAutoRedirect(h_tmpl, 1); sceHttpSetResponseHeaderMaxSize(h_tmpl, 32 * 1024); sceHttpSetResolveTimeOut(h_tmpl, 15000000); sceHttpSetConnectTimeOut(h_tmpl, 15000000); sceHttpSetSendTimeOut(h_tmpl, 20000000); sceHttpSetRecvTimeOut(h_tmpl, 30000000);
 }
-static int fetchp(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {
+static int fetch1(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {
   static __thread char *b; int code = 0, n = -1, rc = -1, c = -1, r = -1; FILE *f = 0; double got = 0; time_t last = 0; if (!b) b = malloc(262144); size_t pn = post ? strlen(post) : 0;
-  if (h_tmpl < 0 || !b) { snprintf(err, en, "The PS5's download service didn't start (%s 0x%x)", h_step, h_err); return -1; }
+  if (h_tmpl < 0 || !b) { snprintf(err, en, "The PS5's download service didn't start (%s 0x%x)", h_step, h_err); return 1; }
   if ((c = sceHttpCreateConnectionWithURL(h_tmpl, url, 0)) < 0) { snprintf(err, en, "That link doesn't work (0x%x)", c); return -1; }
   if ((r = sceHttpCreateRequestWithURL2(c, post ? "POST" : "GET", url, pn)) < 0) { snprintf(err, en, "That link doesn't work (0x%x)", r); sceHttpDeleteConnection(c); return -1; }
   if (post) { sceHttpAddRequestHeader(r, "Content-Type", "application/json", 0); sceHttpAddRequestHeader(r, "Application-Name", "MADHOUSE", 0); sceHttpAddRequestHeader(r, "Application-Version", MH_VERSION, 0); }
-  if ((n = sceHttpSendRequest(r, post, pn)) || (n = sceHttpGetStatusCode(r, &code))) { uint32_t e = n; snprintf(err, en, "%s (0x%x)", (e >> 8 & 0xff) == 0x1 && e >> 16 == 0x8041 ? "No internet, or the PS5's DNS is blocking the site" : "Couldn't reach the site. Check the PS5's internet and DNS", e); }
+  if ((n = sceHttpSendRequest(r, post, pn)) || (n = sceHttpGetStatusCode(r, &code))) { uint32_t e = n; snprintf(err, en, "%s (0x%x)", (e >> 8 & 0xff) == 0x1 && e >> 16 == 0x8041 ? "No internet, or the PS5's DNS is blocking the site" : "Couldn't reach the site. Check the PS5's internet and DNS", e); rc = 1; }
   else if (code != 200) snprintf(err, en, "The site answered with error %d", code);
   else if (file && !(f = fopen(file, "wb"))) snprintf(err, en, "Couldn't save the download");
   else {
@@ -71,6 +77,11 @@ static int fetchp(const char *url, const char *post, sb *mem, const char *file, 
     if (n < 0) snprintf(err, en, "The download stopped early"); else rc = 0;
   }
   if (f && fclose(f)) rc = -1; sceHttpDeleteRequest(r); sceHttpDeleteConnection(c); return rc;
+}
+#include "net2.h"
+static int fetchp(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {
+  static time_t skip; int r = time(0) < skip ? 1 : fetch1(url, post, mem, file, want, err, en); if (r <= 0) return r; char e2[200] = ""; printf("madhouse: %s; trying the other way\n", err);
+  if (!n2_fetch(url, post, mem, file, want, e2, sizeof e2)) { skip = time(0) + 600; return 0; } snprintf(err, en, "Couldn't reach the site: %s", *e2 ? e2 : "no connection"); return -1;
 }
 static int fetch(const char *url, sb *mem, const char *file, double want, char *err, size_t en) { return fetchp(url, 0, mem, file, want, err, en); }
 static void tile_register(void) {                 /* 14.xx may only offer InstallAll, which wants ShellCore's identity */
@@ -284,10 +295,19 @@ static void prep(game *g) {
   made_for(g, now, sizeof now); snprintf(p, sizeof p, HOME "/index/%s.made", g->id); char *was = slurp(p, 200, 0); int same = was && !strcmp(was, now); free(was); if (same && !stale(g)) return;
   job(-1, "Getting %s ready", g->name); learn_now(g); if (on) reapply(g, 0); restudy(g); { char why[220]; scr_refresh(g->id, why, sizeof why); } made(g);
 }
+/* Everything needed to see what went wrong, in one small zip: logs, choices and versions. No game files, and addresses on the home network are taken out. */
+static void no_ips(char *t, size_t n) { for (size_t i = 0; t && i < n; i++) { if (!isdigit((uint8_t)t[i]) || (i && (isalnum((uint8_t)t[i - 1]) || t[i - 1] == '.'))) continue; size_t k = i; int d = 0; while (k < n && d < 4) { size_t z = k; int v = 0; while (k < n && isdigit((uint8_t)t[k]) && k - z < 4) v = v * 10 + t[k++] - '0'; if (k == z || k - z > 3 || v > 255) break; d++; if (d < 4) { if (k < n && t[k] == '.') k++; else break; } } if (d == 4 && !(k < n && isalnum((uint8_t)t[k])) && strncmp(t + i, "127.0.0.1", 9)) for (size_t z = i; z < k; z++) if (isdigit((uint8_t)t[z])) t[z] = 'x'; } }
+static int report_make(game *g) {
+  char p[P], d[P]; mkdirs(HOME); struct archive *z = archive_write_new(); archive_write_set_format_zip(z); if (archive_write_open_filename(z, HOME "/report.zip.part") != ARCHIVE_OK) { archive_write_free(z); return -1; }
+  sb b = { 0 }; sbf(&b, "MADHOUSE " MH_VERSION "\ngame %s %s\ngame version %s\nengine %s, %d files\n\nmods, first loaded first:\n", g->id, g->name, g->ver, g->engine, g->files); mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) sbf(&b, "%s %s (%d fit, %d try, %d can't) %s\n", ms[i].on ? "on " : "off", ms[i].name, ms[i].nok, ms[i].ntry, ms[i].nno, ms[i].option); free(ms); sm_put(z, "about.txt", b.s, b.n); free(b.s);   /* versions look like addresses, so this one stays as it is */
+  static const char *F[] = { "log.txt", "log-before.txt", "files/keys.txt", "files/stats.txt", "files/display.txt", "studied.txt", "start.txt" }; int nf = sizeof F / sizeof *F; snprintf(d, sizeof d, UEDIR "/%s", g->id); for (int i = 0; i <= nf; i++) { size_t k = 0; if (i < nf) snprintf(p, sizeof p, "%.1000s/%s", d, F[i]); else snprintf(p, sizeof p, UEDIR "/start.log"); char *t = slurp(p, 4 << 20, &k); if (t && k) { no_ips(t, k); sm_put(z, base(p), t, k); } free(t); }
+  int bad = archive_write_close(z) != ARCHIVE_OK; archive_write_free(z); if (bad || rename(HOME "/report.zip.part", HOME "/report.zip")) return -1; chmod(HOME "/report.zip", 0666); return 0;
+}
 static void run_job(jobt *j) {
   game g; if (!strcmp(j->act, "off")) { job(-1, "Turning mods off"); int had = due(0), left = due(1); if (had > left) done(0, "Mods in %d game%s were turned off. %s", had - left, had - left == 1 ? "" : "s", j->a); return; }
   if (!strcmp(j->act, "scan")) { int before = NG; scan_games(); gone_games(); if (j->a[0] == 'q' && before == NG) return; if (due(0)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); snprintf(o.a, sizeof o.a, "Open a game to turn them back on."); push(o); } replan_all(); done(0, "Found %d game%s.", NG, NG == 1 ? "" : "s"); return; }
   if (!getgame(j->tid, &g)) { if (!strcmp(j->act, "prep")) prep_no++; else done(1, "That game isn't here any more"); return; } mod m; char p[P], err[200] = "";
+  if (!strcmp(j->act, "report")) { if (report_make(&g)) done(1, "Couldn't save the report."); else done(0, "Report saved. It's /data/madhouse/report.zip."); return; }
   if (!strcmp(j->act, "prep")) { prep(&g); prep_no++; return; }
   if (strcmp(j->act, "learn") && strcmp(j->act, "learnq") && strcmp(j->act, "sample")) modded(g.id);
   if (!strcmp(j->act, "sample")) { int k = 0; if (sample_make(&g, &k)) done(1, "Couldn't save a sample. Read the game's files first."); else done(0, "Sample saved: %d files. It's /data/madhouse/sample.zip.", k); return; }
@@ -428,7 +448,7 @@ static void key_mods(sb *b, const char *tid) {
 static void w_game(int s, const char *tid) {
   sb b = { 0 }; sbs(&b, "{\"mods\":["); mod *ms; int n = mods_of(tid, &ms);
   for (int i = 0; i < n; i++) { char p[P]; if (i) sbs(&b, ","); mod_json(&b, &ms[i]); moddir(p, tid, ms[i].id, "plan.json"); char *t = slurp(p, 8 << 20, 0); sbs(&b, ",\"plan\":"); sbs(&b, t ? t : "null"); { from f; if (from_load(tid, ms[i].id, &f)) { sbs(&b, ",\"from\":"); from_json(&b, &f); } prevdir(p, tid, ms[i].id); if (isdir(p)) { char q2[P]; snprintf(q2, sizeof q2, "%.1000s/from.json", p); char *o = slurp(q2, 65536, 0); J *oj = jparse(o); sbs(&b, ",\"prev\":"); sbj(&b, *js(oj, "ver") ? js(oj, "ver") : "?"); jfree(oj); free(o); } } sbs(&b, "}"); free(t); } free(ms);
-  sbf(&b, "],\"sample\":%d,\"drop\":[", isfile(HOME "/sample.zip")); int k = 0; for (int i = 0; DROP[i]; i++) k = drop_list(&b, k, DROP[i]); { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", tid); sbf(&b, "],\"scripts\":%d,\"nexhen\":%d,\"keys\":[", isfile(lf), isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini")); }
+  sbf(&b, "],\"rep\":%d,\"sample\":%d,\"drop\":[", isfile(HOME "/report.zip"), isfile(HOME "/sample.zip")); int k = 0; for (int i = 0; DROP[i]; i++) k = drop_list(&b, k, DROP[i]); { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", tid); sbf(&b, "],\"scripts\":%d,\"nexhen\":%d,\"keys\":[", isfile(lf), isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini")); }
   { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/keys.txt", tid); char *t = slurp(p, 1 << 18, 0), *e; int c = 0; for (char *s2 = t; s2 && (e = strchr(s2, '\n')); s2 = e + 1) { *e = 0; char *x = strchr(s2, '|'), *y = x ? strchr(x + 1, '|') : 0; if (!y) continue; *x = *y = 0; sbs(&b, c++ ? ",[" : "["); sbj(&b, s2); sbs(&b, ","); sbj(&b, x + 1); sbs(&b, ","); sbj(&b, y + 1); sbs(&b, "]"); } free(t);
     snprintf(p, sizeof p, UEDIR "/%s/log.txt", tid); size_t z = 0; t = slurp(p, 8 << 20, &z); sbs(&b, "],"); key_mods(&b, tid); sbs(&b, "\"log\":"); sbj(&b, t ? t + (z > 6000 ? z - 6000 : 0) : ""); free(t); }
   { disp d; disp_load(tid, &d); ue_profile pr; int k2 = !prof_load(tid, &pr); sbs(&b, ",\"display\":{"); for (int i = 0, c = 0; i < NDK; i++) if (d.v[i][0]) sbf(&b, "%s\"%s\":\"%s\"", c++ ? "," : "", DK[i].k, d.v[i]); char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/preset-mod.ini", tid);
@@ -482,8 +502,8 @@ static void w_pic(int s, const char *tid, int art) {     /* the game's own icon,
   if (!okid(tid) || !getgame(tid, &g)) { text(s, 404, "no"); return; } snprintf(d[0], P, ROOTFS "/user/appmeta/%s", tid); snprintf(d[1], P, "%.1000s/sce_sys", g.path); snprintf(d[2], P, ROOTFS "/system_data/priv/appmeta/%s", tid); snprintf(d[3], P, "%.1000s/sce_sys", g.tree);
   for (int f = 0; F[art][f]; f++) for (int i = 0; i < 4; i++) { snprintf(p, sizeof p, "%s/%s", d[i], F[art][f]); char *b = slurp(p, 24 << 20, &n); if (b && n > 8 && !memcmp(b, "\x89PNG", 4)) { reply(s, 200, "image/png", b, n); free(b); return; } free(b); } text(s, 404, "no");
 }
-static void w_sample(int s) {
-  int f = open(HOME "/sample.zip", O_RDONLY); if (f < 0) { text(s, 404, "no"); return; } char h[300], *b = malloc(1 << 18); long long z = lseek(f, 0, SEEK_END); lseek(f, 0, SEEK_SET); int k = snprintf(h, sizeof h, "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: %lld\r\nContent-Disposition: attachment; filename=\"madhouse-sample.zip\"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", z); ssize_t r; if (b && !sendall(s, h, k)) while ((r = read(f, b, 1 << 18)) > 0) if (sendall(s, b, r)) break; free(b); close(f);
+static void w_zip(int s, const char *zn) {
+  char zp[200]; snprintf(zp, sizeof zp, HOME "/%s", zn); int f = open(zp, O_RDONLY); if (f < 0) { text(s, 404, "no"); return; } char h[300], *b = malloc(1 << 18); long long z = lseek(f, 0, SEEK_END); lseek(f, 0, SEEK_SET); int k = snprintf(h, sizeof h, "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: %lld\r\nContent-Disposition: attachment; filename=\"madhouse-sample.zip\"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", z); ssize_t r; if (b && !sendall(s, h, k)) while ((r = read(f, b, 1 << 18)) > 0) if (sendall(s, b, r)) break; free(b); close(f);
 }
 static void w_cover(int s, const char *tid) {            /* the player's own cover: /data/madhouse/covers/PPSA12345.jpg */
   static const char *X[] = { "jpg", "png", "jpeg", "webp" }; char p[P]; size_t n; if (okid(tid)) for (int i = 0; i < 4; i++) { snprintf(p, sizeof p, HOME "/covers/%s.%s", tid, X[i]); char *b = slurp(p, 24 << 20, &n); if (!b) continue;
@@ -512,7 +532,7 @@ static void *client(void *u) {
         #define AS(n, x, ty) { #n x, ty, a_##n, n##_len }
         static const struct { const char *n, *ty; const unsigned char *d; size_t l; } A[] = { AS(font, ".woff2", "font/woff2"), AS(head, ".woff2", "font/woff2"), AS(hero, ".png", "image/png"), AS(home_b, ".png", "image/png"), AS(home_f, ".png", "image/png"), AS(cover_b, ".png", "image/png"), AS(cover_f, ".png", "image/png"), AS(cyl, ".png", "image/png"), AS(cut, ".png", "image/png"), AS(tick, ".wav", "audio/wav"), AS(spin, ".wav", "audio/wav"), AS(shot, ".wav", "audio/wav"), AS(open, ".wav", "audio/wav") };
         size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
-      else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip")) w_sample(s); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s); else if (!known) text(s, 404, "no");
+      else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip") || !strcmp(t, "/report.zip")) w_zip(s, t + 1); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s); else if (!known) text(s, 404, "no");
       else if (!strcmp(t, "/game")) w_game(s, tid); else if (!strcmp(t, "/list")) w_list(s, &g); else if (!strcmp(t, "/find")) { char pg[8]; qarg(q, "q", nm, sizeof nm); qarg(q, "page", pg, sizeof pg); { char si[12]; qarg(q, "site", si, sizeof si); if (!strcmp(si, "nexus")) w_nexus(s, &g, nm, atoi(pg)); else w_find(s, &g, nm, atoi(pg)); } } else if (!strcmp(t, "/files")) { qarg(q, "id", nm, sizeof nm); w_files(s, nm); } else text(s, 404, "no");
       goto out; }
     if (strcmp(m, "POST") || !ours) { text(s, 403, "no"); goto out; }   /* other websites can't add that header */
@@ -544,7 +564,7 @@ static void *client(void *u) {
     else if (!strcmp(t, "/play")) {
       char run[16], fo[4], m2[300]; qarg(q, "force", fo, sizeof fo); big_app(run); game o; if ((!strncmp(run, "PPSA", 4) || !strncmp(run, "CUSA", 4)) && strcmp(run, tid) && !*fo) { snprintf(m2, sizeof m2, "open:%.250s", getgame(run, &o) ? o.name : "Another game"); text(s, 409, m2); goto out; }
       text(s, 200, "ok"); play_t *a = malloc(sizeof *a); if (a) { snprintf(a->tid, sizeof a->tid, "%s", tid); snprintf(a->name, sizeof a->name, "%s", g.name); pthread_t th; if (pthread_create(&th, 0, play_go, a)) free(a); else pthread_detach(th); } goto out; }
-    else if (in(t + 1, "learn|stock|wipe|roll|good|bad|resume")) snprintf(j.act, sizeof j.act, "%s", t + 1); else { text(s, 404, "no"); goto out; }
+    else if (in(t + 1, "report|learn|stock|wipe|roll|good|bad|resume")) snprintf(j.act, sizeof j.act, "%s", t + 1); else { text(s, 404, "no"); goto out; }
     push(j); text(s, 200, "ok"); }
 out: free(b); shutdown(s, SHUT_WR); { char x[512]; struct timeval z = { 1, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &z, sizeof z); for (int i = 0; i < 64 && recv(s, x, sizeof x, 0) > 0; i++); } close(s); return 0;
 }

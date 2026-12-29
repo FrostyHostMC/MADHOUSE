@@ -6,6 +6,21 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.2 beta (December 29, 2026)
+
+**Added**
+- **A second way online.** If the PS5's own download service can't find a site, MADHOUSE looks the address up itself through Cloudflare or Google and connects directly. The site's certificate is still checked. This is for consoles whose DNS blocks more than Sony, and it covers updates and mod downloads.
+- **Save a report**, at the bottom of a game's Mods tab. It puts the logs in one small zip, `/data/madhouse/report.zip`. On a phone or PC you can download it right there. No game files go in, and home network addresses are taken out.
+- **Crash notes.** If a game crashes with script mods on, the log now says which script and line was running, and the last game functions it used.
+- The log of the time before is kept.
+
+**Confirmed on a real PS5** (0.9.0, firmware 14.42, Mafia: The Old Country)
+- ReShade presets work.
+- UE4SS Lua mods run, and a mod's menu opens with buttons picked on the Buttons page.
+- Free Ride 0.2.0 starts and its menu opens, but the game crashed later. Being looked into.
+
+The new parts of this version are tested on a PC, not on a PS5 yet.
+
 ## 0.9.1 beta (December 29, 2026)
 
 **Changed**

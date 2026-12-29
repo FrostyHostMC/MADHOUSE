@@ -141,7 +141,8 @@ static u8*find_func(u8*st,const char*n){
 #define CPF_CONST 0x2ull
 static u64 pflags(u8*p){return RD(u64,p,G.pflags);}
 typedef void (*pe_t)(void*,void*,void*);
-static void dispatch(u8*o,u8*f,void*parms){ ((pe_t)((void**)PTR(o,0))[G.f.pe_slot])(o,f,parms); }
+static inline void crumb(const u8*f,const void*o,const char*m); static volatile int incall_;
+static void dispatch(u8*o,u8*f,void*parms){ crumb(f,o,0); ((pe_t)((void**)PTR(o,0))[G.f.pe_slot])(o,f,parms); incall_--; }
 static void eng_free(void*p){ if(p) ((void(*)(void*))(G.base+G.f.fmem_free))(p); }
 
 /* Unreal's own library functions do the jobs that would otherwise need more addresses */
@@ -274,6 +275,7 @@ static void set_val(lua_State*L,u8*p,u8*a,int v){
 }
 
 /* ---------- calling the game ---------- */
+#include "crash.inc"
 static int call_fn(lua_State*L,u8*o,u8*f,int first){
   int top=lua_gettop(L),sz=F_PSIZE(f); if(pthread_self()!=G.tid)return luaL_error(L,"wrong thread");
   u8*pm=lua_newuserdatauv(L,sz+32,0); int own=lua_gettop(L); memset(pm,0,sz+32); int a=first; u8*ret=0;
@@ -483,7 +485,7 @@ static int is_unity; static int unity_lua(lua_State*L);
 static void frame(void){
   static int st; if(!G.ready||st<0)return;
   if(!st){ G.tid=pthread_self(); G.safe=0; if(!is_unity)find_libs(); if(!is_unity&&(!Lb.lib||!Lb.pad||!Lb.toname)){eng_log("stopped: Unreal's string library isn't in this game");st=-1;return;}
-    st=start_lua()||(is_unity&&unity_lua(G.L))?-1:1; if(st<0){eng_log("stopped: scripts couldn't start");plat_notify("MADHOUSE: script mods couldn't start. See the game's log in MADHOUSE.");} return; }
+    st=start_lua()||(is_unity&&unity_lua(G.L))?-1:1; if(st>0)crash_watch(); if(st<0){eng_log("stopped: scripts couldn't start");plat_notify("MADHOUSE: script mods couldn't start. See the game's log in MADHOUSE.");} return; }
   if(G.busy)return; lua_State*L=G.L; int top=lua_gettop(L); if(!is_unity)look_new(L); static int fn; lua_getfield(L,LUA_REGISTRYINDEX,"mh.onframe"); run(L,0,0,is_unity&&fn<2?60.0:5.0); if(fn<2)fn++; lua_settop(L,top);
 }
 __attribute__((used)) void *slot_entry(u64 n,float dt){

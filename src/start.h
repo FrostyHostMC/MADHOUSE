@@ -107,7 +107,7 @@ static void part_link(int s) {
     while (!bad && n - at >= 12) { uint32_t h[3]; memcpy(h, b + at, 12); if (h[1] > 1000 || h[2] > 8 << 20) { bad = 1; break; } if (n - at - 12 < (size_t)h[1] + h[2]) break; char nm[1001]; memcpy(nm, b + at + 12, h[1]); nm[h[1]] = 0; const char *d = b + at + 12 + h[1]; size_t dn = h[2]; at += 12 + h[1] + h[2];
       if (h[0] == 'H' && !pid) { char t[40]; snprintf(t, sizeof t, "%.*s", (int)(dn < 39 ? dn : 39), d); int who = 0, again = 0; sscanf(t, "%d %d", &who, &again); snprintf(tid, sizeof tid, "%s", try_tid);
         if (!try_pid || !okid(tid) || !alive(try_pid) || !wants(tid)) { part_frame(s, 'N', "", "", 0); bad = 1; break; } pid = try_pid; if (who != pid) step("it calls itself %d", who);
-        snprintf(root, sizeof root, UEDIR "/%s", tid); snprintf(p, sizeof p, "%s/log.txt", root); if (!again) unlink(p); lg = fopen(p, "a"); snprintf(t, sizeof t, "%d %lld\n", pid, boot_time()); hard(UEDIR "/started", t, 0); step(again ? "it called in again" : "it called in");
+        snprintf(root, sizeof root, UEDIR "/%s", tid); snprintf(p, sizeof p, "%s/log.txt", root); if (!again) { char o1[P]; snprintf(o1, sizeof o1, "%s/log-before.txt", root); struct stat ls; if (!stat(p, &ls) && ls.st_size) rename(p, o1); } lg = fopen(p, "a"); snprintf(t, sizeof t, "%d %lld\n", pid, boot_time()); hard(UEDIR "/started", t, 0); step(again ? "it called in again" : "it called in");
         if (part_sync(s, &l, root) || part_frame(s, 'G', "", "", 0)) bad = 1; step("it has its files (%d)", l.n); next = time(0) + 1; }
       else if (!pid) bad = 1;
       else if (h[0] == 'L') { if (lg) { fwrite(d, 1, dn, lg); fflush(lg); if (early++ < 200) fsync(fileno(lg)); } }   /* early lines must survive the console going down */

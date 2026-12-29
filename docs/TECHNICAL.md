@@ -8,12 +8,12 @@
 - **Mod sites:** Nexus is read through its public API without an account. Downloading from it needs your own login.
 
 ## Build
-Everything is in `src`. Install [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk) and set `PS5_PAYLOAD_SDK`. Build zlib, xz (liblzma) and libarchive 3.7.7 as static libraries with `prospero-cmake` into `src/deps/ps5`, then run `make`. `make mock` builds a Linux test version that uses `/tmp/ps5` as a fake console. It needs the same libraries in `src/deps/host`.
+Everything is in `src`. Install [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk) and set `PS5_PAYLOAD_SDK`. Build zlib, xz (liblzma), libarchive 3.7.7 and Mbed TLS 3.6.8 (with `src/tls_config.h` as its config file) as static libraries into `src/deps/ps5`, then run `make`. `make mock` builds a Linux test version that uses `/tmp/ps5` as a fake console. It needs the same libraries in `src/deps/host`.
 
 ## Art
 All artwork is original. `art/wood.py` prints every picture as a woodcut in three flat inks: black, violet and white. Each tone is a carved line. The home picture and the empty cover come in two sheets, so the page can turn the cylinder between them. The dashboard pictures are packed as BC7 by `art/bc7.py`. `src/word.py` holds the lettering, and `src/gun.py` makes the sounds. The page is `src/index.src.html` with `src/style.css`, joined by `src/embed.py`. Fonts: Big Shoulders and Hanken Grotesk (SIL OFL, see `licenses`).
 
-GPL-3.0-or-later. Uses libarchive (BSD), liblzma (0BSD) and zlib. Overlay behaviour learned from ShadowMountPlus; API notes from Akeno PS5 Mod Manager.
+GPL-3.0-or-later. Uses libarchive (BSD), liblzma (0BSD), zlib and Mbed TLS (Apache-2.0 or GPL-2.0-or-later). Overlay behaviour learned from ShadowMountPlus; API notes from Akeno PS5 Mod Manager.
 
 ## Script mods (Unreal games, locked for now)
 
