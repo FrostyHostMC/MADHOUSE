@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.0"
+#define MH_VERSION "0.9.1"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -118,7 +118,7 @@ static void push(jobt j) { jobt *n = malloc(sizeof j); if (!n) return; *n = j; n
 static uint32_t crcfile(const char *p) { FILE *f = fopen(p, "rb"); uint32_t h = 2166136261u; static uint8_t b[262144]; size_t n; if (!f) return 0; while ((n = fread(b, 1, sizeof b, f))) for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 16777619u; } fclose(f); return h; }
 static int part_running(void);
 static int replan(const game *g, mod *md) { gmap *m = map_load(g->id); if (!m) return -1; char r[P]; moddir(r, g->id, md->id, "files"); plan p; make_plan(g, m, r, md, &p); plan_save(g->id, md, &p); plan_free(&p); map_done(m); return 0; }
-#define PLANV "3"
+#define PLANV MH_VERSION
 static void replan_all(void) {                    /* a new version judges the mods that are already here again; what is on stays on */
   char *t = slurp(HOME "/planned", 20, 0); int same = t && !strcmp(t, PLANV); free(t); if (same) return;
   for (int i = 0; i < NG; i++) { game g; char id[16]; snprintf(id, sizeof id, "%s", GM[i].id); if (!getgame(id, &g)) continue; mod *ms; int n = mods_of(id, &ms); for (int k = 0; k < n; k++) if (!replan(&g, &ms[k])) mod_save(id, &ms[k]); free(ms); } spit(HOME "/planned", PLANV, strlen(PLANV));
@@ -166,11 +166,15 @@ static void gone_games(void) {
     if (d) closedir(d); }
 }
 static void where_is(const game *g) { char p[P]; snprintf(p, sizeof p, UEDIR "/%s", g->id); mkdirs(p); chmod(p, 0777); snprintf(p, sizeof p, UEDIR "/%s/where", g->id); spit(p, g->path, strlen(g->path)); }
+static void made(const game *g);
 static int reapply(game *g, const char *okmsg) {
   char why[200]; int f, c; if (apply(g, why, sizeof why, &f, &c)) { done(1, "%s", why); return -1; }
-  forget_resume(g->id); where_is(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
+  forget_resume(g->id); where_is(g); made(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
   if (okmsg) { char a[80] = "", b[120] = ""; if (f) snprintf(a, sizeof a, " %d file%s over the game.", f, f == 1 ? " is layered" : "s are layered"); if (c) snprintf(b, sizeof b, " %d of them %s in two mods, so the lower mod in the list won.", c, c == 1 ? "was" : "were"); char d[150] = ""; int nh = isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini"); if (scr_on(g->id)) { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", g->id); snprintf(d, sizeof d, "%s", !nh ? " It needs nexHEN: load it before you start the game." : isfile(lf) ? " Scripts start with the game. Play once, then look under Buttons." : " It starts with the game. See the Picture tab."); } else if (!f && strstr(okmsg, " is on.")) snprintf(d, sizeof d, " Nothing in it could be used, though."); done(0, "%s%s%s%s", okmsg, a, b, d); } return 0;
 }
+/* What a game's mods were last put together for: MADHOUSE's version, the game's version and its program file */
+static void made_for(const game *g, char *o, size_t n) { char tree[P], f[P]; struct stat s; memset(&s, 0, sizeof s); find_tree(g, tree); snprintf(f, sizeof f, "%s/eboot.bin", tree); if (!*tree || stat(f, &s)) s.st_size = 0; snprintf(o, n, MH_VERSION " %s %lld %lld", g->ver, (long long)s.st_size, s.st_size ? (long long)s.st_mtime : 0); }
+static void made(const game *g) { char o[200], p[P]; made_for(g, o, sizeof o); snprintf(p, sizeof p, HOME "/index/%s.made", g->id); spit(p, o, strlen(o)); }
 static int game_running(const char *tid);
 static int add_mod(game *g, const char *file, const char *name, const char *src, mod *out, int quiet);
 static void newmsg(const mod *m, game *g); static int took_over(game *g, mod *m); static void from_new(const char *tid, const mod *m, const char *file, const char *name, const char *src);
@@ -273,10 +277,18 @@ static J *nexus(const char *query, const char *vars, char *err, size_t en) {
 #endif
 #include "follow.h"
 #include "sample.h"
+/* Play was pressed: get this one game ready, and only if something changed since last time. Nothing else is looked at. */
+static volatile int prep_no;
+static void prep(game *g) {
+  mod *ms; int n = mods_of(g->id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on; free(ms); char p[P], now[200]; snprintf(p, sizeof p, UEDIR "/%s/display.set", g->id); int pic = isfile(p); if ((!on && !pic) || game_running(g->id)) return;
+  made_for(g, now, sizeof now); snprintf(p, sizeof p, HOME "/index/%s.made", g->id); char *was = slurp(p, 200, 0); int same = was && !strcmp(was, now); free(was); if (same && !stale(g)) return;
+  job(-1, "Getting %s ready", g->name); learn_now(g); if (on) reapply(g, 0); restudy(g); { char why[220]; scr_refresh(g->id, why, sizeof why); } made(g);
+}
 static void run_job(jobt *j) {
   game g; if (!strcmp(j->act, "off")) { job(-1, "Turning mods off"); int had = due(0), left = due(1); if (had > left) done(0, "Mods in %d game%s were turned off. %s", had - left, had - left == 1 ? "" : "s", j->a); return; }
   if (!strcmp(j->act, "scan")) { int before = NG; scan_games(); gone_games(); if (j->a[0] == 'q' && before == NG) return; if (due(0)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); snprintf(o.a, sizeof o.a, "Open a game to turn them back on."); push(o); } replan_all(); done(0, "Found %d game%s.", NG, NG == 1 ? "" : "s"); return; }
-  if (!getgame(j->tid, &g)) { done(1, "That game isn't here any more"); return; } mod m; char p[P], err[200] = "";
+  if (!getgame(j->tid, &g)) { if (!strcmp(j->act, "prep")) prep_no++; else done(1, "That game isn't here any more"); return; } mod m; char p[P], err[200] = "";
+  if (!strcmp(j->act, "prep")) { prep(&g); prep_no++; return; }
   if (strcmp(j->act, "learn") && strcmp(j->act, "learnq") && strcmp(j->act, "sample")) modded(g.id);
   if (!strcmp(j->act, "sample")) { int k = 0; if (sample_make(&g, &k)) done(1, "Couldn't save a sample. Read the game's files first."); else done(0, "Sample saved: %d files. It's /data/madhouse/sample.zip.", k); return; }
   if (!strcmp(j->act, "learn")) {
@@ -484,6 +496,7 @@ typedef struct { char tid[16], name[200]; } play_t;
 static void *play_go(void *u) {
   static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; play_t a = *(play_t *)u; free(u); if (pthread_mutex_trylock(&one)) return 0; usleep(700000);   /* let the page show its answer */
   char run[16]; int id = big_app(run), r = -1; if (id > 0 && strcmp(run, a.tid)) { int k = close_app(id); printf("madhouse: closed %s (0x%x)\n", *run ? run : "?", k); for (int i = 0; i < 40 && big_app(run) == id; i++) usleep(200000); usleep(800000); }
+  { jobt pj; memset(&pj, 0, sizeof pj); strcpy(pj.act, "prep"); snprintf(pj.tid, sizeof pj.tid, "%s", a.tid); int no = prep_no; push(pj); for (int i = 0; i < 3000 && prep_no == no; i++) usleep(100000); }   /* after the other game closed, so its memory is free */
   for (int i = 0; i < 2; i++) { r = launch(a.tid); printf("madhouse: start %s: 0x%x\n", a.tid, r); if (r >= 0) break; sleep(2); if (big_app(run) > 0 && !strcmp(run, a.tid)) { r = 0; break; } }
   if (r < 0) note("MADHOUSE couldn't start %s (0x%x). Start it from the home screen.", a.name, r); pthread_mutex_unlock(&one); return 0;
 }

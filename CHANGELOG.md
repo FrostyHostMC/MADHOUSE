@@ -6,6 +6,17 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.1 beta (December 29, 2026)
+
+**Changed**
+- **Play gets the game ready first.** When you start a modded game from MADHOUSE, it checks that one game. If the game or MADHOUSE changed since last time, it puts the mods together again and studies the game's program, after the other game has closed. If nothing changed, the game starts right away. No other game is looked at.
+- Mods you already added are judged again once after each MADHOUSE update, so new features reach them.
+
+**Corrected**
+- Earlier versions said a PS5 can never run Windows machine code. That was wrong: [VIModLoader](https://github.com/flashierpeak/VIModLoader) runs some PC `.asi` and `.dll` mods for one game by standing in for Windows and for that game's script hook. MADHOUSE can't do this yet, and now says so.
+
+Not confirmed on a real PS5 yet.
+
 ## 0.9.0 beta (December 29, 2026)
 
 **Added**

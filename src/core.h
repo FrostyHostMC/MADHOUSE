@@ -403,7 +403,7 @@ static int cs_kind(plan *p, const char *root, item *it, const char *l, int unity
   if (dll) { if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) return 0; int k = dll_kind(f); if (k == DLL_NOT) return 0;
     int other = 0; for (int i = 0; i < p->n; i++) { char q[P]; snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); other |= &p->v[i] != it && !strcmp(ext(q), ".dll") && !dll_loader(base(q)); }
     if (k != DLL_GTA && dll_loader(b) && (unity || other || k != DLL_NATIVE)) { it->why = "Part of the mod loader; MADHOUSE does this job itself"; return 2; }
-    if (k == DLL_NATIVE) { it->why = "Windows machine code. A PS5 can't run it; only its author can build it for another system"; return 3; }
+    if (k == DLL_NATIVE) { it->why = "Windows machine code. MADHOUSE can't run this kind yet"; return 3; }
     if (k == DLL_GTA) { it->why = "GTA V script. MADHOUSE can read it, but doesn't know the PS5 version's own functions yet"; return 3; }
     if (k == DLL_GAME) { it->why = "Replaces the PC game's whole code, which the PS5 version doesn't have in this form"; return 3; }
     if (!unity) { it->why = k == DLL_UNITY ? "C# script for a Unity game, and this game isn't one" : "C# program that no script system I know would start"; return 3; } }

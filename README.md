@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.0_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.1_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -65,7 +65,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Choosing a controller button for any PC key | 🧪 Needs testing | New in 0.9.0. Per game and per mod |
 | GTA V scripts (ScriptHookVDotNet) | ❌ Not yet | Recognised, but the PS5 version's functions are unknown |
 | PC models in some engines | ⚠️ Often won't load | They need a PS5 version of the model. MADHOUSE converts many textures, not models |
-| Windows machine code (native `.dll`, `.asi`, `.exe`) | ❌ Can't run | Windows code doesn't run on a PS5. C# `.dll` scripts are a different thing, see above |
+| Windows machine code (native `.dll`, `.asi`) | ❌ Not yet | It needs a stand-in for Windows and for each game's script hook. C# `.dll` scripts are a different thing, see above |
 
 A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.
 
