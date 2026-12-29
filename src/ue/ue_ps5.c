@@ -47,12 +47,20 @@ int plat_pad(eng_pad*o){
 }
 void*plat_sym(const char*lib,const char*name){uint32_t h;void*r=0;K_IN;pid_t p=getpid();if(!kernel_dynlib_handle(p,lib,&h))r=(void*)kernel_dynlib_dlsym(p,h,name);K_OUT;return r;}
 int plat_poke(void*at,uint64_t v){K_IN;pid_t p=getpid();intptr_t pg=(intptr_t)at&~0x3FFFll;if(!kernel_mprotect(p,pg,0x4000,3))*(volatile uint64_t*)at=v;else mdbg_copyin(p,&v,(intptr_t)at,8);K_OUT;return*(volatile uint64_t*)at==v?0:-1;}
+/* Unity's C# module: MADHOUSE wrote down what this game calls it */
+void*plat_il(const char*name){ static char lib[80]; if(!*lib){char*u=plat_get("unity",0);snprintf(lib,sizeof lib,"%s",u?u:"");lib[strcspn(lib,"\r\n")]=0;free(u);if(!*lib)strcpy(lib,"Il2CppUserAssemblies.prx");}
+  static const char*const T[]={"Il2CppUserAssemblies.prx","Il2cppUserAssemblies.prx","il2cppuserassemblies.prx","GameAssembly.prx"}; void*r=plat_sym(lib,name); if(!r)for(size_t i=0;i<sizeof T/sizeof*T&&!r;i++){r=plat_sym(T[i],name);if(r)strcpy(lib,T[i]);} if(!r){K_IN;pid_t p=getpid();r=(void*)kernel_dynlib_dlsym(p,0,name);K_OUT;} return r; }
+/* Program code can't be read or written the ordinary way, so go through the system's debugging channel, and check what arrived */
+int plat_code_read(const void*at,void*to,size_t n){K_IN;int r=mdbg_copyout(getpid(),(intptr_t)at,to,n);K_OUT;return r?-1:0;}
+int plat_code_write(void*at,const void*from,size_t n){char b[256];if(n>sizeof b)return -1;K_IN;int r=mdbg_copyin(getpid(),from,(intptr_t)at,n);if(!r)r=mdbg_copyout(getpid(),(intptr_t)at,b,n);K_OUT;return r||memcmp(b,from,n)?-1:0;}
 void*plat_gpumem(size_t n,size_t al){
   K_IN; pid_t p=getpid();uint32_t h=1;if(!kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory"))h=0x2001; uint64_t(*size)(void)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelGetDirectMemorySize");int(*get)(int64_t,int64_t,uint64_t,uint64_t,int,int64_t*)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelAllocateDirectMemory");int(*map)(void**,uint64_t,int,int,int64_t,uint64_t)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory"); K_OUT;
   int64_t off=0;void*va=0;if(!size||!get||!map||get(0,(int64_t)size(),n,al,3,&off)||map(&va,n,0x33,0,off,al))return 0;return va;}
 static uint8_t*base_;
 static int readable(const void*p,size_t n){static int f[2]={-1,-1};if(f[0]<0&&pipe(f))return 0;char j[64];if(n>64)n=64;ssize_t w=write(f[1],p,n);if(w<=0)return 0;read(f[0],j,w);return 1;}
 static void tell(const char*m){box_say(m);plat_notify(m);}
+int eng_boot_unity(void);
+static void*unity(void*x){(void)x;char m[220];int r=eng_boot_unity();if(r){snprintf(m,sizeof m,"C# script mods didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}return 0;}
 static void*engine(void*x){
   (void)x; char m[220]; int e=box_open(30);
   if(e==1)return 0;                                       /* MADHOUSE doesn't want us in this game */
@@ -60,11 +68,12 @@ static void*engine(void*x){
   box_run();
   /* Only go on when the notes match the game in memory. It may still be settling, so look for a while.
    * A different version agrees nowhere; one pointer the game changed itself is no reason to stop. */
+  int uni=plat_mtime("unity")>=0&&plat_mtime("scripts-on")>=0; if(uni){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t ut;pthread_attr_t ua;pthread_attr_init(&ua);pthread_attr_setstacksize(&ua,1<<20);pthread_attr_setdetachstate(&ua,PTHREAD_CREATE_DETACHED);pthread_create(&ut,&ua,unity,0);if(plat_mtime("files/display.txt")<0||plat_mtime("profile.txt")<0)return 0;}
   static ue_profile p; char*t=plat_get("profile.txt",0); if(!t||ue_profile_parse(t,&p)){free(t);tell("MADHOUSE has no notes about this game yet. Set the picture choice again, then restart the game.");return 0;} free(t);
   int same=0; for(int go=0;go<60;go++){ if(go)usleep(500000); same=0; for(int i=0;i<p.nck;i++)same+=readable(base_+p.ck_at[i],8)&&*(uint8_t**)(base_+p.ck_at[i])==base_+p.ck_to[i]; if(same*4>=p.nck*3)break; }
   if(!p.nck||same*4<p.nck*3){snprintf(m,sizeof m,"This game doesn't match MADHOUSE's notes (%d of %d). In MADHOUSE, press Read again on the game's page.",same,p.nck);tell(m);return 0;}
-  eng_openlog(); eng_log("MADHOUSE's part is in the game (%d of %d points match)",same,p.nck); keep_pipe(); pad_find(); if(plat_mtime("files/display.txt")>=0){eng_log("picture and frame rate: starting");gfx_start(base_,&p);eng_log("picture and frame rate: listening");}
-  if(plat_mtime("scripts-on")<0)return 0;                 /* nothing here needs the script engine */
+  if(!uni)eng_openlog(); eng_log("MADHOUSE's part is in the game (%d of %d points match)",same,p.nck); if(!uni){keep_pipe(); pad_find();} if(plat_mtime("files/display.txt")>=0){eng_log("picture and frame rate: starting");gfx_start(base_,&p);eng_log("picture and frame rate: listening");}
+  if(uni||plat_mtime("scripts-on")<0)return 0;                 /* nothing here needs the script engine */
   int r=eng_boot(base_,&p);if(r){snprintf(m,sizeof m,"Script mods and Unreal graphics settings didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}
   return 0;
 }

@@ -351,6 +351,7 @@ static int junk(const char *l) {
   const char *b = base(l);
   return in(b, "readme|readme.txt|readme.md|read me.txt|license|license.txt|changelog.txt|changelog.md|credits.txt|desktop.ini|thumbs.db|.ds_store|meta.ini|manifest.json|modinfo.ini|fomod") || in(ext(b), ".url|.lnk|.pdf|.docx|.rtf|.md|.nfo|.psd|.bak") || strstr(l, "__macosx/") || strstr(l, "fomod/") || !strncmp(b, "readme", 6) || !strncmp(b, "._", 2);
 }
+#include "dll.h"
 static int put(const char *src, const char *dst);
 #include "fit.h"
 static const char *PATHWORD = "mods|mod|files|file|data files|install|copy|optional|main|new folder|content|main files|~mods";
@@ -395,9 +396,30 @@ static int all_lower(gmap *m, const char *dst) {   /* is everything in this game
   const char *e = strchr(dst, '/'); size_t n = e ? e - dst + 1 : 0; int k = 0; if (!n || n > 199) return 0; static char was[200]; static gmap *wm; static int wn, wr; if (wm == m && wn == m->n && strlen(was) == n && !strncmp(was, dst, n)) return wr; wm = m; wn = m->n; snprintf(was, sizeof was, "%.*s", (int)n, dst); wr = 0;
   for (int i = 0; i < m->n; i++) if (!strncasecmp(m->e[i].path, dst, n)) { k++; if (strcmp(m->e[i].path, m->e[i].low)) return 0; } return wr = k > 0;
 }
+/* C# script mods: what each DLL is, and which files travel with one. Gives 1 script, 2 skip, 3 can't run, 0 not ours */
+#define CSEXT ".json|.cfg|.ini|.xml|.csv|.txt|.yaml|.yml|.toml|.lang|.png|.jpg|.jpeg"
+static int cs_kind(plan *p, const char *root, item *it, const char *l, int unity, char *dst, size_t dn) {
+  char f[P]; const char *b = base(l), *x = ext(l); int dll = !strcmp(x, ".dll"); if (in(b, "doorstop_config.ini|.doorstop_version|changelog.txt") || strstr(l, "bepinex/core/") || strstr(l, "bepinex/interop/") || !strncmp(l, "melonloader/", 12) || strstr(l, "/melonloader/") || !strncmp(l, "dotnet/", 7)) { it->why = "Part of the mod loader; MADHOUSE does this job itself"; return 2; } if (!dll && !in(x, CSEXT)) return 0;
+  if (dll) { if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) return 0; int k = dll_kind(f); if (k == DLL_NOT) return 0;
+    int other = 0; for (int i = 0; i < p->n; i++) { char q[P]; snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); other |= &p->v[i] != it && !strcmp(ext(q), ".dll") && !dll_loader(base(q)); }
+    if (k != DLL_GTA && dll_loader(b) && (unity || other || k != DLL_NATIVE)) { it->why = "Part of the mod loader; MADHOUSE does this job itself"; return 2; }
+    if (k == DLL_NATIVE) { it->why = "Windows machine code. A PS5 can't run it; only its author can build it for another system"; return 3; }
+    if (k == DLL_GTA) { it->why = "GTA V script. MADHOUSE can read it, but doesn't know the PS5 version's own functions yet"; return 3; }
+    if (k == DLL_GAME) { it->why = "Replaces the PC game's whole code, which the PS5 version doesn't have in this form"; return 3; }
+    if (!unity) { it->why = k == DLL_UNITY ? "C# script for a Unity game, and this game isn't one" : "C# program that no script system I know would start"; return 3; } }
+  else if (!unity) return 0;
+  /* the folder of the nearest script DLL above this file decides the name */
+  const char *nm = 0; size_t cut = 0, nl = 0; static __thread char keepn[200];
+  for (int i = 0; i < p->n; i++) { char q[P]; snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); if (strcmp(ext(q), ".dll") || dll_loader(base(q))) continue; char *sl = strrchr(q, '/'); size_t k = sl ? (size_t)(sl - q) : 0; if (k && (strncmp(l, q, k) || l[k] != '/')) continue; if (!k && !dll && strchr(l, '/')) continue; if (nm && k < cut) continue;
+    if (!dll) { if (snprintf(f, sizeof f, "%s/%s", root, p->v[i].src) >= (int)sizeof f) continue; int kd = dll_kind(f); if (kd != DLL_UNITY && kd != DLL_CS) continue; }
+    /* up past folders that only say where a loader looks */
+    char d[P]; snprintf(d, sizeof d, "%.*s", (int)k, p->v[i].src); char *w = strrchr(d, '/'); w = w ? w + 1 : d; char lw[P]; snprintf(lw, sizeof lw, "%s", w); lower(lw); cut = k;
+    if (!*w || in(lw, "plugins|bepinex|mods|userlibs|patchers|core|net6|net35|net472|netstandard2.0|netstandard2.1|bin|release")) { const char *bn = base(p->v[i].src); snprintf(keepn, sizeof keepn, "%.*s", (int)(strlen(bn) - 4 > 150 ? 150 : strlen(bn) - 4), bn); } else snprintf(keepn, sizeof keepn, "%.150s", w); nm = keepn; }
+  if (!nm) return 0; nl = strlen(nm); (void)nl; snprintf(dst, dn, "Mods/%s/%s", nm, it->src + (cut ? cut + 1 : 0)); return 1;
+}
 static void make_plan(const game *g, gmap *m, const char *root, const mod *md, plan *p) {
   memset(p, 0, sizeof *p); walk(root, "", 0, pl_cb, p); if (p->n) qsort(p->v, p->n, sizeof(item), cmpi); fomod_plan(p, root, md->option);
-  char paks[P] = ""; int unreal = !strcmp(m->engine, "Unreal"), creation = !strcmp(m->engine, "Creation"), bp = 0; char datad[P] = "";
+  char paks[P] = ""; int unreal = !strcmp(m->engine, "Unreal"), creation = !strcmp(m->engine, "Creation"), unity = !strcmp(m->engine, "Unity"), bp = 0; char datad[P] = "";
   { char cur[P]; for (int i = 0; i < m->n; i++) { const char *x = ext(m->e[i].low); snprintf(cur, sizeof cur, "%s", m->e[i].path); char *s = strrchr(cur, '/'); if (s) *s = 0; else cur[0] = 0;
       if (unreal && in(x, ".pak|.utoc")) { int sc = 1 + 2 * (strstr(m->e[i].low, "content/paks/") != 0); if (sc > bp) { bp = sc; strcpy(paks, cur); } }
       if (creation && !datad[0] && in(x, ".bsa|.ba2|.esm")) strcpy(datad, cur); } }
@@ -411,6 +433,8 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     if (unreal) { char sd[P]; int sk = scr_kind(p, it->src, sd, sizeof sd);
       if (sk == 2) { it->st = SKIP; it->why = "Part of UE4SS; MADHOUSE has its own script engine"; it->conv = -1; continue; }
       if (sk == 1) { it->conv = -1; if (in(ext(l), PCCODE)) { it->st = NO; it->why = "Windows program code"; continue; } it->scr = 1; it->dst = strdup(sd); it->st = TRY; it->why = "Script, runs in MADHOUSE's own engine"; continue; } }
+    if (g->ps5) { char sd[P]; int ck = cs_kind(p, root, it, l, unity, sd, sizeof sd); if (ck) { it->conv = -1; if (ck == 2) { it->st = SKIP; continue; } if (ck == 3) { it->st = NO; continue; } if (it->size > (8 << 20)) { it->st = NO; it->why = "Too big to go into a running game (the limit is 8 MB)"; continue; }
+        it->scr = 6; it->dst = strdup(sd); it->st = TRY; it->why = strcmp(ext(l), ".dll") ? "Belongs to a C# script" : "C# script, runs in MADHOUSE's own engine"; continue; } }
     if (strstr(l, "binaries/win64/") || strstr(l, "binaries/wingdk/")) { it->why = "Belongs to the Windows version of the game"; it->conv = -1; continue; }
     if (in(ext(l), PCCODE)) { it->why = "Windows program code"; continue; }
     int best = 0, tie = 0, bi = -1;
@@ -604,10 +628,11 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   gmap *m = map_load(g->id); if (!m) { snprintf(why, wn, "I haven't learned this game's files yet"); free(ms); return -1; }
   snprintf(build, sizeof build, "%s/off-build-%s", bdir, g->id); rmtree(build); if (mkdirs(build)) { snprintf(why, wn, "Couldn't create the mod layer"); map_done(m); free(ms); return -1; }
   cpc c = { 0, build, 0, 0, 0, 0 }; if (keep[0]) walk(keep, "", 0, base_cb, &c);
-  static bld B; memset(&B, 0, sizeof B); B.g = g; B.m = m; snprintf(B.build, P, "%s", build); snprintf(B.dir, P, HOME "/tmp/stage"); rmtree(B.dir); mkdirs(B.dir); keys_load(&B.ks, g->id); char *tree = B.tree; find_tree(g, tree); sb plug = { 0 }, nw = { 0 }; int bad = c.err, k = 0, us = 0; char uw[200] = "Couldn't study this game"; ue_profile pr; memset(&pr, 0, sizeof pr);
+  static bld B; memset(&B, 0, sizeof B); B.g = g; B.m = m; snprintf(B.build, P, "%s", build); snprintf(B.dir, P, HOME "/tmp/stage"); rmtree(B.dir); mkdirs(B.dir); keys_load(&B.ks, g->id); char *tree = B.tree; find_tree(g, tree); sb plug = { 0 }, nw = { 0 }; int bad = c.err, k = 0, us = 0, uny = 0; { char u[P]; snprintf(u, sizeof u, UEDIR "/%s/unity", g->id); unlink(u); } char uw[200] = "Couldn't study this game"; ue_profile pr; memset(&pr, 0, sizeof pr);
   for (int i = 0; i < nm && !bad; i++) {
     if (!ms[i].on) continue; job(k++ * 100 / on, "Adding %s", ms[i].name); char root[P]; moddir(root, g->id, ms[i].id, "files"); plan p; make_plan(g, m, root, &ms[i], &p);
     for (int q = 0; q < p.n && !bad; q++) { item *it = &p.v[q]; char s[P], d[P], o[P], w[200]; if (it->st > TRY || !it->dst) continue;
+      if (it->scr == 6) { if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; sl_add(scr, s, it->dst); if (!uny) { uny = 1; char md_[P] = "Il2CppUserAssemblies.prx"; for (int e = 0; e < m->n; e++) if (strstr(base(m->e[e].low), "il2cpp") && in(ext(m->e[e].low), ".prx|.sprx")) snprintf(md_, sizeof md_, "%s", base(m->e[e].path)); char u[P]; if (tree[0]) { snprintf(u, sizeof u, "%s/Media/Modules", tree); DIR *dd = opendir(u); struct dirent *de; while (dd && (de = readdir(dd))) if (strcasestr(de->d_name, "il2cpp") && in(ext(de->d_name), ".prx|.sprx")) snprintf(md_, sizeof md_, "%s", de->d_name); if (dd) closedir(dd); } snprintf(u, sizeof u, UEDIR "/%s", g->id); mkdirs(u); snprintf(u, sizeof u, UEDIR "/%s/unity", g->id); spit(u, md_, strlen(md_)); chmod(u, 0666); } continue; }
       if (it->scr) { if (!us) { if (!tree[0] && prof_load(g->id, &pr)) bl_tree(&B); us = (scr_study(g->id, tree, build, uw, sizeof uw) && tree[0]) || prof_load(g->id, &pr) ? -1 : 1; } const char *no = us < 0 ? uw : it->scr == 3 ? (pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR] ? 0 : "This game shows its frames in a way effects can't join yet") : pr.unreal ? 0 : "Unreal's inner workings weren't found in this game";
         if (no) { it->st = NO; char *w = why_buf(); snprintf(w, 220, "%s", no); it->why = w; continue; } if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; if (it->scr == 4) { char *t = slurp(s, 1 << 18, 0); if (t) cvar_lines(t, cv); free(t); } else sl_add(scr, s, it->dst); continue; }
       if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s || snprintf(d, sizeof d, "%s/%s", build, it->dst) >= (int)sizeof d) continue; w[0] = 0; int pl = bl_place(&B, s, it, clash, w, sizeof w); if (pl < 0) { bad = 1; break; } if (!pl) { it->st = NO; char *q2 = why_buf(); snprintf(q2, 220, "%s", w); it->why = q2; continue; }

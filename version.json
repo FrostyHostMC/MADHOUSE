@@ -1,10 +1,10 @@
 {
- "version": "0.8.3",
- "sha256": "96fd1b3841f969d405c5eb6124e41bbe49ca94892f544e0faa327201d55f820e",
- "size": 3098064,
+ "version": "0.9.0",
+ "sha256": "85245f56329d866f1cf2a56426a9f75d8c2b560f4e78d83265417ebf68c8dcc1",
+ "size": 3442160,
  "notes": [
-  "Another kind of packed game file can be modded.",
-  "Save a sample: one zip that helps get PC mods converted.",
-  "Fixed a crash when adding mods to some packed games."
+  "C# script mods for Unity games (BepInEx, MelonLoader, Unity Mod Manager).",
+  "A Buttons page for every game: put any PC key on any controller button.",
+  "Clear reasons when a file can't run."
  ]
 }

@@ -92,7 +92,7 @@ static int part_walk(int s, sentl *l, const char *root, const char *rel, int dep
   size_t n = 0; char *t = slurp(p, 8 << 20, &n); if (!t) return 0; e->mt = st.st_mtime; e->sz = st.st_size; e->no = st.st_ino; int bad = part_frame(s, 'F', rel, t, n); free(t); return bad;
 }
 static int part_sync(int s, sentl *l, const char *root) {
-  static const char *W[] = { "profile.txt", "scripts-on", "files", "Mods" }; for (int i = 0; i < l->n; i++) l->v[i].seen = 0; for (int i = 0; i < 4; i++) if (part_walk(s, l, root, W[i], 0)) return -1;
+  static const char *W[] = { "profile.txt", "unity", "scripts-on", "files", "Mods" }; for (int i = 0; i < l->n; i++) l->v[i].seen = 0; for (int i = 0; i < 5; i++) if (part_walk(s, l, root, W[i], 0)) return -1;
   for (int i = 0; i < l->n; i++) if (!l->v[i].seen) { if (part_frame(s, 'X', l->v[i].n, "", 0)) return -1; free(l->v[i].n); l->v[i--] = l->v[--l->n]; } return 0;
 }
 static int part_name(const char *n) { if (strncmp(n, "files/", 6) && strncmp(n, "Mods/", 5)) return 0; for (const char *q = n; *q;) { size_t k = strcspn(q, "/"); if (!k || (k == 1 && *q == '.') || (k == 2 && !strncmp(q, "..", 2))) return 0; q += k; if (*q == '/' && !*++q) return 0; } return 1; }

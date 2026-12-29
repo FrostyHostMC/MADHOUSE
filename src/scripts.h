@@ -113,12 +113,12 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
   int lua = isfile(FN("lua")), cv = isfile(FN("files/cvars.txt")), modp = isfile(FN("files/preset-mod.ini")); const char *look = DV("look"); if (!*look && modp) look = "mod"; if (!strcmp(look, "mod") && !modp) look = "";
   int fx = *look && strcmp(DV("fx"), "0"), fps = atoi(DV("fps")), hz = atoi(DV("hz120")); sb b = { 0 }; if (fps) sbf(&b, "fps %d\n", fps); if (hz) sbs(&b, "hz120 1\n"); if (fx) sbf(&b, "fx 1\nstrength %s\n", *DV("strength") ? DV("strength") : "100"); size_t plain = b.n;
   if (ue) { if (fps) { int iv = (hz ? 120 : 60) / (fps > 0 ? fps : 120); sbf(&b, "cvar t.MaxFPS=%d\ncvar rhi.SyncInterval=%d\n", fps > 0 ? fps : 0, iv < 1 ? 1 : iv); } if (*DV("res")) sbf(&b, "cvar r.DynamicRes.OperationMode=0\ncvar r.ScreenPercentage=%s\n", DV("res")); for (size_t i = 0; i < sizeof SETS / sizeof *SETS; i++) if (!strcmp(DV(SETS[i].k), SETS[i].v)) sbs(&b, SETS[i].cv); }
-  int cvd = b.n > plain, on = known && (lua || cv || b.n), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
+  int uni = isfile(FN("unity")) && lua; int cvd = b.n > plain, on = uni || (known && (lua || cv || b.n)), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
   mkdirs(FN("files")); chmod(dir, 0777); chmod(f, 0777);
   if (fx) { snprintf(g, sizeof g, "%s/files/preset.ini", dir); const char *t = 0; char *own = 0; if (!strcmp(look, "mod")) t = own = slurp(FN("files/preset-mod.ini"), 1 << 18, 0); else for (size_t i = 0; i < sizeof LOOK / sizeof *LOOK; i++) if (!strcmp(LOOK[i].id, look)) t = LOOK[i].ini;
     if (t) { char *old = slurp(g, 1 << 18, 0); if (!old || strcmp(old, t)) bad |= spit(g, t, strlen(t)); chmod(g, 0666); free(old); } free(own); }
   bad |= spit(FN("files/display.txt"), b.n ? b.s : "\n", b.n ? b.n : 1); chmod(f, 0666); free(b.s);
-  int eng = ue && (lua || cv || cvd); if (eng) bad |= spit(FN("scripts-on"), "1", 1); else unlink(FN("scripts-on"));
+  int eng = uni || (ue && (lua || cv || cvd)); if (eng) bad |= spit(FN("scripts-on"), "1", 1); else unlink(FN("scripts-on"));
   if (on) { bad |= part_save() || spit(FN("on"), "1", 1); } else unlink(FN("on"));
   if (bad) { snprintf(why, wn, "Couldn't save the settings"); return -1; } return 0;
 }

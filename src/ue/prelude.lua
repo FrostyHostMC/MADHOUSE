@@ -2,6 +2,7 @@
 local reg = ...
 local mh = __mh; __mh = nil
 local unpack = table.unpack
+reg["mh.host"] = mh
 UE4SS = { GetVersion = function() return 3, 0, 1 end }
 UnrealVersion = {
   GetMajor = function() return 5 end, GetMinor = function() return 4 end,
@@ -182,6 +183,7 @@ local function guarded(f, ...)
   if not r[1] then mh.log("script error: " .. tostring(r[2])); return nil end
   return unpack(r, 2, r.n)
 end
+reg["mh.guarded"] = guarded
 local PV = {}; PV.__index = PV
 function PV:get() return self.o end; PV.Get = PV.get; function PV:set() end; PV.Set = PV.set
 function PV:type() return "RemoteUnrealParam" end
@@ -233,6 +235,7 @@ for _, b in ipairs(order) do if b ~= "R1" then slots[#slots + 1] = "Touch+R1+" .
 local direct = { UP_ARROW = "Up", DOWN_ARROW = "Down", LEFT_ARROW = "Left", RIGHT_ARROW = "Right", RETURN = "Cross", ESCAPE = "Circle", BACKSPACE = "Circle" }
 local binds, chosen, used, dirty, current = {}, {}, {}, false, "?"
 local function parse(c)
+  if c == "off" then return { need = 0, name = "off", off = true } end
   local need, touch = 0, false
   for part in tostring(c):gmatch("[^+]+") do if part == "Touch" then touch = true elseif BTN[part] then need = need | BTN[part] else return nil end end
   if need == 0 then return nil end; return { need = need, touch = touch, name = c }
@@ -250,8 +253,10 @@ local function savekeys()
   for id, c in pairs(chosen) do if not seen[id] then out[#out + 1] = id .. "|" .. c end end
   local f = mh.open("keys.txt", "w"); if f then f:write(table.concat(out, "\n"), "\n"); f:close() end
 end
+-- The player's choice for this mod comes first, then the choice for every mod in the game, then the next free one.
 local function assign(mod, id)
   local key = mod .. "|" .. id
+  if not chosen[key] and chosen["*|" .. id] then return parse(chosen["*|" .. id]) end
   if not chosen[key] then for _, s in ipairs(slots) do if not used[s] then used[s] = true; chosen[key] = s; break end end end
   return chosen[key] and parse(chosen[key])
 end
@@ -260,7 +265,7 @@ local function settle()
   dirty = false; local menu = {}
   for _, b in ipairs(binds) do menu[b.mod] = menu[b.mod] or {}; menu[b.mod][b.id] = true end
   for _, b in ipairs(binds) do if not b.combo then local m = menu[b.mod]
-    if direct[b.id] and m.UP_ARROW and m.DOWN_ARROW and not chosen[b.mod .. "|" .. b.id] then chosen[b.mod .. "|" .. b.id] = direct[b.id] end
+    if direct[b.id] and m.UP_ARROW and m.DOWN_ARROW and not chosen[b.mod .. "|" .. b.id] and not chosen["*|" .. b.id] then chosen[b.mod .. "|" .. b.id] = direct[b.id] end
     b.combo = assign(b.mod, b.id) end end
   savekeys()
 end
@@ -280,17 +285,31 @@ RegisterKeyBindAsync = RegisterKeyBind
 function IsKeyBindRegistered(key, mods)
   local n = keyname[key]; for _, b in ipairs(binds) do if b.id == n or b.id:match("%+" .. (n or "?") .. "$") then return true end end; return false
 end
-local before = 0
+local before, state = 0, { pressed = 0, now = 0, prev = 0, touch = false, best = 0 }
+local function count(v) local n = 0; for i = 0, 15 do if v >> i & 1 == 1 then n = n + 1 end end; return n end
 local function buttons()
-  local now_, touch = mh.pad(); if not now_ then before = 0; return end
-  local pressed = now_ & ~before; before = now_; if pressed == 0 then return end
+  local now_, touch = mh.pad(); if not now_ then now_, touch = 0, false end
+  local prev = before; local pressed = now_ & ~before; before = now_
+  local menu = reg["mh.menu"]
+  if menu and touch then for _, b in ipairs { "Up", "Down", "Left", "Right", "Cross" } do if pressed & BTN[b] ~= 0 then menu(b); pressed = pressed & ~BTN[b] end end end
+  state.pressed, state.now, state.prev, state.ptouch, state.touch = pressed, now_, prev, state.touch, touch
   local best, list = 0, {}
-  for _, b in ipairs(binds) do local c = b.combo
-    if c and c.touch == touch and now_ & c.need == c.need and pressed & c.need ~= 0 then
-      local n = 0; for i = 0, 15 do if c.need >> i & 1 == 1 then n = n + 1 end end
+  if pressed ~= 0 then for _, b in ipairs(binds) do local c = b.combo
+    if c and not c.off and c.touch == touch and now_ & c.need == c.need and pressed & c.need ~= 0 then
+      local n = count(c.need)
       if n > best then best, list = n, {} end; if n == best then list[#list + 1] = b end
-    end end
-  for _, b in ipairs(list) do guarded(b.f) end
+    end end end
+  state.best = best
+  for _, b in ipairs(list) do if b.f then guarded(b.f) end end
+end
+-- C# mods ask about a key instead of waiting for it: pressed just now, held, let go just now
+local asked, HOLD = {}, { SHIFT = "Touch+R1", CONTROL = "Touch+L1", ALT = "Touch+L2" }
+reg["mh.key"] = function(mod, id)
+  local k = mod .. "|" .. id; local b = asked[k]
+  if not b then b = { mod = mod, id = id }; asked[k] = b; binds[#binds + 1] = b; dirty = true; if HOLD[id] and not chosen[k] and not chosen["*|" .. id] then chosen[k] = HOLD[id] end end
+  local c = b.combo; if not c or c.off then return false, false, false end
+  local held = c.touch == state.touch and state.now & c.need == c.need; local was = c.touch == state.ptouch and state.prev & c.need == c.need
+  return held and state.pressed & c.need ~= 0 and count(c.need) >= state.best, held, was and not held
 end
 
 -- every frame --------------------------------------------------------------------
@@ -341,6 +360,7 @@ reg["mh.onframe"] = function()
   local fr; for h, x in pairs(frames) do x.n = x.n - 1; if x.n <= 0 then fr = fr or {}; fr[#fr + 1] = h end end
   if fr then for _, h in ipairs(fr) do local x = frames[h]; if x then if x.k then x.n = x.k else frames[h] = nil end; if guarded(x.f) == true then frames[h] = nil end end end end
   buttons()
+  if reg["mh.each"] then reg["mh.each"](); return end
   guarded(reg.setvars)
   if (#onmap > 0 or #onstate > 0) and t > checkw then checkw = t + 0.25
     local v = reg.view; if not (v and v:IsValid()) then v = FindFirstOf("GameViewportClient"); reg.view = v end

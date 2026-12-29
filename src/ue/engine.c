@@ -479,11 +479,12 @@ static int start_lua(void){
 static void *vt_new[VN+2],**vt_old; static u8*vt_obj; static int vt_n,tick_slot=-1;
 /* measured in short windows, so a loading screen only costs one window */
 static struct{pthread_t t;int n,good,calls;double sum,first,err;}sl[VN];
+static int is_unity; static int unity_lua(lua_State*L);
 static void frame(void){
   static int st; if(!G.ready||st<0)return;
-  if(!st){ G.tid=pthread_self(); G.safe=0; find_libs(); if(!Lb.lib||!Lb.pad||!Lb.toname){eng_log("stopped: Unreal's string library isn't in this game");st=-1;return;}
-    st=start_lua()?-1:1; if(st<0){eng_log("stopped: scripts couldn't start");plat_notify("MADHOUSE: script mods couldn't start. See the game's log in MADHOUSE.");} return; }
-  if(G.busy)return; lua_State*L=G.L; int top=lua_gettop(L); look_new(L); lua_getfield(L,LUA_REGISTRYINDEX,"mh.onframe"); run(L,0,0,5.0); lua_settop(L,top);
+  if(!st){ G.tid=pthread_self(); G.safe=0; if(!is_unity)find_libs(); if(!is_unity&&(!Lb.lib||!Lb.pad||!Lb.toname)){eng_log("stopped: Unreal's string library isn't in this game");st=-1;return;}
+    st=start_lua()||(is_unity&&unity_lua(G.L))?-1:1; if(st<0){eng_log("stopped: scripts couldn't start");plat_notify("MADHOUSE: script mods couldn't start. See the game's log in MADHOUSE.");} return; }
+  if(G.busy)return; lua_State*L=G.L; int top=lua_gettop(L); if(!is_unity)look_new(L); static int fn; lua_getfield(L,LUA_REGISTRYINDEX,"mh.onframe"); run(L,0,0,is_unity&&fn<2?60.0:5.0); if(fn<2)fn++; lua_settop(L,top);
 }
 __attribute__((used)) void *slot_entry(u64 n,float dt){
   void*go=vt_old[n];
@@ -518,3 +519,4 @@ int eng_boot(u8*base,const ue_profile*p){
   if(!en){eng_log("refused: the game's engine object never appeared");eng_why="the game's engine object never appeared";return -4;}
   r=hook_frame(en); if(r){eng_log("refused: no once-a-frame signal was found (%d)",r);eng_why="the game's frame clock wasn't found";return -6;} return 0;
 }
+#include "unity.inc"

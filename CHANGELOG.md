@@ -6,6 +6,27 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.0 beta (December 29, 2026)
+
+**Added**
+- **C# script mods for Unity games** (`.dll` mods for BepInEx, MelonLoader and Unity Mod Manager). MADHOUSE reads the DLL, translates its code and runs it in its own engine. It asks the running game for its classes by name, so nothing is stored per game.
+- **Harmony patches**: a mod's code can run before or after a method of the game, and change its values.
+- **Mod menus.** Menus drawn with `OnGUI` show up as a list you walk with the d-pad.
+- **Buttons, for every game.** Pick which controller button presses which PC key, per mod or for all mods in a game. You can set it before the game ever runs, and turn a key off.
+- Keys that Lua scripts name are listed before the first start.
+- Mods keep their settings in the usual `.cfg` files.
+
+**Changed**
+- Files that can't run now say why: Windows machine code, a script for another kind of game, or part of a mod loader.
+
+**Known limits**
+- DLLs, `.asi` and `.exe` files made of Windows machine code can't run.
+- GTA V scripts (ScriptHookVDotNet) are recognised, but can't run yet. MADHOUSE doesn't know the PS5 version's functions.
+- Harmony transpilers, pictures in mod menus and Windows asset bundles aren't supported.
+- C# scripts start locked, like Lua scripts, because that part once turned a PS5 off in testing.
+
+Tested on a stand-in game on a PC. **It hasn't run in a real Unity game on a PS5 yet.**
+
 ## 0.8.3 beta (December 28, 2026)
 
 **Added**

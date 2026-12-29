@@ -30,6 +30,15 @@ A mod folder that holds `Scripts/main.lua` is a UE4SS-style Lua mod. MADHOUSE ru
 
 Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), custom events and console command handlers. When a Blueprint calls a hooked native function, the hook runs but can't read the call's values.
 
+### C# scripts in Unity games
+
+- `dll.h` looks inside each DLL and tells Windows machine code from C#, and which script system it was made for.
+- `ue/cs/cil.lua` reads the DLL and turns each method into Lua the first time it is called. `ue/cs/bcl.lua` is the part of .NET that mods use.
+- `ue/unity.inc` and `ue/cs/unity.lua` connect to the game. Console Unity games keep their C# side in one module (`Il2CppUserAssemblies.prx`) with named functions. MADHOUSE looks those up, then asks for classes, methods and fields by name.
+- `ue/hookcode.h` moves the first instructions of a game method, so a Harmony patch catches every call. If the code can't be written, only calls made by the engine itself are caught, and the log says so.
+- `ue/cs/loaders.lua` answers for BepInEx, MelonLoader, Unity Mod Manager and Harmony. None of their code is included.
+- `files/keys.txt` holds the button choices: `mod|KEY|buttons`, with `*` for every mod and `off` for unused.
+
 `ue/lua` is Lua 5.4.7 (MIT).
 
 ## Picture and frame rate (native PS5 games, locked for now)

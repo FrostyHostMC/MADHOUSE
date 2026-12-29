@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.8.3_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.0_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -33,6 +33,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 - Opens the game's own packed files when a mod needs to go inside them, and mods that arrive as such a pack.
 - **Merges** mods that change the same settings file, so both keep working. If they set the same value, the lower one in the list wins.
 - Recognises installers and options that come with a mod. You pick them with your controller.
+- Runs Lua and C# script mods in its own engine, and lets you put any PC key on a controller button.
 - Turns mods on and off with a switch, and changes their order when two of them touch the same file.
 - Uninstalls cleanly: the mod leaves the game, the app and your inbox.
 - Searches Nexus Mods and GameBanana for mods made for the exact game you picked.
@@ -60,8 +61,11 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Merging mods, OpenIV packages, FOMOD installers | 🧪 Needs testing | New in 0.8.0. Same |
 | FPS limit, 120 Hz, ReShade looks, graphics settings | 🔒 Locked | Turned a PS5 off in testing. Likely fixed in 0.6.1, needs confirming |
 | UE4SS Lua script mods | 🔒 Locked | Same part, same fix |
+| C# script mods for Unity games (BepInEx, MelonLoader, Unity Mod Manager) | 🔒 Locked | New in 0.9.0. Works on a stand-in game on a PC, not tried on a PS5 yet |
+| Choosing a controller button for any PC key | 🧪 Needs testing | New in 0.9.0. Per game and per mod |
+| GTA V scripts (ScriptHookVDotNet) | ❌ Not yet | Recognised, but the PS5 version's functions are unknown |
 | PC models in some engines | ⚠️ Often won't load | They need a PS5 version of the model. MADHOUSE converts many textures, not models |
-| Windows program mods (`.dll` `.exe` `.asi`) | ❌ Can't run | Windows code doesn't run on a PS5 |
+| Windows machine code (native `.dll`, `.asi`, `.exe`) | ❌ Can't run | Windows code doesn't run on a PS5. C# `.dll` scripts are a different thing, see above |
 
 A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.
 
