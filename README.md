@@ -7,18 +7,18 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.7.0_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.7.1_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
 </div>
 
 > [!CAUTION]
-> **Always check that you have the newest version.** MADHOUSE doesn't update itself, and updates come out often.
+> **Always check that you have the newest version.** Updates come out often.
 >
 > 1. Open MADHOUSE on your PS5, go to **Settings** and look at **Version**.
-> 2. Compare it with the **version** badge at the top of this page.
-> 3. If this page has a higher number, [download the new madhouse.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf), copy it over the old one and run it. The [changelog](CHANGELOG.md) says what changed.
+> 2. If it says a new version is out, press **Update** and wait for it to finish.
+> 3. **On 0.7.0 or older there is no Update button.** [Download madhouse.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) one more time, copy it over the old one and run it. The version badge at the top of this page is always the newest one.
 >
 > Please do this before you report a problem. It may already be fixed.
 
@@ -85,9 +85,17 @@ To check the download, compare it with [`madhouse.elf.sha256`](madhouse.elf.sha2
 
 ## Update
 
-1. Download the new `madhouse.elf` and copy it over the old one.
-2. Run it. The old version closes by itself and the new one takes over.
-3. Check the version in **Settings**.
+MADHOUSE looks here for a new version when it starts and every six hours. When there is one, Home and **Settings** show an **Update** button.
+
+1. Close your game.
+2. Press **Update**, then **Update now**.
+3. Wait on the loading screen. MADHOUSE downloads the new version, checks it, replaces the old file and starts it.
+
+<img src="docs/images/update.jpg" width="640" alt="The update screen">
+
+If the download is damaged or stops early, nothing is changed. If MADHOUSE says it couldn't start by itself, load `madhouse.elf` again the way you always do.
+
+**By hand**, or if you have 0.7.0 or older: download the new `madhouse.elf`, copy it over the old one and run it. The old version closes by itself.
 
 That's all. **Don't delete the icon or `/data/madhouse`.** That folder holds your mods, settings and covers. Read the [changelog](CHANGELOG.md) to see what's new.
 

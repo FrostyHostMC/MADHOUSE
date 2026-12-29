@@ -6,6 +6,17 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.7.1 beta (December 28, 2026)
+
+**Added**
+- **Update from inside MADHOUSE.** It looks for new versions by itself, and Home and Settings show an **Update** button when one is out. A loading screen covers the app until it's done.
+- The download is checked against this page before anything is replaced. If it's damaged or cut off, your version stays as it is.
+- A **Check** button next to **Version** in Settings.
+
+You need to install this version by hand one last time.
+
+Not confirmed on a real PS5 yet.
+
 ## 0.7.0 beta (December 28, 2026)
 
 **Added**

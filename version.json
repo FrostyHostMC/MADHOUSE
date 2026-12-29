@@ -1,0 +1,9 @@
+{
+ "version": "0.7.1",
+ "sha256": "271c78283d49f33356620ecc5ff551af0a65430ec0457336e5be3fd72a71e5ed",
+ "size": 8177000,
+ "notes": [
+  "Update MADHOUSE from inside the app.",
+  "A Check button next to Version in Settings."
+ ]
+}
