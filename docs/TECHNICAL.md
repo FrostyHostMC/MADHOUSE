@@ -42,6 +42,13 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 
 `ue/lua` is Lua 5.4.7 (MIT).
 
+## Windows games run through Wine
+
+- `side.h` collects every `/data/<name>` folder the port's program mentions. `win.h` looks there for the biggest `.exe` with `.dll` files beside it, and treats that folder as the game. Nothing is stored per game.
+- Mod files are placed in the real folder, not in a layer. The list of placed files is written first, and each original is moved to `.madhouse/keep` inside the game's folder. Taking mods off works from that list, so an interrupted copy can be undone too.
+- `winmod.h` decides where a file goes and which loader is missing. It downloads [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and the [script hooks](https://github.com/Tomasak/gta4_scripthookdotnet) when a mod needs them. None of them is included in MADHOUSE.
+- `imgv3.h` reads and writes RAGE IMG version 3. The key for locked archives is looked up in the player's own copy of the game. A rewrite without changes gives the same bytes.
+
 ## Picture and frame rate (native PS5 games, locked until you unlock them)
 
 - `ue/uefind.c` also finds the game's import slots for a few Sony graphics calls by their system names. Works for any engine that imports them. Only native PS5 games are listed: the ID must start with PPSA and the program must be stamped for PS5, so PS4 games, homebrew and apps stay out wherever they are stored.

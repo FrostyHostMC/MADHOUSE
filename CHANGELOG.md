@@ -6,6 +6,19 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.8 beta (December 29, 2026)
+
+**Added**
+- **Windows games that run on the PS5 through Wine.** MADHOUSE finds the PC game folder by itself and puts `.asi`, `.dll`, script and loose-file mods where the game looks for them.
+- **Mod loaders are set up for you.** If a mod needs an ASI loader or a script hook and doesn't bring it, MADHOUSE downloads it from the people who make it. This needs internet the first time.
+- **Files inside `.img` archives.** Models and textures can be swapped or added without a PC tool. The archive keeps its own lock.
+- Originals are set aside in the game's folder while mods are on, and put back when they go off. This also works if MADHOUSE itself was deleted in between.
+
+**Fixed**
+- A PC file is now refused when the game stores the same file in another console's byte order or packing. Before, it could be put in and break the game.
+
+Tested on a PC with real archives and real plugins, not on a PS5 yet. Whether a plugin runs depends on the port. .NET scripts also need .NET inside the port, and that isn't confirmed.
+
 ## 0.9.7 beta (December 29, 2026)
 
 **Added**

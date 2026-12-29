@@ -193,6 +193,7 @@ static gmap *map_read(const char *id) {
 }
 /* the readable copy of a game's files, or "" while it is packed away */
 #include "side.h"
+#include "win.h"
 static void find_app(const game *g, char *o) {
   char c[6][P]; int n = 0; o[0] = 0;
   if (!strcmp(g->src, "folder")) snprintf(c[n++], P, "%s", g->path);
@@ -200,7 +201,7 @@ static void find_app(const game *g, char *o) {
   snprintf(c[n++], P, ROOTFS "/mnt/sandbox/pfsmnt/%s-app0", g->id); snprintf(c[n++], P, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); snprintf(c[n++], P, ROOTFS "/system_ex/app/%s", g->id);
   for (int i = 0; i < n; i++) { char t[P + 20]; snprintf(t, sizeof t, "%s/eboot.bin", c[i]); if (isfile(t)) { strcpy(o, c[i]); return; } }
 }
-static void find_tree(const game *g, char *o) { find_app(g, o); if (o[0]) side_view(g->id, o); }
+static void find_tree(const game *g, char *o) { char w[P]; if (win_get(g->id, w)) { strcpy(o, w); return; } find_app(g, o); if (o[0]) side_view(g->id, o); }
 /* A game packed in an image only shows its files while it is open. Ask ShadowMount+ to open it for a moment. 1: we opened it. */
 static int tree_open(const game *g, char *root) {
   find_tree(g, root); int mounted = 0;
@@ -224,8 +225,8 @@ static void arcs_index(gmap *m, const char *root, const char *id);
 static int learn(game *g) {
   char root[P]; int mounted = tree_open(g, root);
   int rc = -1;
-  if (root[0]) { char app[P]; find_app(g, app); if (app[0]) { side_learn(g->id, app); strcpy(root, app); side_view(g->id, root); } else strcpy(app, root);
-    ixc c = { map_new(), g->name, 0 }; walk(app, "", 0, ix_file, &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+  if (root[0]) { char app[P]; find_app(g, app); int win = 0; if (app[0]) { side_learn(g->id, app); win_learn(g->id); if ((win = win_get(g->id, root))) strcpy(app, root); else { strcpy(root, app); side_view(g->id, root); } } else if (!(win = win_get(g->id, app))) strcpy(app, root);
+    ixc c = { map_new(), g->name, 0 }; wix wx = { ix_file, &c, app }; win_jr[0] = 0; walk(app, "", 0, win ? win_ix : ix_file, win ? (void *)&wx : &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); if (win) strcpy(c.m->engine, "Windows"); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
   tree_close(g, mounted); return rc;
 }
 
@@ -354,6 +355,7 @@ static int junk(const char *l) {
 #include "dll.h"
 static int put(const char *src, const char *dst);
 #include "fit.h"
+#include "winmod.h"
 static const char *PATHWORD = "mods|mod|files|file|data files|install|copy|optional|main|new folder|content|main files|~mods";
 static int mm(const char *h, size_t n, const char *w) { size_t k = strlen(w); for (const char *p = h, *e = h + n; (size_t)(e - p) >= k && (p = memchr(p, w[0], e - p - k + 1)); p++) if (!memcmp(p, w, k)) return 1; return 0; }
 static int pak_has(const char *file, const char *a, const char *b) {   /* look through the pak's own file list */
@@ -389,6 +391,7 @@ static void judge(item *it, const char *root, gmap *m, int gi, const game *g) { 
   if (gi < 0) { if (!in(x, TEXT "|" PLAIN) || dd) { it->st = TRY; it->why = "New file, the game may not read it"; } return; }
   if (dd && !memcmp(o, "GNF ", 4)) { it->conv = 1; it->why = "PC texture, will be converted"; return; }
   if (in(x, TEXT) || (texty(o, 16) && texty(s, it->size < 16 ? it->size : 16) && head_text(full))) return;
+  { int rev = s[0] != s[3] || s[1] != s[2]; for (int i = 0; i < 4; i++) rev &= o[i] == s[3 - i]; int pack = !memcmp(o, "RSC", 3) && !memcmp(s, "RSC", 3) && !memcmp(o + 12, "\x0f\xf5\x12\xf1", 4) != !memcmp(s + 12, "\x0f\xf5\x12\xf1", 4); if (rev || pack) { it->st = NO; it->why = "Made for PC. This version of the game stores the same file another way, and MADHOUSE can't convert it yet"; return; } }
   static const uint8_t z[16]; if (!memcmp(o, z, 16) || !m->e[gi].size) { it->st = TRY; it->why = "Couldn't compare it with the original"; return; }
   if (memcmp(o, s, 4)) {
     int prn = 0; for (int i = 0; i < 4; i++) prn += isprint(o[i]) != 0;
@@ -425,7 +428,7 @@ static int cs_kind(plan *p, const char *root, item *it, const char *l, int unity
 }
 static void make_plan(const game *g, gmap *m, const char *root, const mod *md, plan *p) {
   memset(p, 0, sizeof *p); walk(root, "", 0, pl_cb, p); if (p->n) qsort(p->v, p->n, sizeof(item), cmpi); fomod_plan(p, root, md->option);
-  char paks[P] = ""; int unreal = !strcmp(m->engine, "Unreal"), creation = !strcmp(m->engine, "Creation"), unity = !strcmp(m->engine, "Unity"), bp = 0; char datad[P] = "";
+  char paks[P] = ""; int unreal = !strcmp(m->engine, "Unreal"), creation = !strcmp(m->engine, "Creation"), unity = !strcmp(m->engine, "Unity"), bp = 0, win = !strcmp(m->engine, "Windows"); char datad[P] = "";
   { char cur[P]; for (int i = 0; i < m->n; i++) { const char *x = ext(m->e[i].low); snprintf(cur, sizeof cur, "%s", m->e[i].path); char *s = strrchr(cur, '/'); if (s) *s = 0; else cur[0] = 0;
       if (unreal && in(x, ".pak|.utoc")) { int sc = 1 + 2 * (strstr(m->e[i].low, "content/paks/") != 0); if (sc > bp) { bp = sc; strcpy(paks, cur); } }
       if (creation && !datad[0] && in(x, ".bsa|.ba2|.esm")) strcpy(datad, cur); } }
@@ -435,6 +438,10 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
   for (int i = 0; i < p->n; i++) {
     item *it = &p->v[i]; hit[i] = -1; char l[P], l2[P]; if (it->st == SKIP) continue; snprintf(l, sizeof l, "%s", PTH(it)); lower(l); platform_name(l, l2, sizeof l2, g->ps5);
     if (junk(l)) { it->st = SKIP; it->why = "Not part of the mod"; continue; }
+    if (win) { char wd[P] = ""; int wk = win_item(p, root, m, it, l, wd, sizeof wd); it->conv = -1; if (wk < 0) { it->st = SKIP; continue; }
+      if (!wk) { int bt = 0, tie = 0, bi = -1; for (int k = m->hb[hashs(base(l)) % HN]; k >= 0; k = m->e[k].nb) if (!strcmp(base(m->e[k].low), base(l))) { int t = tail(l, m->e[k].low); if (t > bt) { bt = t; tie = 0; bi = k; } else if (t == bt) tie++; } if (!bt || tie) { it->st = NO; it->why = bt ? "Several game files have this name, can't tell which" : "The game has nothing that matches this file"; continue; } snprintf(wd, sizeof wd, "%s", m->e[bi].path); }
+      char wl[P]; snprintf(wl, sizeof wl, "%s", wd); lower(wl); int k = map_exact(m, wl); if (k >= 0) { snprintf(wd, sizeof wd, "%s", m->e[k].path); it->repl = 1; } else { char par[P]; snprintf(par, sizeof par, "%s", wl); for (char *s; (s = strrchr(par, '/'));) { *s = 0; int f = -1; for (int q = m->hd[hashs(base(par)) % HN]; q >= 0; q = m->d[q].nb) if (!strcmp(m->d[q].low, par)) { f = q; break; } if (f >= 0) { memcpy(wd, m->d[f].path, strlen(m->d[f].path)); break; } } }
+      if (!safe_rel(wd)) { it->st = NO; it->why = "A name the game can't use"; continue; } win_judge(it); it->conv = 0; it->dst = strdup(wd); continue; }
     if (g->ps5) { int pk = pic_kind(p, root, it, unreal); if (pk) { it->conv = -1; if (pk == 5) { it->st = SKIP; it->why = "Part of ReShade for Windows; MADHOUSE draws the effects itself"; continue; } if (pk < 0) { it->st = NO; continue; } it->scr = pk; it->dst = strdup(pk == 3 ? "files/preset-mod.ini" : "files/cvars.txt"); it->st = TRY; continue; } }
     if (unreal) { char sd[P]; int sk = scr_kind(p, it->src, md->name, sd, sizeof sd);
       if (sk == 2) { it->st = SKIP; it->why = "Part of UE4SS; MADHOUSE has its own script engine"; it->conv = -1; continue; }
@@ -460,7 +467,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     }
   }
   for (int i = 0; i < p->n; i++) {
-    item *it = &p->v[i]; if (it->st == SKIP || it->conv < 0 || in(ext(it->src), PCCODE)) continue;
+    item *it = &p->v[i]; if (win || it->st == SKIP || it->conv < 0 || in(ext(it->src), PCCODE)) continue;
     char l[P], dst[P] = ""; const char *sp = PTH(it); snprintf(l, sizeof l, "%s", sp); lower(l); const char *x = ext(l);
     if (hit[i] < 0) {                           /* pass 2: use what the mod's other files taught us */
       int bs = -1, bl = -1; for (int k = 0; k < ns; k++) { int fl = strlen(sh[k].from); if (!strncmp(l, sh[k].from, fl) && (fl > bl || (fl == bl && sh[k].n > sh[bs].n))) { bl = fl; bs = k; } }
@@ -593,7 +600,7 @@ static int own_file(const char *tid, char *o) { return snprintf(o, P, HOME "/act
 static int own_save(const char *tid, const char *t, size_t n) { char p[P]; mkdirs(LAYERS); snprintf(p, sizeof p, LAYERS "/%s", tid); spit(p, t, n); own_file(tid, p); return spit(p, t, n); }
 static void own_drop(const char *tid) { char p[P]; own_file(tid, p); unlink(p); snprintf(p, sizeof p, LAYERS "/%s", tid); unlink(p); rmdir(LAYERS); }
 static int layer_undo(char *t) {                   /* t: "our layer\nthe player's own backport, set aside\n" */
-  char *k = strchr(t, '\n'); if (k) { *k++ = 0; k[strcspn(k, "\n")] = 0; } if (!strstr(t, "/backports/") || strstr(t, "..")) return -1;
+  char *k = strchr(t, '\n'); if (k) { *k++ = 0; k[strcspn(k, "\n")] = 0; } { size_t z = strlen(t), q = strlen("/" WKEEP); if (z > q && !strcmp(t + z - q, "/" WKEEP) && !strstr(t, "..")) { t[z - q] = 0; return isdir(t) ? win_swap(t, 0) : 0; } } if (!strstr(t, "/backports/") || strstr(t, "..")) return -1;
   if (isdir(t)) { char old[P]; char *b = strrchr(t, '/'); snprintf(old, sizeof old, "%.*s/off-old-%s", (int)(b - t), t, b + 1); rmtree(old); if (rename(t, old)) return -1; rmtree(old); }
   if (k && *k && isdir(k)) { char *b = strrchr(k, '/'); char bk[P]; if (b && !strncmp(b + 1, "off-", 4)) { snprintf(bk, sizeof bk, "%.*s/%s", (int)(b - k), k, b + 5); if (rename(k, bk)) return -1; } } return 0;
 }
@@ -616,13 +623,15 @@ typedef struct { const char *root; const char *out; double total, now; int err; 
 static int put(const char *src, const char *dst) { if (mkparent(dst)) return -1; unlink(dst); return link(src, dst) && copyfile(src, dst) ? -1 : 0; }
 static int base_cb(const char *full, const char *rel, off_t size, void *u) { (void)size; cpc *c = u; char d[P]; if (snprintf(d, sizeof d, "%s/%s", c->out, rel) >= (int)sizeof d || put(full, d)) c->err = 1; return c->err; }
 static int cnt_cb(const char *f, const char *r, off_t s, void *u) { (void)f; (void)r; (void)s; ++*(int *)u; return 0; }
+static char win_said[300];                          /* loaders a mod wants that couldn't be had */
 static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, slist *scr, sb *cv) {
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
   { char r[P]; snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); if (isdir(r)) { snprintf(why, wn, "Close %s first, then try again", g->name); free(ms); return -1; } }
-  mkdirs(HB "/backports"); snprintf(bp, sizeof bp, HB "/backports/%s", g->id);
-  if (!strcmp(g->src, "folder") || !strcmp(g->src, "image")) { char par[P]; snprintf(par, sizeof par, "%s", g->path); char *s = strrchr(par, '/'); if (s) { *s = 0; char t[P + 16], f[P]; snprintf(t, sizeof t, "%s/backports", par); if (strcmp(par, HB) && find_backport(t, g->id, f)) snprintf(bp, sizeof bp, "%.1000s/%s", t, g->id); } }
+  char wroot[P] = ""; int win = win_get(g->id, wroot); if (win) { snprintf(bp, sizeof bp, "%.900s/" WKEEP, wroot); if (!on) { int bad = win_swap(wroot, 0); if (bad) snprintf(why, wn, "Couldn't put the originals back. Is the game open?"); else own_drop(g->id); free(ms); return bad; } }
+  if (!win) mkdirs(HB "/backports"); if (!win) snprintf(bp, sizeof bp, HB "/backports/%s", g->id);
+  if (!win && (!strcmp(g->src, "folder") || !strcmp(g->src, "image"))) { char par[P]; snprintf(par, sizeof par, "%s", g->path); char *s = strrchr(par, '/'); if (s) { *s = 0; char t[P + 16], f[P]; snprintf(t, sizeof t, "%s/backports", par); if (strcmp(par, HB) && find_backport(t, g->id, f)) snprintf(bp, sizeof bp, "%.1000s/%s", t, g->id); } }
   char bdir[P]; snprintf(bdir, sizeof bdir, "%s", bp); *strrchr(bdir, '/') = 0; own_file(g->id, own);
-  { char *t = slurp(own, 8192, 0); if (t) { char *nl = strchr(t, '\n'); if (nl) { *nl = 0; snprintf(bp, sizeof bp, "%s", t); snprintf(keep, sizeof keep, "%s", nl + 1); keep[strcspn(keep, "\n")] = 0; } snprintf(bdir, sizeof bdir, "%s", bp); char *q = strrchr(bdir, '/'); if (q) *q = 0; free(t); }
+  if (win) snprintf(bdir, sizeof bdir, HOME "/tmp"); else { char *t = slurp(own, 8192, 0); if (t) { char *nl = strchr(t, '\n'); if (nl) { *nl = 0; snprintf(bp, sizeof bp, "%s", t); snprintf(keep, sizeof keep, "%s", nl + 1); keep[strcspn(keep, "\n")] = 0; } snprintf(bdir, sizeof bdir, "%s", bp); char *q = strrchr(bdir, '/'); if (q) *q = 0; free(t); }
     else if (find_backport(bdir, g->id, old)) {   /* the user's own: step aside, stay underneath */
       snprintf(keep, sizeof keep, "%s/off-%s", bdir, base(old)); if (rename(old, keep)) { snprintf(why, wn, "Couldn't move your existing backport aside"); free(ms); return -1; }
       sb b = { 0 }; sbf(&b, "%s\n%s\n", bp, keep); if (own_save(g->id, b.s, b.n)) { if (rename(keep, old)) {} free(b.s); free(ms); snprintf(why, wn, "Couldn't save my notes"); return -1; } free(b.s); } }
@@ -654,9 +663,11 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); char aw_[200] = ""; if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
   if (lists) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
   if (!bad && !strcmp(g->src, "pkg")) { int n = 0; walk(build, "", 0, cnt_cb, &n); if (n > 250) { rmtree(build); snprintf(why, wn, "%d files is too many for an installed package (limit 250). A game in folder form has no limit", n); return -1; } }
-  if (!bad && side_fill(g->id, build)) bad = 1;
+  if (!win && !bad && side_fill(g->id, build)) bad = 1;
+  win_said[0] = 0; if (win && !bad) win_loaders(wroot, build, win_said, sizeof win_said);
   if (bad) { rmtree(build); snprintf(why, wn, "%s", aw_[0] ? aw_ : freegb(HB) < 1 ? "Ran out of space" : "Couldn't copy the mod files"); return -1; }
   if (!isfile(own)) { snprintf(nowp, sizeof nowp, "%.1000s\n\n", bp); if (own_save(g->id, nowp, strlen(nowp))) { rmtree(build); snprintf(why, wn, "Couldn't save my notes"); return -1; } }
+  if (win) { int r = win_swap(wroot, build); rmtree(build); if (r) snprintf(why, wn, "Couldn't place the mod files. Is the game open?"); return r; }
   rmtree(old); if (isdir(bp) && rename(bp, old)) { rmtree(build); snprintf(why, wn, "Couldn't swap the mod layer. Is the game open?"); return -1; }
   if (rename(build, bp)) { if (rename(old, bp)) {} snprintf(why, wn, "Couldn't swap the mod layer"); return -1; }
   rmtree(old); return 0;

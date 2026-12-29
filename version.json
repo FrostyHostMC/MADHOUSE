@@ -1,8 +1,10 @@
 {
- "version": "0.9.7",
- "sha256": "59d0e89814dcb6b33f1b2ada0f05f1fb5d03e794629366992f8c2fd97f076229",
- "size": 4113904,
+ "version": "0.9.8",
+ "sha256": "79d4fd389a3a99273639604cb7097f8433a94fff9d733ed3194c3826b34d3ccb",
+ "size": 4261424,
  "notes": [
-  "Buttons now says what each key does, worked out from the mod itself"
+  "Mods for Windows games that run through Wine: .asi, .dll, scripts and loose files",
+  "Mod loaders and script hooks are set up for you",
+  "Models and textures inside .img archives, no PC tool needed"
  ]
 }

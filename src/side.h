@@ -6,13 +6,15 @@
 typedef struct { char name[48], path[200]; } sidep;
 static int side_ok(int c) { return isalnum(c) || c == '_' || c == '-'; }
 static int side_dots(const char *s, int l) { for (int i = 1; i < l; i++) if (s[i] == '.' && s[i - 1] == '.') return 1; return 0; }
+static __thread char side_top[32][64]; static __thread int side_nt;      /* every /data/<name> the program speaks of */
+static void side_topadd(const char *s, int l) { int k = 6; while (k < l && s[k] != '/') k++; char t[64]; if (k < 9 || k > 60 || memchr(s, '%', k)) return; snprintf(t, sizeof t, "%.*s", k, s); if (in(t + 6, "homebrew|madhouse|nexhen|etahen|pldmgr|payloads|backports|ps5_autoloader|pkg|user")) return; for (int i = 0; i < side_nt; i++) if (!strcmp(side_top[i], t)) return; if (side_nt < 32) strcpy(side_top[side_nt++], t); }
 static int side_scan(const char *root, sidep *out, int cap) {   /* every folder the program knows both ways */
-  char p[P]; if (snprintf(p, sizeof p, "%s/eboot.bin", root) >= (int)sizeof p) return 0; int f = open(p, O_RDONLY); if (f < 0) return 0;
+  side_nt = 0; char p[P]; if (snprintf(p, sizeof p, "%s/eboot.bin", root) >= (int)sizeof p) return 0; int f = open(p, O_RDONLY); if (f < 0) return 0;
   enum { N = 4 << 20, L = 256 }; uint8_t *b = malloc(N + L + 1); char (*in_)[48] = calloc(64, 48), (*ot)[200] = calloc(128, 200); int ni = 0, no = 0, n = 0; size_t k = 0; ssize_t r;
   while (b && in_ && ot && (r = read(f, b + k, N + L - k)) > 0) { size_t e = k + r; b[e] = 0; size_t lim = e < N + L ? e : N;
     for (size_t i = 0; i + 8 < lim;) { uint8_t *q = memchr(b + i, '/', lim - i); if (!q) break; i = q - b + 1; const char *s = (char *)q;
       if (!memcmp(s, "/app0/", 6)) { int l = 0; while (l < 47 && side_ok((uint8_t)s[6 + l])) l++; if (l < 2 || s[6 + l] == '.' || l > 46) continue; int h = 0; for (int z = 0; z < ni; z++) h |= !strncmp(in_[z], s + 6, l) && !in_[z][l]; if (!h && ni < 64) snprintf(in_[ni++], 48, "%.*s", l, s + 6); }
-      else if (!memcmp(s, "/data/", 6) || !strncmp(s, "/mnt/usb", 8)) { int l = 0; while (l < 198 && (side_ok((uint8_t)s[l]) || s[l] == '/' || s[l] == '%' || (s[l] == '.' && side_ok((uint8_t)s[l + 1])))) l++; while (l && s[l - 1] == '/') l--; if (l < 9 || side_dots(s, l)) continue; int h = 0; for (int z = 0; z < no; z++) h |= !strncmp(ot[z], s, l) && !ot[z][l]; if (!h && no < 128) snprintf(ot[no++], 200, "%.*s", l, s); } }
+      else if (!memcmp(s, "/data/", 6) || !strncmp(s, "/mnt/usb", 8)) { int l = 0; while (l < 198 && (side_ok((uint8_t)s[l]) || s[l] == '/' || s[l] == '%' || (s[l] == '.' && side_ok((uint8_t)s[l + 1])))) l++; while (l && s[l - 1] == '/') l--; if (l < 9 || side_dots(s, l)) continue; if (s[1] == 'd') side_topadd(s, l); int h = 0; for (int z = 0; z < no; z++) h |= !strncmp(ot[z], s, l) && !ot[z][l]; if (!h && no < 128) snprintf(ot[no++], 200, "%.*s", l, s); } }
     if (e < N + L) break; memmove(b, b + N, L); k = L; }
   close(f); free(b);
   for (int i = 0; in_ && ot && i < no; i++) { const char *t = base(ot[i]); if (!strncmp(ot[i], "/data/homebrew", 14) || !strncmp(ot[i], "/data/madhouse", 14) || t - ot[i] < 8) continue;
