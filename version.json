@@ -1,10 +1,8 @@
 {
- "version": "0.9.8",
- "sha256": "79d4fd389a3a99273639604cb7097f8433a94fff9d733ed3194c3826b34d3ccb",
+ "version": "0.9.9",
+ "sha256": "c09c92e33e4b904f4a23f15e5442c84ba5ddf7418fa31860f015f713eda39a0a",
  "size": 4261424,
  "notes": [
-  "Mods for Windows games that run through Wine: .asi, .dll, scripts and loose files",
-  "Mod loaders and script hooks are set up for you",
-  "Models and textures inside .img archives, no PC tool needed"
+  "Updating from inside the app works again after several releases in one day"
  ]
 }

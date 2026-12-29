@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.8"
+#define MH_VERSION "0.9.9"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -20,7 +20,7 @@ static void note(const char *f, ...) { va_list a; va_start(a, f); printf("[TOAST
 static int fetchp(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en);
 static int fetchm(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {
   char pf[] = "/tmp/mhpXXXXXX", px[80] = ""; if (post) { int k = mkstemp(pf); if (write(k, post, strlen(post)) < 0) {} close(k); snprintf(px, sizeof px, "--data-binary @%s", pf); }
-  char c[2600], t[] = "/tmp/mhfXXXXXX", u[1024]; const char *b = getenv("GB_BASE"); snprintf(u, sizeof u, "%s", url); if (b && !strncmp(url, "https://gamebanana.com", 22)) snprintf(u, sizeof u, "%s%s", b, url + 22); if (b && !strncmp(url, UPSITE_, sizeof UPSITE_ - 1)) snprintf(u, sizeof u, "%s/up/%s", b, url + sizeof UPSITE_ - 1); if (b && !strncmp(url, "https://api.nexusmods.com", 25)) snprintf(u, sizeof u, "%s%s", b, url + 25); (void)want;
+  char c[2600], t[] = "/tmp/mhfXXXXXX", u[1024]; const char *b = getenv("GB_BASE"); snprintf(u, sizeof u, "%s", url); if (b && !strncmp(url, "https://gamebanana.com", 22)) snprintf(u, sizeof u, "%s%s", b, url + 22); if (b && !strncmp(url, UPSITE_, sizeof UPSITE_ - 1)) snprintf(u, sizeof u, "%s/up/%s", b, url + sizeof UPSITE_ - 1); { static const char tg[] = "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/v"; if (b && !strncmp(url, tg, sizeof tg - 1)) snprintf(u, sizeof u, "%s/up/tag%s", b, url + sizeof tg - 1); } if (b && !strncmp(url, "https://api.nexusmods.com", 25)) snprintf(u, sizeof u, "%s%s", b, url + 25); (void)want;
   int fd = mkstemp(t); close(fd); if (strchr(u, '\'')) return -1; snprintf(c, sizeof c, "curl -gsSfL --noproxy '*' %s -o '%s' '%s'", px, file ? file : t, u);
   int bad = system(c); if (post) unlink(pf); if (bad) { snprintf(err, en, "Couldn't download that"); unlink(t); return -1; }
   if (mem) { size_t n; char *s = slurp(t, 16 << 20, &n); if (s) sbn(mem, s, n); free(s); } unlink(t); return 0;
@@ -397,6 +397,7 @@ static int drop_list(sb *b, int k, const char *dir) { DIR *d = opendir(dir); str
 static const char *DROP[] = { HOME "/inbox", ROOTFS "/mnt/usb0/madhouse", ROOTFS "/mnt/usb1/madhouse", ROOTFS "/mnt/usb2/madhouse", ROOTFS "/mnt/usb3/madhouse", 0 };
 /* ---- updates: look on GitHub now and then, and put a new version in place when the player says so ---- */
 #define UPSITE "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/main/"
+#define UPTAG "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/v"
 static const char *const ELFS[] = { ROOTFS "/data/nexHEN/payloads/madhouse.elf", ROOTFS "/data/pldmgr/payloads/madhouse.elf", ROOTFS "/data/etaHEN/payloads/madhouse.elf", ROOTFS "/data/payloads/madhouse.elf",   /* the first four are watched by lookout() */
   ROOTFS "/data/ps5_autoloader/madhouse.elf", ROOTFS "/data/madhouse.elf", ROOTFS "/mnt/usb0/madhouse.elf", ROOTFS "/mnt/usb0/ps5_autoloader/madhouse.elf", ROOTFS "/mnt/usb0/payloads/madhouse.elf", ROOTFS "/mnt/usb1/madhouse.elf", ROOTFS "/mnt/usb1/ps5_autoloader/madhouse.elf", ROOTFS "/mnt/usb1/payloads/madhouse.elf", 0 };
 enum { UP_IDLE, UP_LOAD, UP_CHECK, UP_WRITE, UP_START, UP_FAIL, UP_MANUAL };
@@ -416,11 +417,13 @@ static int up_start(const uint8_t *d, size_t n) {
   if (connect(s, (void *)&a, sizeof a)) { close(s); return -1; } for (size_t at = 0; at < n;) { ssize_t k = send(s, d + at, n - at, 0); if (k < 0 && errno == EINTR) continue; if (k <= 0) { close(s); return -1; } at += k; } shutdown(s, SHUT_WR); close(s); return 0;
 }
 static void *up_go(void *u) {
-  (void)u; char v[24], sha[72], got[72] = "", err[300] = "", url[200]; double z; pthread_mutex_lock(&UL); strcpy(v, UPD.v); strcpy(sha, UPD.sha); z = UPD.size; pthread_mutex_unlock(&UL);
+  /* look again first: what was seen hours ago may not be the newest any more, and then its checksum fits no file on the site */
+  (void)u; { char e[300] = ""; up_stage(UP_LOAD, ""); int k = up_look(e, sizeof e); if (!k) { up_stage(UP_IDLE, ""); return 0; } } char v[24], sha[72], got[72] = "", err[300] = "", url[200]; double z; pthread_mutex_lock(&UL); strcpy(v, UPD.v); strcpy(sha, UPD.sha); z = UPD.size; pthread_mutex_unlock(&UL);
   static const char T[] = HOME "/update.elf"; uint8_t *d = 0; size_t n = 0; unlink(T);
   if (freegb(HOME) >= 0 && freegb(HOME) * 1e9 < z * 3) { up_stage(UP_FAIL, "There isn't enough free space on the console."); return 0; }
-  for (int i = 0; i < 2 && strcmp(got, sha); i++) {   /* GitHub can hand out the old file for a few minutes after a release */
-    if (i) sleep(5); up_stage(UP_LOAD, ""); snprintf(url, sizeof url, UPSITE "madhouse.elf?v=%s", v); if (fetch(url, 0, T, z, err, sizeof err)) { unlink(T); up_stage(UP_FAIL, "%s.", err); return 0; }
+  for (int i = 0; i < 4 && strcmp(got, sha); i++) {   /* every version has its own address that never changes; the plain one can be a few minutes behind */
+    if (i) { sleep(4); char e[300]; if (up_look(e, sizeof e) > 0) { pthread_mutex_lock(&UL); strcpy(v, UPD.v); strcpy(sha, UPD.sha); z = UPD.size; pthread_mutex_unlock(&UL); } }
+    up_stage(UP_LOAD, ""); if (i & 1) snprintf(url, sizeof url, UPSITE "madhouse.elf?v=%s", v); else snprintf(url, sizeof url, UPTAG "%s/madhouse.elf", v); if (fetch(url, 0, T, z, err, sizeof err)) { unlink(T); if (!(i & 1)) continue; up_stage(UP_FAIL, "%s.", err); return 0; }
     up_stage(UP_CHECK, ""); free(d); d = (uint8_t *)slurp(T, 256 << 20, &n); if (d && n == (size_t)z && n > 64 && !memcmp(d, "\177ELF", 4)) sha256_hex(d, n, got); }
   if (strcmp(got, sha)) { free(d); unlink(T); up_stage(UP_FAIL, "The download didn't match the one on GitHub, so nothing was changed. GitHub can need a few minutes after a release. Try again soon."); return 0; }
   up_stage(UP_WRITE, ""); int put_ = 0, bad = 0; for (int i = 0; ELFS[i]; i++) if (isfile(ELFS[i])) { if (spit(ELFS[i], d, n)) bad++; else { chmod(ELFS[i], 0777); put_++; } }

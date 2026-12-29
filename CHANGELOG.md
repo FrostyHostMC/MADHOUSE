@@ -6,6 +6,15 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.9 beta (December 29, 2026)
+
+**Fixed**
+- **Updating from inside the app no longer fails with "The download didn't match the one on GitHub".** MADHOUSE remembered a version it saw hours earlier. If a newer one came out in between, the file never fit. It now looks again right before every update, and each version is fetched from an address of its own.
+
+If you see that message in 0.9.8 or older: load `madhouse.elf` again, wait ten seconds, then press Update.
+
+Tested on a PC by replaying the problem, not on a PS5 yet.
+
 ## 0.9.8 beta (December 29, 2026)
 
 **Added**
