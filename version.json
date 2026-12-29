@@ -1,9 +1,8 @@
 {
- "version": "0.8.1",
- "sha256": "533ee0822fd46dda3a38ee5126e4050c930c72a2ee730424a5dcf2d0d5317882",
- "size": 2852304,
+ "version": "0.8.2",
+ "sha256": "af0d80fd32af9f4ada3772dcc5a3b13be5f971f442d56506b94be9614e4fda31",
+ "size": 2868688,
  "notes": [
-  "Mods with very long installers keep every choice you make.",
-  "Your choices carry over when a mod updates, unless its questions changed."
+  "Ports that keep their files outside the app can now be modded."
  ]
 }

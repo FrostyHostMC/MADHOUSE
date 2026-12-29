@@ -192,13 +192,15 @@ static gmap *map_read(const char *id) {
   fclose(f); return m;
 }
 /* the readable copy of a game's files, or "" while it is packed away */
-static void find_tree(const game *g, char *o) {
+#include "side.h"
+static void find_app(const game *g, char *o) {
   char c[6][P]; int n = 0; o[0] = 0;
   if (!strcmp(g->src, "folder")) snprintf(c[n++], P, "%s", g->path);
   if (g->tree[0]) snprintf(c[n++], P, "%s", g->tree);
   snprintf(c[n++], P, ROOTFS "/mnt/sandbox/pfsmnt/%s-app0", g->id); snprintf(c[n++], P, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); snprintf(c[n++], P, ROOTFS "/system_ex/app/%s", g->id);
   for (int i = 0; i < n; i++) { char t[P + 20]; snprintf(t, sizeof t, "%s/eboot.bin", c[i]); if (isfile(t)) { strcpy(o, c[i]); return; } }
 }
+static void find_tree(const game *g, char *o) { find_app(g, o); if (o[0]) side_view(g->id, o); }
 /* A game packed in an image only shows its files while it is open. Ask ShadowMount+ to open it for a moment. 1: we opened it. */
 static int tree_open(const game *g, char *root) {
   find_tree(g, root); int mounted = 0;
@@ -222,7 +224,8 @@ static void arcs_index(gmap *m, const char *root, const char *id);
 static int learn(game *g) {
   char root[P]; int mounted = tree_open(g, root);
   int rc = -1;
-  if (root[0]) { ixc c = { map_new(), g->name, 0 }; walk(root, "", 0, ix_file, &c); if (c.m->n) { find_engine(c.m); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+  if (root[0]) { char app[P]; find_app(g, app); if (app[0]) { side_learn(g->id, app); strcpy(root, app); side_view(g->id, root); } else strcpy(app, root);
+    ixc c = { map_new(), g->name, 0 }; walk(app, "", 0, ix_file, &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
   tree_close(g, mounted); return rc;
 }
 
@@ -618,6 +621,7 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); char aw_[200] = ""; if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
   if (lists) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
   if (!bad && !strcmp(g->src, "pkg")) { int n = 0; walk(build, "", 0, cnt_cb, &n); if (n > 250) { rmtree(build); snprintf(why, wn, "%d files is too many for an installed package (limit 250). A game in folder form has no limit", n); return -1; } }
+  if (!bad && side_fill(g->id, build)) bad = 1;
   if (bad) { rmtree(build); snprintf(why, wn, "%s", aw_[0] ? aw_ : freegb(HB) < 1 ? "Ran out of space" : "Couldn't copy the mod files"); return -1; }
   if (!isfile(own)) { snprintf(nowp, sizeof nowp, "%.1000s\n\n", bp); if (own_save(g->id, nowp, strlen(nowp))) { rmtree(build); snprintf(why, wn, "Couldn't save my notes"); return -1; } }
   rmtree(old); if (isdir(bp) && rename(bp, old)) { rmtree(build); snprintf(why, wn, "Couldn't swap the mod layer. Is the game open?"); return -1; }

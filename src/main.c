@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.8.1"
+#define MH_VERSION "0.8.2"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -181,7 +181,7 @@ static long modded_at(const char *tid, int mods) {
   for (int i = 0; i < 3 + (mods > 0); i++) { snprintf(p, sizeof p, F[i], tid); if (!stat(p, &st)) return (long)st.st_mtime; } return 0;   /* the last three: games modded before this was kept */
 }
 /* A game's files are read by themselves: when a mod needs them, when the game is open, and again after a game update. */
-static int stale(const game *g) { if (!g->files) return 1; char p[P]; snprintf(p, sizeof p, HOME "/index/%s.ver", g->id); char *t = slurp(p, 80, 0); int r = t && *g->ver && strcmp(t, g->ver); if (!t && *g->ver) spit(p, g->ver, strlen(g->ver)); free(t); return r; }
+static int stale(const game *g) { if (!g->files || (!strcmp(g->src, "folder") && side_moved(g->id))) return 1; char p[P]; snprintf(p, sizeof p, HOME "/index/%s.ver", g->id); char *t = slurp(p, 80, 0); int r = t && *g->ver && strcmp(t, g->ver); if (!t && *g->ver) spit(p, g->ver, strlen(g->ver)); free(t); return r; }
 static int learn_now(game *g) {                    /* 0 when the files are known and fresh */
   if (!stale(g)) return 0; int had = g->files > 0;
   if (had && strcmp(g->src, "folder")) { mod *ms; int n = mods_of(g->id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on; free(ms); if (on) return 0; }   /* with mods on, an open game shows our files as its own */

@@ -5,12 +5,12 @@ endif
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 DEP ?= deps
 W := -Wall -Wno-misleading-indentation -Wno-format-truncation
-madhouse.elf: main.c core.h arc.h merge.h fit.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
+madhouse.elf: main.c core.h arc.h merge.h fit.h side.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
 	$(CC) -O2 $(W) -I$(DEP)/ps5/include -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/ps5/lib -larchive -llzma -lz -lSceUserService -lSceSystemService -lSceHttp -lSceSsl -lSceNet -lSceAppInstUtil -lpthread
 	$(STRIP) $@
 assets.h: index.src.html style.css icon0.png embed.py word.py hero.png home_b.png home_f.png cover_b.png cover_f.png cyl.png cut.png tick.wav spin.wav shot.wav open.wav pic0.dds.xz pic1.dds.xz font.woff2 head.woff2 ue/madhouse-ue.elf main.c
 	python3 embed.py
-mock: main.c core.h arc.h merge.h fit.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
+mock: main.c core.h arc.h merge.h fit.h side.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
 	cc -D_GNU_SOURCE -DMOCK -DROOTFS='"/tmp/ps5"' -g -O1 -fsanitize=address,undefined $(W) -I$(DEP)/host/include -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/host/lib -larchive -llzma -lz -lm -lpthread
 UE := ue/ue_ps5.c ue/box.c ue/engine.c ue/gfx.c ue/fx.c ue/uefind.c ue/thunks.S
 ue/prelude_gen.c: ue/prelude.lua
