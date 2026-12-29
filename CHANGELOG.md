@@ -6,6 +6,14 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.8.1 beta (December 28, 2026)
+
+**Fixed**
+- Mods with very long installers keep every choice you make. Before, the later ones could be lost.
+- When you update a mod that has an installer, your choices carry over only if it still asks the same questions. If not, it goes back to the usual choices and tells you.
+
+Not confirmed on a real PS5 yet.
+
 ## 0.8.0 beta (December 28, 2026)
 
 **Added**

@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.8.0_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.8.1_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -32,7 +32,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 - Takes a PC mod as a zip, 7z or rar and works out where each file goes.
 - Opens the game's own packed files when a mod needs to go inside them, and mods that arrive as such a pack.
 - **Merges** mods that change the same settings file, so both keep working. If they set the same value, the lower one in the list wins.
-- Reads installers that come with a mod. You pick the options with your controller.
+- Recognises installers and options that come with a mod. You pick them with your controller.
 - Turns mods on and off with a switch, and changes their order when two of them touch the same file.
 - Uninstalls cleanly: the mod leaves the game, the app and your inbox.
 - Searches Nexus Mods and GameBanana for mods made for the exact game you picked.

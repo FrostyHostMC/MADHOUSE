@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.8.0"
+#define MH_VERSION "0.8.1"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -112,7 +112,7 @@ static void tile(void) {
 }
 
 /* ---------------- one worker, one job at a time ---------------- */
-typedef struct jobt { char act[16], tid[16], mid[32], a[1100], name[200]; double size; struct jobt *next; } jobt;
+typedef struct jobt { char act[16], tid[16], mid[32], a[1100], name[2100]; double size; struct jobt *next; } jobt;
 static jobt *jq; static pthread_cond_t jc = PTHREAD_COND_INITIALIZER; static int busy;
 static void push(jobt j) { jobt *n = malloc(sizeof j); if (!n) return; *n = j; n->next = 0; pthread_mutex_lock(&GL); jobt **t = &jq; while (*t) t = &(*t)->next; *t = n; pthread_cond_signal(&jc); pthread_mutex_unlock(&GL); }
 static uint32_t crcfile(const char *p) { FILE *f = fopen(p, "rb"); uint32_t h = 2166136261u; static uint8_t b[262144]; size_t n; if (!f) return 0; while ((n = fread(b, 1, sizeof b, f))) for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 16777619u; } fclose(f); return h; }
@@ -299,7 +299,7 @@ static void run_job(jobt *j) {
     else if (!strcmp(j->a, "skip")) { from f; pthread_mutex_lock(&FL); if (from_load(g.id, m.id, &f) && *f.nfid) { snprintf(f.skip, sizeof f.skip, "%s", f.nfid); f.nfid[0] = 0; from_save(g.id, m.id, &f); } pthread_mutex_unlock(&FL); done(0, "Skipped. I'll tell you when the next one is out."); }
     else if (!strcmp(j->a, "page")) { pthread_mutex_lock(&FL); int bad = set_page(g.id, &m, j->name); pthread_mutex_unlock(&FL); if (bad) done(1, "That isn't a mod's page on Nexus Mods or GameBanana."); else done(0, "Saved. I'll look for updates there."); }
     else if (!strcmp(j->a, "force")) { m.force = !m.force; replan(&g, &m); mod_save(g.id, &m); if (m.on) reapply(&g, "Updated."); else done(0, "Updated."); }
-    else if (!strcmp(j->a, "option")) { snprintf(m.option, sizeof m.option, "%.127s", j->name); replan(&g, &m); mod_save(g.id, &m); if (m.on) reapply(&g, "Option changed."); else done(0, "Option changed."); }
+    else if (!strcmp(j->a, "option")) { snprintf(m.option, sizeof m.option, "%.2047s", j->name); replan(&g, &m); mod_save(g.id, &m); if (m.on) reapply(&g, "Option changed."); else done(0, "Option changed."); }
     else if (!strcmp(j->a, "up") || !strcmp(j->a, "down")) { mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (!strcmp(ms[i].id, m.id)) { int k = j->a[0] == 'u' ? i - 1 : i + 1; if (k >= 0 && k < n) { mod t = ms[i]; ms[i] = ms[k]; ms[k] = t; } break; } for (int i = 0; i < n; i++) if (ms[i].order != i) { ms[i].order = i; mod_save(g.id, &ms[i]); } free(ms); reapply(&g, "Order changed."); }
   } else if (!strcmp(j->act, "display")) {         /* a choice in the Picture tab; takes effect in a running game too */
     disp d, was; disp_load(g.id, &d); was = d; if (!j->a[0]) memset(&d, 0, sizeof d); else snprintf(d.v[dk(j->a)], 16, "%.15s", j->name); char why[220] = "", tree[P], lay[P] = "", o[P]; int any = 0; for (int i = 0; i < NDK; i++) any |= d.v[i][0]; ue_profile pr;
@@ -475,9 +475,9 @@ static void *play_go(void *u) {
 static void part_link(int s);
 static void *client(void *u) {
   int s = (int)(intptr_t)u; struct timeval tv = { 30, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
-  char *b = malloc(262145), m[8] = "", t[2048] = "", *h = 0; size_t n = 0; if (!b) { close(s); return 0; }
+  char *b = malloc(262145), m[8] = "", t[8192] = "", *h = 0; size_t n = 0; if (!b) { close(s); return 0; }
   while (n < 16384 && !h) { ssize_t r = recv(s, b + n, 16384 - n, 0); if (r <= 0) break; n += r; b[n] = 0; h = strstr(b, "\r\n\r\n"); }
-  if (!h || sscanf(b, "%7s %2047s", m, t) != 2) goto out; if (!strcmp(m, "PART")) { part_link(s); goto out; }
+  if (!h || sscanf(b, "%7s %8191s", m, t) != 2) goto out; if (!strcmp(m, "PART")) { part_link(s); goto out; }
   { *h = 0; h += 4; char *cl = strcasestr(b, "\r\nContent-Length:"); double want = cl ? atof(cl + 17) : 0; int ours = strcasestr(b, "\r\nX-Madhouse: 1") != 0; size_t have = n - (h - b); char *q = strchr(t, '?'), tid[16], nm[256], v[1100]; if (q) *q++ = 0; else q = ""; qarg(q, "tid", tid, sizeof tid); game g; int known = okid(tid) && getgame(tid, &g);
     if (!strcmp(m, "GET")) {
       if (!strcmp(t, "/")) reply(s, 200, "text/html; charset=utf-8", a_page_html, page_html_len); else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strncmp(t, "/a/", 3)) {

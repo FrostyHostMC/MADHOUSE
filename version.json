@@ -1,10 +1,9 @@
 {
- "version": "0.8.0",
- "sha256": "ffd824661b1240638416b2139ade579cb2cecf6a5bd27c995d59b295426e88d5",
+ "version": "0.8.1",
+ "sha256": "533ee0822fd46dda3a38ee5126e4050c930c72a2ee730424a5dcf2d0d5317882",
  "size": 2852304,
  "notes": [
-  "A whole new look, and a smaller, faster app.",
-  "Mods can go inside a game's packed files, and two mods that change the same file now work together.",
-  "Mods with options let you pick them in the mod's details."
+  "Mods with very long installers keep every choice you make.",
+  "Your choices carry over when a mod updates, unless its questions changed."
  ]
 }

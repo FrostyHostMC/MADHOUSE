@@ -229,7 +229,7 @@ static int learn(game *g) {
 #include "arc.h"
 #include "merge.h"
 /* ---------------- mods on disk ---------------- */
-typedef struct { char id[32], name[200], src[400], option[128]; uint32_t crc; double size; int on, force, order, good, bad, nok, ntry, nno; } mod;
+typedef struct { char id[32], name[200], src[400], option[2048]; uint32_t crc; double size; int on, force, order, good, bad, nok, ntry, nno; } mod;
 static void moddir(char *o, const char *tid, const char *mid, const char *sub) { snprintf(o, P, HOME "/mods/%s/%s%s%s", tid, mid, *sub ? "/" : "", sub); }
 static int mod_load(const char *tid, const char *mid, mod *m) {
   char p[P]; moddir(p, tid, mid, "mod.json"); char *b = slurp(p, 65536, 0); J *j = jparse(b); free(b); if (!j) return 0;
@@ -479,7 +479,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     for (int i = 0; in_ && i < p->n; i++) { item *it = &p->v[i]; if (it->st != NO || it->dst || !it->why || strcmp(it->why, "The game has nothing that matches this file")) continue; char x[32]; snprintf(x, sizeof x, "%s", ext(it->src)); lower(x);
       if ((unreal && pk && !in(x, ".pak|.utoc|.ucas|.sig")) || in(x, ".txt|.md|.rtf|.doc|.docx|.pdf|.html|.url|.xaml|.psd|.xcf|.kra|.blend|.max|.fbx|.obj|.spp|.sbs|.uasset_source|.sha256|.sha1|.md5|.sfv|.bak|.log|.nfo|.diz")) { it->st = SKIP; it->why = "An extra from the author, not used by the game"; } } }
   if (p->nopts > 1) {
-    char pick[128]; snprintf(pick, sizeof pick, "%s", md->option); char w[132]; snprintf(w, sizeof w, "%s\n", pick); if (!pick[0] || !strstr(p->opts, w)) snprintf(pick, sizeof pick, "%.*s", (int)strcspn(p->opts, "\n"), p->opts);
+    char pick[2048]; snprintf(pick, sizeof pick, "%s", md->option); char w[2052]; snprintf(w, sizeof w, "%s\n", pick); if (!pick[0] || !strstr(p->opts, w)) snprintf(pick, sizeof pick, "%.*s", (int)strcspn(p->opts, "\n"), p->opts);
     for (int i = 0; i < p->n; i++) { char c[P], *z[64]; snprintf(c, P, "%s", p->v[i].src); int n = split(c, z, 64); if (n <= p->depth + 1 || !strcmp(z[p->depth], pick)) continue; snprintf(w, sizeof w, "%.127s\n", z[p->depth]); if (strstr(p->opts, w)) { p->v[i].st = SKIP; p->v[i].why = "Another option of this mod"; free(p->v[i].dst); p->v[i].dst = 0; } }
   }
 }
