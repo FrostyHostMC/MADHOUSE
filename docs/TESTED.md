@@ -42,7 +42,7 @@
 
 ## Checked on a PC
 
-Real open-source script mods, run through MADHOUSE's installer and compared with what its script engine offers. All 26 land in the right place, every script file can be read, and the commands they use exist. **That doesn't prove they work in the game.** It means nothing on MADHOUSE's side is known to stop them, apart from the notes.
+Real open-source script mods, run through MADHOUSE's installer and compared with what its script engine offers. All 26 land in the right place, every script file can be read, and the UE4SS commands they use exist. **That doesn't prove they work in the game.** It means nothing on MADHOUSE's side is known to stop them, apart from the notes.
 
 | Game | Mod | Notes |
 |---|---|---|
@@ -61,7 +61,7 @@ Real open-source script mods, run through MADHOUSE's installer and compared with
 | Grounded | [Toolkit](https://github.com/XinLinYu/grounded-toolkit-mod) | |
 | Pacific Drive | [Co-op](https://github.com/BroZYTnikkkk/pacific-drive-coop) | Needs two players on a PC-style connection |
 | Little Nightmares III | [Local co-op](https://github.com/EugeneErg/LittleNightmares3-LocalCoopMod) | Its second controller comes from a Windows `.dll`, so no |
-| Abiotic Factor | [Cheat console commands](https://github.com/igromanru/CheatConsoleCommands-UE4SS-AF) | Made for a console the PS5 doesn't show |
+| Abiotic Factor | [Cheat console commands](https://github.com/igromanru/CheatConsoleCommands-UE4SS-AF) | Made for a console the PS5 doesn't show, and needs its author's helper files as well |
 | Mafia: The Old Country | [MafiaFreeRide](https://github.com/pvictorlv/MafiaFreeRide) | Tried on a real PS5, see above |
 | Supraland, Supraworld | [SupraTools](https://github.com/joric/SupraTools) | |
 | Project Wingman | [Co-op](https://github.com/exraven99-design/PWCoop) | Needs a PC program |
