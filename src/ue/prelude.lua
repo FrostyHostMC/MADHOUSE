@@ -126,6 +126,15 @@ function U:GetWorld()
   local ok, w = pcall(function() return find("/Script/Engine.Default__GameplayStatics"):GetPlayerController(self, 0) end)
   local e = FindFirstOf("GameViewportClient"); return e:IsValid() and e.World or CreateInvalidObject()
 end
+-- World:SpawnActor(class, location, rotation), as UE4SS offers it on a world
+function U:SpawnActor(class, at, rot)
+  local r = rot or {}; local d = math.pi / 360; local p, y, z = (r.Pitch or 0) * d, (r.Yaw or 0) * d, (r.Roll or 0) * d
+  local sp, cp, sy, cy, sr, cr = math.sin(p), math.cos(p), math.sin(y), math.cos(y), math.sin(z), math.cos(z)
+  local t = { Rotation = { X = cr * sp * sy - sr * cp * cy, Y = -cr * sp * cy - sr * cp * sy, Z = cr * cp * sy - sr * sp * cy, W = cr * cp * cy + sr * sp * sy },
+    Translation = at and { X = at.X, Y = at.Y, Z = at.Z } or { X = 0.0, Y = 0.0, Z = 0.0 }, Scale3D = { X = 1.0, Y = 1.0, Z = 1.0 } }
+  local gs = lib("GameplayStatics"); local a = gs:BeginDeferredActorSpawnFromClass(self, class, t, 1, nil)
+  if not a:IsValid() then return a end; return gs:FinishSpawningActor(a, t)
+end
 function U:GetLevel()
   local o = self
   while o:IsValid() do if o:GetClass():GetFName():ToString() == "Level" then return o end; o = o:GetOuter() end
