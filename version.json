@@ -1,8 +1,8 @@
 {
- "version": "0.9.6",
- "sha256": "792c3101aa056a8940bfd18d5d214745229895ed346170d573cb4d9c37ea7ce1",
- "size": 4097520,
+ "version": "0.9.7",
+ "sha256": "59d0e89814dcb6b33f1b2ada0f05f1fb5d03e794629366992f8c2fd97f076229",
+ "size": 4113904,
  "notes": [
-  "Script mods no longer lose a little memory each time they ask the game for a list"
+  "Buttons now says what each key does, worked out from the mod itself"
  ]
 }

@@ -27,6 +27,7 @@ A mod folder that holds `Scripts/main.lua` is a UE4SS-style Lua mod. MADHOUSE ru
 - `ue_ps5.c` is the ELF that nexHEN starts inside the game. If the game doesn't match its profile, it does nothing.
 - `box.c` and `part_link` in `start.h`: the in-game part never opens a file. Games run in a sandbox, and some have libkernel's file calls replaced by an emulator whose descriptors only work with its own calls. It connects to port 6660 on 127.0.0.1 instead, gets a copy of `/data/madhouse/ue/<TITLEID>` (notes, `files`, `Mods`), and sends back changed files, log lines and frame counts. MADHOUSE only accepts this link from the console itself, while a game it started is running.
 - Keyboard keys become controller buttons automatically. The choices are in `files/keys.txt`, and the Buttons tab edits them.
+- What a key does is worked out in the page (`src/keysay.js`). `/keysrc` hands it the lines that can matter, and it ranks what it finds: readme, then the mod's web page, then descriptions and comments, then names in settings and code. Web page text is kept next to the mod as `about.txt`, so it is asked for once.
 
 Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), custom events and console command handlers. When a Blueprint calls a hooked native function, the hook runs but can't read the call's values.
 

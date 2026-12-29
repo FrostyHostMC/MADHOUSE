@@ -8,7 +8,7 @@ W := -Wall -Wno-misleading-indentation -Wno-format-truncation
 madhouse.elf: main.c core.h arc.h merge.h fit.h side.h zdir.h sample.h net2.h tls_config.h dll.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
 	$(CC) -O2 $(W) -I$(DEP)/ps5/include -DMBEDTLS_CONFIG_FILE='"tls_config.h"' -I. -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/ps5/lib -larchive -llzma -lz -lmbedtls -lmbedx509 -lmbedcrypto -lSceUserService -lSceSystemService -lSceHttp -lSceSsl -lSceNet -lSceAppInstUtil -lpthread
 	$(STRIP) $@
-assets.h: index.src.html style.css icon0.png embed.py word.py hero.png home_b.png home_f.png cover_b.png cover_f.png cyl.png cut.png tick.wav spin.wav shot.wav open.wav pic0.dds.xz pic1.dds.xz font.woff2 head.woff2 ue/madhouse-ue.elf main.c
+assets.h: index.src.html keysay.js style.css icon0.png embed.py word.py hero.png home_b.png home_f.png cover_b.png cover_f.png cyl.png cut.png tick.wav spin.wav shot.wav open.wav pic0.dds.xz pic1.dds.xz font.woff2 head.woff2 ue/madhouse-ue.elf main.c
 	python3 embed.py
 mock: main.c core.h arc.h merge.h fit.h side.h zdir.h sample.h dll.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
 	cc -D_GNU_SOURCE -DMOCK -DROOTFS='"/tmp/ps5"' -g -O1 -fsanitize=address,undefined $(W) -I$(DEP)/host/include -DMBEDTLS_CONFIG_FILE='"tls_config.h"' -I. -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/host/lib -larchive -llzma -lz -lmbedtls -lmbedx509 -lmbedcrypto -lm -lpthread

@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.6"
+#define MH_VERSION "0.9.7"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -445,6 +445,34 @@ static void key_mods(sb *b, const char *tid) {
   char p[P]; snprintf(p, sizeof p, UEDIR "/%s/Mods", tid); DIR *d = opendir(p); struct dirent *e; char nm[64][160]; int n = 0, k = 0; while (d && (e = readdir(d)) && n < 64) { char f[P]; if (e->d_name[0] == '.' || !strcasecmp(e->d_name, "shared") || snprintf(f, sizeof f, "%s/%s", p, e->d_name) >= (int)sizeof f || !isdir(f)) continue; snprintf(nm[n++], 160, "%s", e->d_name); } if (d) closedir(d);
   sbs(b, "\"kmods\":["); for (int i = 0; i < n; i++) { if (i) sbs(b, ","); sbj(b, nm[i]); } sbs(b, "],\"kfound\":["); for (int i = 0; i < n; i++) { char f[P]; snprintf(f, sizeof f, "%.1200s/%s", p, nm[i]); key_scan(b, nm[i], f, 0, &k); } sbs(b, "],");
 }
+/* What the keys of a mod do is written in its own files. The page works it out; this hands it the lines that can matter. */
+static int key_line(const char *l, size_t n) { for (size_t i = 0; i + 3 <= n; i++) if (!strncasecmp(l + i, "key", 3) || !strncasecmp(l + i, "hot", 3) || (i + 4 <= n && !strncasecmp(l + i, "bind", 4))) return 1; return 0; }
+static void key_text(sb *b, const char *nm, char *t, int lua, int *c) {
+  size_t z = strlen(t); sbs(b, (*c)++ ? ",[" : "["); sbj(b, nm); sbs(b, ","); if (!lua || z < 40000) { if (z > 200000) t[200000] = 0; sbj(b, t); sbs(b, "]"); return; }
+  int nl = 1; for (char *p = t; *p; p++) nl += *p == '\n'; char **L = malloc(nl * sizeof *L), *keep = calloc(nl, 1); if (!L || !keep) { free(L); free(keep); sbs(b, "\"\"]"); return; } int n = 0; for (char *p = t; p && n < nl; ) { L[n++] = p; p = strchr(p, '\n'); if (p) *p++ = 0; }
+  for (int i = 0; i < n; i++) if (key_line(L[i], strlen(L[i]))) for (int k = i - 4; k < i + 14; k++) if (k >= 0 && k < n) keep[k] = 1;
+  sb o = { 0 }; for (int i = 0; i < n && o.n < 600000; i++) if (keep[i]) { sbs(&o, L[i]); sbs(&o, "\n"); } else if (i && keep[i - 1]) sbs(&o, "\n"); sbj(b, o.s ? o.s : ""); sbs(b, "]"); free(o.s); free(L); free(keep);
+}
+static void key_src(sb *b, const char *dir, const char *rel, int depth, int docs, int *c, size_t *left) {
+  DIR *d = opendir(dir); struct dirent *e; while (d && (e = readdir(d))) { char f[P], r[400]; if (e->d_name[0] == '.' || snprintf(f, sizeof f, "%s/%s", dir, e->d_name) >= (int)sizeof f || snprintf(r, sizeof r, "%s%s%s", rel, *rel ? "/" : "", e->d_name) >= (int)sizeof r) continue; if (isdir(f)) { if (depth < 5) key_src(b, f, r, depth + 1, docs, c, left); continue; }
+    if (*c > 150 || !in(ext(e->d_name), docs ? ".txt|.md|.ini|.cfg|.toml|.html" : ".lua|.txt|.md|.ini|.cfg|.json|.toml")) continue; if (docs && in(ext(e->d_name), ".txt|.md|.html") && in(e->d_name, "license.txt|licence.txt|license.md|enabled.txt|mods.txt")) continue; char *t = slurp(f, 1 << 20, 0); if (!t) continue; size_t z = strlen(t); if (z && z < *left) { *left -= z; key_text(b, r, t, !strcasecmp(ext(e->d_name), ".lua"), c); } free(t); } if (d) closedir(d);
+}
+/* the description on the mod's own page, kept next to the mod so it is asked for once */
+static void about_get(const char *tid, const char *mid, const from *f) {
+  char p[P], u[200], err[200] = ""; moddir(p, tid, mid, "about.txt"); sb o = { 0 }; int bad = 1;
+  if (!strcmp(f->site, "gb") && digits(f->page)) { sb r = { 0 }; snprintf(u, sizeof u, "https://gamebanana.com/apiv11/Mod/%s/ProfilePage", f->page); if (!fetch(u, &r, 0, 0, err, sizeof err)) { sbn(&r, "", 1); J *j = jparse(r.s); if (j) { bad = 0; sbs(&o, js(j, "_sText")); } jfree(j); } free(r.s); }
+  else if (!strcmp(f->site, "nx") && digits(f->page) && digits(f->gid)) { char v[100]; snprintf(v, sizeof v, "{\"modId\":\"%s\",\"gameId\":\"%s\"}", f->page, f->gid); J *j = nexus("query($modId: ID!, $gameId: ID!) { mod(modId: $modId, gameId: $gameId) { summary description } }", v, err, sizeof err); if (j) { J *m = jg(jg(j, "data"), "mod"); bad = 0; if (m) sbf(&o, "%s\n%s", js(m, "summary"), js(m, "description")); jfree(j); } else if (strstr(err, "said")) bad = 0; }
+  if (!bad) spit(p, o.s ? o.s : "", o.n); free(o.s);
+}
+static void w_keysrc(int s, const char *tid, int web) {
+  sb b = { 0 }; char p[P]; snprintf(p, sizeof p, UEDIR "/%s/Mods", tid); DIR *d = opendir(p); struct dirent *e; char nm[64][160]; int n = 0, more = 0, asked = 0; while (d && (e = readdir(d)) && n < 64) { char f[P]; if (e->d_name[0] == '.' || !strcasecmp(e->d_name, "shared") || snprintf(f, sizeof f, "%s/%s", p, e->d_name) >= (int)sizeof f || !isdir(f)) continue; snprintf(nm[n++], 160, "%s", e->d_name); } if (d) closedir(d);
+  pthread_mutex_lock(&GL); mod *ms; int k = mods_of(tid, &ms); pthread_mutex_unlock(&GL); size_t left = 6 << 20; sbs(&b, "{\"mods\":{");
+  for (int i = 0; i < n; i++) { char f[P], need[220]; int c = 0; if (i) sbs(&b, ","); sbj(&b, nm[i]); sbs(&b, ":["); snprintf(f, sizeof f, "%.1200s/%s", p, nm[i]); key_src(&b, f, "", 0, 0, &c, &left); snprintf(need, sizeof need, "\"Mods/%s/", nm[i]);
+    for (int m = 0; m < k; m++) { char q[P]; moddir(q, tid, ms[m].id, "plan.json"); char *pl = slurp(q, 8 << 20, 0); int mine = pl && strstr(pl, need); free(pl); if (!mine) continue; moddir(q, tid, ms[m].id, "files"); key_src(&b, q, "", 0, 1, &c, &left);
+      from fr; moddir(q, tid, ms[m].id, "about.txt"); if (!isfile(q) && from_load(tid, ms[m].id, &fr) && digits(fr.page) && *fr.site) { if (web && asked++ < 12) about_get(tid, ms[m].id, &fr); else more = 1; } char *t = slurp(q, 1 << 19, 0); if (t && *t) key_text(&b, "page", t, 0, &c); free(t); }
+    sbs(&b, "]"); }
+  free(ms); sbf(&b, "},\"more\":%d}", more); reply(s, 200, "application/json", b.s, b.n); free(b.s);
+}
 static void w_game(int s, const char *tid) {
   sb b = { 0 }; sbs(&b, "{\"mods\":["); mod *ms; int n = mods_of(tid, &ms);
   for (int i = 0; i < n; i++) { char p[P]; if (i) sbs(&b, ","); mod_json(&b, &ms[i]); moddir(p, tid, ms[i].id, "plan.json"); char *t = slurp(p, 8 << 20, 0); sbs(&b, ",\"plan\":"); sbs(&b, t ? t : "null"); { from f; if (from_load(tid, ms[i].id, &f)) { sbs(&b, ",\"from\":"); from_json(&b, &f); } prevdir(p, tid, ms[i].id); if (isdir(p)) { char q2[P]; snprintf(q2, sizeof q2, "%.1000s/from.json", p); char *o = slurp(q2, 65536, 0); J *oj = jparse(o); sbs(&b, ",\"prev\":"); sbj(&b, *js(oj, "ver") ? js(oj, "ver") : "?"); jfree(oj); free(o); } } sbs(&b, "}"); free(t); } free(ms);
@@ -533,7 +561,7 @@ static void *client(void *u) {
         static const struct { const char *n, *ty; const unsigned char *d; size_t l; } A[] = { AS(font, ".woff2", "font/woff2"), AS(head, ".woff2", "font/woff2"), AS(hero, ".png", "image/png"), AS(home_b, ".png", "image/png"), AS(home_f, ".png", "image/png"), AS(cover_b, ".png", "image/png"), AS(cover_f, ".png", "image/png"), AS(cyl, ".png", "image/png"), AS(cut, ".png", "image/png"), AS(tick, ".wav", "audio/wav"), AS(spin, ".wav", "audio/wav"), AS(shot, ".wav", "audio/wav"), AS(open, ".wav", "audio/wav") };
         size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
       else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip") || !strcmp(t, "/report.zip")) w_zip(s, t + 1); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s); else if (!known) text(s, 404, "no");
-      else if (!strcmp(t, "/game")) w_game(s, tid); else if (!strcmp(t, "/list")) w_list(s, &g); else if (!strcmp(t, "/find")) { char pg[8]; qarg(q, "q", nm, sizeof nm); qarg(q, "page", pg, sizeof pg); { char si[12]; qarg(q, "site", si, sizeof si); if (!strcmp(si, "nexus")) w_nexus(s, &g, nm, atoi(pg)); else w_find(s, &g, nm, atoi(pg)); } } else if (!strcmp(t, "/files")) { qarg(q, "id", nm, sizeof nm); w_files(s, nm); } else text(s, 404, "no");
+      else if (!strcmp(t, "/game")) w_game(s, tid); else if (!strcmp(t, "/list")) w_list(s, &g); else if (!strcmp(t, "/keysrc")) { char w[4]; qarg(q, "web", w, sizeof w); w_keysrc(s, tid, *w == '1'); } else if (!strcmp(t, "/find")) { char pg[8]; qarg(q, "q", nm, sizeof nm); qarg(q, "page", pg, sizeof pg); { char si[12]; qarg(q, "site", si, sizeof si); if (!strcmp(si, "nexus")) w_nexus(s, &g, nm, atoi(pg)); else w_find(s, &g, nm, atoi(pg)); } } else if (!strcmp(t, "/files")) { qarg(q, "id", nm, sizeof nm); w_files(s, nm); } else text(s, 404, "no");
       goto out; }
     if (strcmp(m, "POST") || !ours) { text(s, 403, "no"); goto out; }   /* other websites can't add that header */
     if (!strcmp(t, "/quit")) { text(s, 200, "ok"); running = 0; shutdown(lfd, SHUT_RDWR); close(lfd); goto out; }

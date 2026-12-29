@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.6_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.7_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -33,7 +33,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 - Opens the game's own packed files when a mod needs to go inside them, and mods that arrive as such a pack.
 - **Merges** mods that change the same settings file, so both keep working. If they set the same value, the lower one in the list wins.
 - Recognises installers and options that come with a mod. You pick them with your controller.
-- Runs Lua and C# script mods in its own engine, and lets you put any PC key on a controller button.
+- Runs Lua and C# script mods in its own engine, and lets you put any PC key on a controller button, with what each key does spelled out.
 - Turns mods on and off with a switch, and changes their order when two of them touch the same file.
 - Uninstalls cleanly: the mod leaves the game, the app and your inbox.
 - Searches Nexus Mods and GameBanana for mods made for the exact game you picked.
@@ -58,6 +58,7 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Adding a mod from the inbox | ✅ | |
 | Turning a mod off and on | ✅ | |
 | Controller buttons for a mod's keys | ✅ | Confirmed with a script mod's menu. Per game and per mod |
+| What each key does | 🧪 | Read from the mod's own files and its web page. Tested on a PC |
 | Uninstall and Back to original | 🧪 | |
 | Merging mods, OpenIV packages, FOMOD installers | 🧪 | |
 | Nexus Mods and GameBanana search, mod updates | 🧪 | |

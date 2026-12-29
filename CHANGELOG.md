@@ -6,6 +6,14 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.7 beta (December 29, 2026)
+
+**Added**
+- **Buttons now says what each key does.** Every line starts with what the key is for, with the PC key underneath. MADHOUSE works it out by itself for any mod: from its readme, its settings file, the comments and names in its code, and once per mod from its Nexus Mods or GameBanana page.
+- When a mod never says what a key does, the line says so instead of showing only the key.
+
+Tested on a PC with made-up mods and with the scripts of real ones, not on a PS5 yet. Reading the page on Nexus Mods has not been tried against the real site.
+
 ## 0.9.6 beta (December 29, 2026)
 
 **Fixed**
