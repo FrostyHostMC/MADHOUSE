@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.7.2_beta-9248ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.8.0_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -30,6 +30,9 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 - Finds your native PS5 games, on the console and on USB or external drives. PS4 games and apps are left out.
 - Takes a PC mod as a zip, 7z or rar and works out where each file goes.
+- Opens the game's own packed files when a mod needs to go inside them, and mods that arrive as such a pack.
+- **Merges** mods that change the same settings file, so both keep working. If they set the same value, the lower one in the list wins.
+- Reads installers that come with a mod. You pick the options with your controller.
 - Turns mods on and off with a switch, and changes their order when two of them touch the same file.
 - Uninstalls cleanly: the mod leaves the game, the app and your inbox.
 - Searches Nexus Mods and GameBanana for mods made for the exact game you picked.
@@ -52,9 +55,12 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Turning a mod off and on | ✅ Works on a real PS5 | |
 | Uninstall and Back to original | 🧪 Needs testing | New in 0.6.0. Passes on the test setup |
 | Nexus Mods and GameBanana search | 🧪 Needs testing | Rebuilt in 0.6.0 |
-| Other engines (loose files, Creation Engine and more) | 🧪 Needs testing | Passes on the test setup |
+| Other engines and loose files | 🧪 Needs testing | Passes on the test setup |
+| Mods inside packed game files | 🧪 Needs testing | New in 0.8.0. RPF, BSA, BA2 (not texture packs), FAT/DAT version 8, PSARC, PAK and ZIP. Tested on copies of real game files, not on a PS5 yet |
+| Merging mods, OpenIV packages, FOMOD installers | 🧪 Needs testing | New in 0.8.0. Same |
 | FPS limit, 120 Hz, ReShade looks, graphics settings | 🔒 Locked | Turned a PS5 off in testing. Likely fixed in 0.6.1, needs confirming |
 | UE4SS Lua script mods | 🔒 Locked | Same part, same fix |
+| PC models in some engines | ⚠️ Often won't load | They need a PS5 version of the model. MADHOUSE converts many textures, not models |
 | Windows program mods (`.dll` `.exe` `.asi`) | ❌ Can't run | Windows code doesn't run on a PS5 |
 
 A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.
@@ -107,6 +113,12 @@ That's all. **Don't delete the icon or `/data/madhouse`.** That folder holds you
 4. Start the game.
 
 MADHOUSE reads the game's files by itself. If it can't yet, it saves your mod and asks you to start the game once. Close the game again and the mod goes on by itself.
+
+## Mods that ask you to choose
+
+Some mods come with options, such as a size or a colour. MADHOUSE installs the usual choice right away. To change it, open the mod's details and pick another. It takes effect the next time the game starts.
+
+<img src="docs/images/choices.jpg" width="640" alt="A mod with options to pick">
 
 ## Update your mods
 
@@ -178,7 +190,7 @@ Want to talk about it, share a modlist or get help? Join the [MADHOUSE Discord](
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes
 - **crosire** for [ReShade](https://github.com/crosire/reshade), and the **OpenGNM** contributors for [opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc), used in the [effect compiler](src/ue/fxc) being worked on
-- The makers of Lua, libarchive, xz, zlib and the Manrope font
+- The makers of Lua, libarchive, xz, zlib and the Big Shoulders and Hanken Grotesk fonts
 
 © 2026 StoneByte. Licensed under [GPL-3.0](LICENSE): you may share and change MADHOUSE if you keep the [notice](NOTICE), share your source under the same license, and give a changed version its own name. Licenses for the parts by others are in [`licenses`](licenses).
 

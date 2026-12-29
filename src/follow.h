@@ -21,19 +21,7 @@ static void from_json(sb *b, const from *f) {
 #undef D
   sbs(b, "}");
 }
-static int from_save(const char *tid, const char *mid, const from *f) { char p[P]; sb b = { 0 }; from_json(&b, f); moddir(p, tid, mid, "from.json"); int r = spit(p, b.s, b.n); free(b.s); return r; }
-/* put md5 of a file in o; both sites publish it */
-static void md5_block(uint32_t h[4], const uint8_t *p) {
-  static uint32_t K[64]; static const uint8_t R[16] = { 7,12,17,22, 5,9,14,20, 4,11,16,23, 6,10,15,21 }; if (!K[63]) for (int i = 0; i < 64; i++) K[i] = (uint32_t)(fabs(sin(i + 1)) * 4294967296.0);
-  uint32_t a = h[0], b = h[1], c = h[2], d = h[3], w[16]; for (int i = 0; i < 16; i++) w[i] = p[4 * i] | p[4 * i + 1] << 8 | p[4 * i + 2] << 16 | (uint32_t)p[4 * i + 3] << 24;
-  for (int i = 0; i < 64; i++) { uint32_t f; int g; if (i < 16) { f = (b & c) | (~b & d); g = i; } else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) & 15; } else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) & 15; } else { f = c ^ (b | ~d); g = 7 * i & 15; } f += a + K[i] + w[g]; a = d; d = c; c = b; int r = R[(i / 16) * 4 + (i & 3)]; b += f << r | f >> (32 - r); }
-  h[0] += a; h[1] += b; h[2] += c; h[3] += d;
-}
-static int md5file(const char *p, char o[33]) {
-  o[0] = 0; FILE *f = fopen(p, "rb"); if (!f) return -1; uint32_t h[4] = { 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476 }; uint8_t *b = malloc(1 << 18), t[128] = { 0 }; uint64_t all = 0; size_t n = 0, k; if (!b) { fclose(f); return -1; }
-  for (;;) { n = 0; while (n < (1 << 18) && (k = fread(b + n, 1, (1 << 18) - n, f))) n += k; all += n; size_t full = n / 64 * 64; for (size_t i = 0; i < full; i += 64) md5_block(h, b + i); if (n < (1 << 18)) { size_t r = n - full, z = r < 56 ? 64 : 128; memcpy(t, b + full, r); t[r] = 0x80; for (int i = 0; i < 8; i++) t[z - 8 + i] = (uint8_t)(all * 8 >> 8 * i); md5_block(h, t); if (z == 128) md5_block(h, t + 64); break; } }
-  int bad = ferror(f); fclose(f); free(b); if (bad) return -1; for (int i = 0; i < 16; i++) sprintf(o + 2 * i, "%02x", h[i / 4] >> 8 * (i & 3) & 255); return 0;
-}
+static int from_save(const char *tid, const char *mid, const from *f) { mod_gen++; char p[P]; sb b = { 0 }; from_json(&b, f); moddir(p, tid, mid, "from.json"); int r = spit(p, b.s, b.n); free(b.s); return r; }
 /* Names Nexus gives its downloads:  Name-1234-1-0-1700000000   and   Name 1234 1.0 2026-01-31T18-59Z abc  */
 typedef struct { char stem[256], ver[40], cand[4][24]; int nc; double date; int minute; } nxname;
 static int digits(const char *s) { return *s && strspn(s, "0123456789") == strlen(s); }
@@ -132,7 +120,7 @@ static int take_place(game *g, mod *old, mod *nw, const char *msg) {
   if (ran && !(nw->nok + nw->ntry)) { mod_erase(g->id, nw); done(1, "Nothing in the new version of %s can run here, so I kept the old one.", old->name); return -1; }
   nw->on = was && nw->nok + nw->ntry > 0; old->on = 0; mod_save(g->id, old); mod_save(g->id, nw); if (was && reapply(g, 0)) { old->on = 1; mod_save(g->id, old); nw->on = 0; mod_save(g->id, nw); mod_erase(g->id, nw); return -1; }
   char x2[P], lost[120] = ""; if (*old->option) { moddir(x2, g->id, nw->id, "plan.json"); char *t = slurp(x2, 1 << 20, 0); J *j = jparse(t); J *o = jg(j, "options"); int has = 0; for (J *y = o ? o->c : 0; y; y = y->next) has |= y->s && !strcmp(y->s, old->option); if (!has && o && o->c) snprintf(lost, sizeof lost, " Its choices changed, so open it and pick yours again."); jfree(j); free(t); }
-  rename_resume(g->id, old->id, nw->id); old->on = was; mod_save(g->id, old); prevdir(b, g->id, old->id); rmtree(b); moddir(a, g->id, old->id, ""); prevdir(b, g->id, nw->id); rmtree(b); if (rename(a, b)) { rmtree(a); } inbox_purge(old); touch_game(g->id); done(0, "%s%s", msg, lost); return 0;
+  rename_resume(g->id, old->id, nw->id); old->on = was; mod_save(g->id, old); prevdir(b, g->id, old->id); rmtree(b); moddir(a, g->id, old->id, ""); prevdir(b, g->id, nw->id); rmtree(b); if (rename(a, b)) { rmtree(a); } mod_gen++; inbox_purge(old); touch_game(g->id); done(0, "%s%s", msg, lost); return 0;
 }
 static int same_source(const from *a, const from *b) {
   nxname x, y; char p[256], q[256]; int i = nx_parse(a->file, &x), j = nx_parse(b->file, &y); if (i && j) { family(x.stem, x.ver, p, sizeof p); family(y.stem, y.ver, q, sizeof q); return !strcmp(x.cand[0], y.cand[0]) && *p && !strcmp(p, q); }

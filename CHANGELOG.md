@@ -6,6 +6,27 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.8.0 beta (December 28, 2026)
+
+**Added**
+- **Mods can go inside a game's packed files.** MADHOUSE opens the pack, adds or changes the files in a copy, and leaves the real one alone. If a pack is locked, it finds the key in your own copy of the game.
+- **Merging.** Two mods that change the same settings file now both work. A mod that only brings a few lines or entries is added to the game's file instead of replacing it.
+- **Installers.** Mods with options (FOMOD) show the choices in their details. OpenIV packages (`.oiv`) install by themselves.
+- A mod that adds a new content pack is put on the game's own list, so the game loads it.
+- Textures are converted for PS5 inside packs too.
+
+**Changed**
+- **A whole new look.** New pictures, icon, intro, home screen background, buttons, switches, menus and lettering. Home now shows your recent games first.
+- **Faster.** On the test setup, adding a 15,000-file mod went from 8 seconds to under 2, and turning it on from 4 seconds to under 1.
+- **Smaller.** The app went from 8.4 MB to 2.9 MB.
+
+**Known limits**
+- PC models often need a PS5 version to work, and MADHOUSE can't make one.
+- Some mods name files by a number that is different on console. Those can't be matched.
+- BA2 texture packs and newer FAT/DAT packs can't be changed yet.
+
+Not confirmed on a real PS5 yet.
+
 ## 0.7.2 beta (December 28, 2026)
 
 **Added**

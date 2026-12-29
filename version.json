@@ -1,10 +1,10 @@
 {
- "version": "0.7.2",
- "sha256": "a52a6e7fe4dd5ac42294154042e5c6aea9a8e0ee505c7a6b6b6472f2bb29a594",
- "size": 8209768,
+ "version": "0.8.0",
+ "sha256": "ffd824661b1240638416b2139ade579cb2cecf6a5bd27c995d59b295426e88d5",
+ "size": 2852304,
  "notes": [
-  "MADHOUSE now looks for updates to your mods.",
-  "Update them with a button, or let it do GameBanana mods by itself.",
-  "You can go back to the version before."
+  "A whole new look, and a smaller, faster app.",
+  "Mods can go inside a game's packed files, and two mods that change the same file now work together.",
+  "Mods with options let you pick them in the mod's details."
  ]
 }

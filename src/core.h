@@ -67,7 +67,7 @@ static void add_game(game *arr, int *n, const game *g) {
 static int cmpg(const void *a, const void *b) { int r = strcasecmp(((game *)a)->name, ((game *)b)->name); return r ? r : strcmp(((game *)a)->id, ((game *)b)->id); }
 static void idx_head(game *g) {                    /* engine and file count from the saved map */
   char p[P], l[128]; snprintf(p, sizeof p, HOME "/index/%s.idx", g->id); FILE *f = fopen(p, "r"); if (!f) return;
-  if (fgets(l, sizeof l, f)) sscanf(l, "MH2 %d %31[^\n]", &g->files, g->engine); fclose(f);
+  if (fgets(l, sizeof l, f)) sscanf(l, "MH%*1[23] %d %31[^\n]", &g->files, g->engine); fclose(f);
 }
 static void scan_games(void) {
   static game a[MAXG]; int n = 0; memset(a, 0, sizeof a); job(-1, "Looking for games");
@@ -164,16 +164,30 @@ static int ix_file(const char *full, const char *rel, off_t size, void *u) {
 }
 static int map_save(gmap *m, const char *id) {
   char p[P], t[P]; snprintf(p, sizeof p, HOME "/index/%s.idx", id); snprintf(t, sizeof t, "%s.tmp", p); FILE *f = fopen(t, "w"); if (!f) return -1;
-  fprintf(f, "MH2 %d %s\n", m->n, m->engine);
+  fprintf(f, "MH3 %d %s\n", m->n, m->engine);
   for (int i = 0; i < m->n; i++) { if (strpbrk(m->e[i].path, "\t\n")) continue; fprintf(f, "%lld\t", (long long)m->e[i].size); for (int k = 0; k < 16; k++) fprintf(f, "%02x", m->e[i].sig[k]); fprintf(f, "\t%s\n", m->e[i].path); }
   if (fclose(f)) { unlink(t); return -1; } return rename(t, p);
 }
+/* The last game's map stays in memory: turning mods on and off reads it again and again */
+static gmap *mc; static char mc_id[16]; static struct timespec mc_t; static off_t mc_z; static int mc_out; static time_t mc_at; static pthread_mutex_t MC = PTHREAD_MUTEX_INITIALIZER;
+#ifdef __linux__
+#define MT(s) (s).st_mtim
+#else
+#define MT(s) (s).st_mtimespec
+#endif
+static void map_done(gmap *m) { if (!m) return; pthread_mutex_lock(&MC); int mine = m == mc; if (mine) { mc_out = 0; mc_at = time(0); } pthread_mutex_unlock(&MC); if (!mine) map_free(m); }
+static void map_idle(int now) { pthread_mutex_lock(&MC); if (mc && !mc_out && (now || time(0) - mc_at > 120)) { map_free(mc); mc = 0; } pthread_mutex_unlock(&MC); }
+static gmap *map_read(const char *id);
 static gmap *map_load(const char *id) {
-  char p[P], l[P + 64]; snprintf(p, sizeof p, HOME "/index/%s.idx", id); FILE *f = fopen(p, "r"); if (!f) return 0; gmap *m = map_new(); int n;
-  if (!fgets(l, sizeof l, f) || sscanf(l, "MH2 %d %31[^\n]", &n, m->engine) != 2) { fclose(f); map_free(m); return 0; }
+  char p[P]; struct stat s; snprintf(p, sizeof p, HOME "/index/%s.idx", id); if (stat(p, &s)) return 0; pthread_mutex_lock(&MC); if (mc && !mc_out && !strcmp(mc_id, id) && mc_z == s.st_size && !memcmp(&mc_t, &MT(s), sizeof mc_t)) { mc_out = 1; gmap *r = mc; pthread_mutex_unlock(&MC); return r; } if (mc && !mc_out) { map_free(mc); mc = 0; } int keep = !mc; pthread_mutex_unlock(&MC);
+  gmap *m = map_read(id); if (!m || !keep) return m; pthread_mutex_lock(&MC); if (!mc) { mc = m; mc_out = 1; snprintf(mc_id, sizeof mc_id, "%s", id); mc_t = MT(s); mc_z = s.st_size; } pthread_mutex_unlock(&MC); return m;
+}
+static gmap *map_read(const char *id) {
+  char p[P], l[P + 64]; snprintf(p, sizeof p, HOME "/index/%s.idx", id); FILE *f = fopen(p, "r"); if (!f) return 0; setvbuf(f, 0, _IOFBF, 1 << 18); gmap *m = map_new(); int n;
+  if (!fgets(l, sizeof l, f) || sscanf(l, "MH%*1[23] %d %31[^\n]", &n, m->engine) != 2) { fclose(f); map_free(m); return 0; }
   while (fgets(l, sizeof l, f)) {
     l[strcspn(l, "\n")] = 0; char *a = strchr(l, '\t'), *b = a ? strchr(a + 1, '\t') : 0; if (!b || b - a != 33) continue;
-    ent *e = map_add(m, b + 1, atoll(l)); for (int k = 0; k < 16; k++) { char h[3] = { a[1 + k * 2], a[2 + k * 2], 0 }; e->sig[k] = strtoul(h, 0, 16); }
+    ent *e = map_add(m, b + 1, atoll(l)); for (int k = 0; k < 16; k++) { int u = a[1 + k * 2], w = a[2 + k * 2]; e->sig[k] = (u > '9' ? u - 'a' + 10 : u - '0') << 4 | (w > '9' ? w - 'a' + 10 : w - '0'); }
   }
   fclose(f); return m;
 }
@@ -204,13 +218,16 @@ static void tree_close(const game *g, int mounted) {
   (void)g; (void)mounted;
 #endif
 }
+static void arcs_index(gmap *m, const char *root, const char *id);
 static int learn(game *g) {
   char root[P]; int mounted = tree_open(g, root);
   int rc = -1;
-  if (root[0]) { ixc c = { map_new(), g->name, 0 }; walk(root, "", 0, ix_file, &c); if (c.m->n) { find_engine(c.m); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+  if (root[0]) { ixc c = { map_new(), g->name, 0 }; walk(root, "", 0, ix_file, &c); if (c.m->n) { find_engine(c.m); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
   tree_close(g, mounted); return rc;
 }
 
+#include "arc.h"
+#include "merge.h"
 /* ---------------- mods on disk ---------------- */
 typedef struct { char id[32], name[200], src[400], option[128]; uint32_t crc; double size; int on, force, order, good, bad, nok, ntry, nno; } mod;
 static void moddir(char *o, const char *tid, const char *mid, const char *sub) { snprintf(o, P, HOME "/mods/%s/%s%s%s", tid, mid, *sub ? "/" : "", sub); }
@@ -224,7 +241,8 @@ static void mod_json(sb *b, const mod *m) {
   sbs(b, "{\"id\":"); sbj(b, m->id); sbs(b, ",\"name\":"); sbj(b, m->name); sbs(b, ",\"src\":"); sbj(b, m->src); sbs(b, ",\"option\":"); sbj(b, m->option);
   sbf(b, ",\"crc\":%u,\"size\":%.0f,\"on\":%d,\"force\":%d,\"order\":%d,\"good\":%d,\"bad\":%d,\"ok\":%d,\"try\":%d,\"no\":%d", m->crc, m->size, m->on, m->force, m->order, m->good, m->bad, m->nok, m->ntry, m->nno);
 }
-static int mod_save(const char *tid, const mod *m) { char p[P]; sb b = { 0 }; mod_json(&b, m); sbs(&b, "}"); moddir(p, tid, m->id, "mod.json"); int r = spit(p, b.s, b.n); free(b.s); return r; }
+static volatile int mod_gen = 1;                  /* goes up when anything about the mods changes */
+static int mod_save(const char *tid, const mod *m) { mod_gen++; char p[P]; sb b = { 0 }; mod_json(&b, m); sbs(&b, "}"); moddir(p, tid, m->id, "mod.json"); int r = spit(p, b.s, b.n); free(b.s); return r; }
 static int cmpm(const void *a, const void *b) { const mod *x = a, *y = b; return x->order != y->order ? x->order - y->order : strcmp(x->id, y->id); }
 static int mods_of(const char *tid, mod **out) {
   char p[P]; snprintf(p, sizeof p, HOME "/mods/%s", tid); DIR *d = opendir(p); struct dirent *e; int n = 0, cap = 0; *out = 0; if (!d) return 0;
@@ -233,7 +251,7 @@ static int mods_of(const char *tid, mod **out) {
 }
 
 /* ---------------- unpack zip, 7z, rar, tar ---------------- */
-static int arch_name(const char *n) { return in(ext(n), ".zip|.7z|.rar|.tar|.gz|.xz|.tgz|.fomod|.omod"); }
+static int arch_name(const char *n) { return in(ext(n), ".zip|.7z|.rar|.tar|.gz|.xz|.tgz|.fomod|.omod|.oiv"); }
 static int unpack(const char *file, const char *dest, char *err, size_t en) {
   struct archive *a = archive_read_new(); struct archive_entry *e; int n = 0, r; struct stat st; time_t last = 0;
   archive_read_support_filter_all(a); archive_read_support_format_zip(a); archive_read_support_format_7zip(a); archive_read_support_format_rar(a); archive_read_support_format_rar5(a); archive_read_support_format_tar(a);
@@ -310,10 +328,11 @@ end: free(d); free(g); free(o); return rc;
 
 /* ---------------- fit a mod to a game ---------------- */
 enum { OK, TRY, NO, SKIP };
-typedef struct { char *src, *dst; int st, conv, repl, scr; off_t size; const char *why; } item;
-typedef struct { item *v; int n, cap; char opts[2048]; int nopts, depth; } plan;
+typedef struct { char *src, *dst, *to; int st, conv, repl, scr, rank; off_t size; const char *why; } item;   /* to: where the mod's own installer wants it */
+#define PTH(it) ((it)->to ? (it)->to : (it)->src)
+typedef struct { item *v; int n, cap; char opts[2048], *steps; int nopts, depth, guided; } plan;
 #include "scripts.h"
-static void plan_free(plan *p) { for (int i = 0; i < p->n; i++) { free(p->v[i].src); free(p->v[i].dst); } free(p->v); memset(p, 0, sizeof *p); }
+static void plan_free(plan *p) { for (int i = 0; i < p->n; i++) { free(p->v[i].src); free(p->v[i].dst); free(p->v[i].to); } free(p->v); free(p->steps); memset(p, 0, sizeof *p); }
 static int pl_cb(const char *full, const char *rel, off_t size, void *u) { (void)full; plan *p = u; if (p->n == p->cap) p->v = realloc(p->v, (p->cap = p->cap * 2 + 64) * sizeof(item)); item *i = &p->v[p->n++]; memset(i, 0, sizeof *i); i->src = strdup(rel); i->size = size; i->st = NO; return 0; }
 static int split(char *s, char **v, int max) { int n = 0; for (char *t = strtok(s, "/"); t && n < max; t = strtok(0, "/")) v[n++] = t; return n; }
 /* how many trailing parts of a/b/c agree */
@@ -329,12 +348,16 @@ static int junk(const char *l) {
   const char *b = base(l);
   return in(b, "readme|readme.txt|readme.md|read me.txt|license|license.txt|changelog.txt|changelog.md|credits.txt|desktop.ini|thumbs.db|.ds_store|meta.ini|manifest.json|modinfo.ini|fomod") || in(ext(b), ".url|.lnk|.pdf|.docx|.rtf|.md|.nfo|.psd|.bak") || strstr(l, "__macosx/") || strstr(l, "fomod/") || !strncmp(b, "readme", 6) || !strncmp(b, "._", 2);
 }
+static int put(const char *src, const char *dst);
+#include "fit.h"
 static const char *PATHWORD = "mods|mod|files|file|data files|install|copy|optional|main|new folder|content|main files|~mods";
 static int mm(const char *h, size_t n, const char *w) { size_t k = strlen(w); for (const char *p = h, *e = h + n; (size_t)(e - p) >= k && (p = memchr(p, w[0], e - p - k + 1)); p++) if (!memcmp(p, w, k)) return 1; return 0; }
 static int pak_has(const char *file, const char *a, const char *b) {   /* look through the pak's own file list */
   int f = open(file, O_RDONLY); off_t n = f < 0 ? 0 : lseek(f, 0, SEEK_END), w = n > (6 << 20) ? (6 << 20) : n; int hit = 0; char *t = w > 0 ? malloc(w) : 0;
   if (t) { ssize_t r = pread(f, t, w, n - w); if (r > 0) hit = mm(t, r, a) ? 1 : mm(t, r, b) ? 2 : 0; free(t); } if (f >= 0) close(f); return hit;
 }
+static int texty(const uint8_t *b, size_t n) { size_t i = n > 2 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF ? 3 : 0; if (!n) return 0; for (; i < n; i++) if (b[i] < 9 || (b[i] > 13 && b[i] < 32) || b[i] == 127) return 0; return 1; }
+static int head_text(const char *f) { char b[4096]; int h = open(f, O_RDONLY); ssize_t n = h < 0 ? 0 : read(h, b, sizeof b); if (h >= 0) close(h); return n > 0 && !memchr(b, 0, n); }
 static void judge(item *it, const char *root, gmap *m, int gi, const game *g) {   /* will the console accept these bytes? */
   char full[P]; snprintf(full, sizeof full, "%s/%s", root, it->src); uint8_t s[16]; sig16(full, it->size, s); const char *x = ext(it->src);
   const uint8_t *o = gi >= 0 ? m->e[gi].sig : 0; int dd = !memcmp(s, "DDS ", 4);
@@ -349,12 +372,13 @@ static void judge(item *it, const char *root, gmap *m, int gi, const game *g) { 
     if (gi >= 0 && it->size > (200 << 20)) { it->st = NO; it->why = "Replaces a whole PC game file, that would break the game"; } return;
   }
   if (!strcasecmp(x, ".ucas")) { it->st = TRY; it->why = "Unreal mod: made for PC, may or may not load"; return; }
-  if (!memcmp(s, "RPF", 3)) { it->st = NO; it->why = "GTA/RDR archive: needs a GTA porter first"; return; }
+  if (o && !memcmp(o, "RSC7", 4) && !memcmp(s, "RSC7", 4)) { it->st = memcmp(o + 4, s + 4, 4) ? NO : TRY; it->why = it->st == NO ? "The console's version of this file is built differently" : "Same kind of file as the console's, but made for PC"; return; }
+  { uint8_t s2[16]; memcpy(s2, s, 16); int ak = arc_kind(s2, it->src); if (ak && ak != A_BSA && ak != A_BA2 && !(gi >= 0 && it->size > (200 << 20))) { it->st = TRY; it->why = gi >= 0 ? "Replaces one of the game's archives with one made for PC" : "A new archive, made for PC"; return; } }
   if (!memcmp(s, "MZ", 2)) { it->st = NO; it->why = "Windows program code"; return; }
   if (!memcmp(s, "BTDX", 4) && !memcmp(s + 8, "DX10", 4)) { it->st = o && !memcmp(o + 8, "GNMF", 4) ? NO : TRY; it->why = it->st == NO ? "Texture archive is PC-only for this game" : "PC texture archive, may look scrambled"; return; }
   if (gi < 0) { if (!in(x, TEXT "|" PLAIN) || dd) { it->st = TRY; it->why = "New file, the game may not read it"; } return; }
   if (dd && !memcmp(o, "GNF ", 4)) { it->conv = 1; it->why = "PC texture, will be converted"; return; }
-  if (in(x, TEXT)) return;
+  if (in(x, TEXT) || (texty(o, 16) && texty(s, it->size < 16 ? it->size : 16) && head_text(full))) return;
   static const uint8_t z[16]; if (!memcmp(o, z, 16) || !m->e[gi].size) { it->st = TRY; it->why = "Couldn't compare it with the original"; return; }
   if (memcmp(o, s, 4)) {
     int prn = 0; for (int i = 0; i < 4; i++) prn += isprint(o[i]) != 0;
@@ -362,21 +386,23 @@ static void judge(item *it, const char *root, gmap *m, int gi, const game *g) { 
   }
   if (dd || !in(x, PLAIN)) { it->st = TRY; it->why = "Same file type as the original, but made for PC"; }
 }
+typedef struct { uint32_t h; int i; } dhash; static int cmpdh(const void *a, const void *b) { const dhash *x = a, *y = b; return x->h != y->h ? x->h < y->h ? -1 : 1 : x->i - y->i; }
 static int cmpi(const void *a, const void *b) { return strcmp(((item *)a)->src, ((item *)b)->src); }
 static int all_lower(gmap *m, const char *dst) {   /* is everything in this game's top folder lowercase? */
-  const char *e = strchr(dst, '/'); size_t n = e ? e - dst + 1 : 0; int k = 0; if (!n) return 0;
-  for (int i = 0; i < m->n; i++) if (!strncasecmp(m->e[i].path, dst, n)) { k++; if (strcmp(m->e[i].path, m->e[i].low)) return 0; } return k > 0;
+  const char *e = strchr(dst, '/'); size_t n = e ? e - dst + 1 : 0; int k = 0; if (!n || n > 199) return 0; static char was[200]; static gmap *wm; static int wn, wr; if (wm == m && wn == m->n && strlen(was) == n && !strncmp(was, dst, n)) return wr; wm = m; wn = m->n; snprintf(was, sizeof was, "%.*s", (int)n, dst); wr = 0;
+  for (int i = 0; i < m->n; i++) if (!strncasecmp(m->e[i].path, dst, n)) { k++; if (strcmp(m->e[i].path, m->e[i].low)) return 0; } return wr = k > 0;
 }
 static void make_plan(const game *g, gmap *m, const char *root, const mod *md, plan *p) {
-  memset(p, 0, sizeof *p); walk(root, "", 0, pl_cb, p); if (p->n) qsort(p->v, p->n, sizeof(item), cmpi);
+  memset(p, 0, sizeof *p); walk(root, "", 0, pl_cb, p); if (p->n) qsort(p->v, p->n, sizeof(item), cmpi); fomod_plan(p, root, md->option);
   char paks[P] = ""; int unreal = !strcmp(m->engine, "Unreal"), creation = !strcmp(m->engine, "Creation"), bp = 0; char datad[P] = "";
   { char cur[P]; for (int i = 0; i < m->n; i++) { const char *x = ext(m->e[i].low); snprintf(cur, sizeof cur, "%s", m->e[i].path); char *s = strrchr(cur, '/'); if (s) *s = 0; else cur[0] = 0;
       if (unreal && in(x, ".pak|.utoc")) { int sc = 1 + 2 * (strstr(m->e[i].low, "content/paks/") != 0); if (sc > bp) { bp = sc; strcpy(paks, cur); } }
       if (creation && !datad[0] && in(x, ".bsa|.ba2|.esm")) strcpy(datad, cur); } }
   /* pass 1: same name as a game file. Longest matching folder tail wins. */
+  int ids = 0; for (int i = 0; i < m->n && !ids; i++) ids = base(m->e[i].low)[0] == '#';
   int *hit = malloc((p->n + 1) * sizeof(int)); typedef struct { char from[256], to[256]; int n; } shift; shift sh[64]; int ns = 0;
   for (int i = 0; i < p->n; i++) {
-    item *it = &p->v[i]; hit[i] = -1; char l[P], l2[P]; snprintf(l, sizeof l, "%s", it->src); lower(l); platform_name(l, l2, sizeof l2, g->ps5);
+    item *it = &p->v[i]; hit[i] = -1; char l[P], l2[P]; if (it->st == SKIP) continue; snprintf(l, sizeof l, "%s", PTH(it)); lower(l); platform_name(l, l2, sizeof l2, g->ps5);
     if (junk(l)) { it->st = SKIP; it->why = "Not part of the mod"; continue; }
     if (g->ps5) { int pk = pic_kind(p, root, it, unreal); if (pk) { it->conv = -1; if (pk == 5) { it->st = SKIP; it->why = "Part of ReShade for Windows; MADHOUSE draws the effects itself"; continue; } if (pk < 0) { it->st = NO; continue; } it->scr = pk; it->dst = strdup(pk == 3 ? "files/preset-mod.ini" : "files/cvars.txt"); it->st = TRY; continue; } }
     if (unreal) { char sd[P]; int sk = scr_kind(p, it->src, sd, sizeof sd);
@@ -387,6 +413,11 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     int best = 0, tie = 0, bi = -1;
     for (int k = m->hb[hashs(base(l2)) % HN]; k >= 0; k = m->e[k].nb) { if (strcmp(base(m->e[k].low), base(l2))) continue; int t = tail(l2, m->e[k].low); if (t > best) { best = t; tie = 0; bi = k; } else if (t == best) tie++; }
     if (best && !tie) hit[i] = bi; else if (best) hit[i] = -2;
+    if (hit[i] == -2 && best == 1 && tie >= 2) {   /* "packs/one/x", "packs/two/x" in the game and "mine/x" in the mod: a new neighbour */
+      const char *sl = strrchr(l2, '/'); char D[P] = "", mine[256] = ""; int same = sl != 0, any = -1; if (sl) { const char *q = sl; while (q > l2 && q[-1] != '/') q--; snprintf(mine, sizeof mine, "%.*s", (int)(sl - q), q); }
+      for (int k = m->hb[hashs(base(l2)) % HN]; k >= 0 && same; k = m->e[k].nb) { if (strcmp(base(m->e[k].low), base(l2))) continue; char t[P]; snprintf(t, sizeof t, "%s", m->e[k].low); char *z = strrchr(t, '/'); if (!z) { same = 0; break; } *z = 0; z = strrchr(t, '/'); if (!z) { same = 0; break; } *z = 0; if (arc_host(m, m->e[k].low)) continue; if (!*D) { strcpy(D, t); any = k; } else if (strcmp(D, t)) same = 0; }
+      if (same && *D && *mine && !in(mine, PATHWORD)) { char f[256], t[256]; snprintf(f, sizeof f, "%.*s", (int)(sl - l2 + 1), l2); snprintf(t, sizeof t, "%.*s/%.*s/", (int)strlen(D), m->e[any].path, (int)strlen(mine) > 100 ? 100 : (int)strlen(mine), PTH(it) + (sl - l2) - strlen(mine)); if (ns < 64) { strcpy(sh[ns].from, f); strcpy(sh[ns].to, t); sh[ns++].n = 1000; hit[i] = -1; } } }
+    if (!best && ids) for (const char *s = l2; s && !best; s = strchr(s, '/') ? strchr(s, '/') + 1 : 0) { char h[16]; snprintf(h, sizeof h, "#%08x", dunia_id(s)); for (int k = m->hb[hashs(h) % HN]; k >= 0; k = m->e[k].nb) if (!strcmp(base(m->e[k].low), h)) { best = 1; if (bi < 0 || !strncmp(base(m->e[k].low) - 0, h, 0)) bi = k; const char *q = m->e[k].low; size_t z = strlen(q) - 10; while (z && q[z - 1] != '/') z--; if (!strncmp(q + z, "patch.", 6)) { bi = k; break; } } if (best) { hit[i] = bi; break; } }
     if (hit[i] >= 0) {                          /* learn "mod folder X lives at game folder Y" */
       const char *a = l2, *b = m->e[bi].low; const char *x = a + strlen(a), *y = b + strlen(b); while (x > a && y > b && x[-1] == y[-1]) { x--; y--; }
       while ((x > a && x[-1] != '/') || (y > b && y[-1] != '/')) { x++; y++; }
@@ -396,22 +427,25 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
   }
   for (int i = 0; i < p->n; i++) {
     item *it = &p->v[i]; if (it->st == SKIP || it->conv < 0 || in(ext(it->src), PCCODE)) continue;
-    char l[P], dst[P] = ""; snprintf(l, sizeof l, "%s", it->src); lower(l); const char *x = ext(l);
+    char l[P], dst[P] = ""; const char *sp = PTH(it); snprintf(l, sizeof l, "%s", sp); lower(l); const char *x = ext(l);
     if (hit[i] < 0) {                           /* pass 2: use what the mod's other files taught us */
       int bs = -1, bl = -1; for (int k = 0; k < ns; k++) { int fl = strlen(sh[k].from); if (!strncmp(l, sh[k].from, fl) && (fl > bl || (fl == bl && sh[k].n > sh[bs].n))) { bl = fl; bs = k; } }
       if (unreal && in(x, ".pak|.utoc|.ucas|.sig") && bp) {     /* our load order becomes Unreal's patch order */
         char st[300], n[300]; platform_name(base(it->src), n, sizeof n, g->ps5); snprintf(st, sizeof st, "%.*s", (int)(strlen(n) - strlen(ext(n))), n); size_t z = strlen(st); if (z > 2 && !strcasecmp(st + z - 2, "_P")) st[z - 2] = 0;
         snprintf(dst, sizeof dst, "%s%s%s_%d_P%s", paks, *paks ? "/" : "", st, md->order + 10, ext(n));
-      } else if (bs >= 0) { snprintf(dst, sizeof dst, "%s%s", sh[bs].to, it->src + bl); }
+      } else if (next_patch(m, sp, md->order, dst, sizeof dst)) ;
+      else if (bs >= 0) { snprintf(dst, sizeof dst, "%s%s", sh[bs].to, sp + bl); size_t ah = arc_host(m, dst);
+        if (ah && dst[ah + 1] != '#' && !strchr(sp + bl, '#')) { int kin = 0; char pl[P]; snprintf(pl, sizeof pl, "%.*s", (int)ah + 1, dst); lower(pl); static __thread char kp[P + 40]; static __thread int kr; char kq[P + 40]; snprintf(kq, sizeof kq, "%p%d%s%.30s", (void *)m, m->n, pl, x); if (!strcmp(kp, kq)) kin = kr; else for (int k = 0; k < m->n && !kin; k++) kin = !strncmp(m->e[k].low, pl, ah + 1) && !strcmp(ext(m->e[k].low), x);   /* that archive holds nothing of this type: beside it, then */ strcpy(kp, kq); kr = kin;
+          if (!kin) { char hp[P]; snprintf(hp, sizeof hp, "%.*s", (int)ah, dst); char *z = strrchr(hp, '/'); if (z) z[1] = 0; else hp[0] = 0; snprintf(dst, sizeof dst, "%s%s", hp, sp + bl); } } }
       else {                                    /* pass 3: a folder the game also has */
         char t[P], *v[64]; snprintf(t, sizeof t, "%s", l); int n = split(t, v, 64) - 1, bd = 0, bk = 0, tie = 0, bx = -1;
         for (int k = n - 1; k >= 0 && bd < 2; k--) { char pre[P] = ""; for (int q = 0; q <= k; q++) { if (q) strncat(pre, "/", P - strlen(pre) - 1); strncat(pre, v[q], P - strlen(pre) - 1); }
           for (int q = m->hd[hashs(v[k]) % HN]; q >= 0; q = m->d[q].nb) { if (strcmp(base(m->d[q].low), v[k])) continue; int s = tail(pre, m->d[q].low); if (s > bd) { bd = s; bk = k; bx = q; tie = 0; } else if (s == bd) tie++; } }
-        if (bx >= 0 && !tie && (bd > 1 || !in(v[bk], PATHWORD) || !strchr(m->d[bx].path, '/'))) { const char *s = it->src; for (int k = 0; k <= bk; k++) s = strchr(s, '/') + 1; snprintf(dst, sizeof dst, "%s/%s", m->d[bx].path, s); }
+        if (bx >= 0 && !tie && (bd > 1 || !in(v[bk], PATHWORD) || !strchr(m->d[bx].path, '/'))) { const char *s = sp; for (int k = 0; k <= bk; k++) s = strchr(s, '/') + 1; snprintf(dst, sizeof dst, "%s/%s", m->d[bx].path, s); }
         else if (creation && datad[0]) {        /* loose Skyrim/Fallout content belongs in Data */
-          const char *s = strcasestr(it->src, "data/"); static const char *C[] = { "meshes/", "textures/", "scripts/", "sound/", "music/", "interface/", "strings/", "seq/", "video/", 0 };
-          s = s && (s == it->src || s[-1] == '/') ? s + 5 : 0; for (int k = 0; C[k] && !s; k++) { const char *q = strcasestr(it->src, C[k]); if (q && (q == it->src || q[-1] == '/')) s = q; }
-          if (!s && in(x, ".esp|.esm|.esl|.bsa|.ba2")) s = base(it->src); if (s) snprintf(dst, sizeof dst, "%s/%s", datad, s);
+          const char *s = strcasestr(sp, "data/"); static const char *C[] = { "meshes/", "textures/", "scripts/", "sound/", "music/", "interface/", "strings/", "seq/", "video/", 0 };
+          s = s && (s == sp || s[-1] == '/') ? s + 5 : 0; for (int k = 0; C[k] && !s; k++) { const char *q = strcasestr(sp, C[k]); if (q && (q == sp || q[-1] == '/')) s = q; }
+          if (!s && in(x, ".esp|.esm|.esl|.bsa|.ba2")) s = base(sp); if (!s && it->to) s = sp; if (s) snprintf(dst, sizeof dst, "%s/%s", datad, s);
         }
       }
       char dl[P]; snprintf(dl, sizeof dl, "%s", dst); lower(dl); if (dst[0]) { int k = map_exact(m, dl); if (k >= 0) hit[i] = k; }
@@ -429,15 +463,17 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
   }
   free(hit);
   /* two files aiming at one place means the mod offers options: pick one folder */
-  for (int i = 0; i < p->n && !p->nopts; i++) if (p->v[i].dst) for (int k = i + 1; k < p->n; k++) if (p->v[k].dst && !strcasecmp(p->v[i].dst, p->v[k].dst)) {
+  dhash *dh = malloc((p->n + 1) * sizeof *dh); int nd = 0; char *twin = calloc(p->n + 1, 1); for (int i = 0; i < p->n; i++) if (p->v[i].dst) { char l[P]; snprintf(l, sizeof l, "%s", p->v[i].dst); lower(l); dh[nd++] = (dhash){ hashs(l), i }; } qsort(dh, nd, sizeof *dh, cmpdh); for (int i = 1; i < nd; i++) if (dh[i].h == dh[i - 1].h) twin[dh[i].i] = twin[dh[i - 1].i] = 1; free(dh);
+  for (int i = 0; i < p->n && !p->nopts && !p->guided; i++) if (twin[i]) for (int k = i + 1; k < p->n; k++) if (twin[k] && !strcasecmp(p->v[i].dst, p->v[k].dst)) {
     char a[P], b[P], *x[64], *y[64]; snprintf(a, P, "%s", p->v[i].src); snprintf(b, P, "%s", p->v[k].src); int n1 = split(a, x, 64), n2 = split(b, y, 64), d = 0; while (d < n1 - 1 && d < n2 - 1 && !strcmp(x[d], y[d])) d++;
     if (d >= n1 - 1 || d >= n2 - 1) continue;
     p->depth = d; sb o = { 0 };                 /* every folder at that depth sharing a target is an option */
-    for (int q = 0; q < p->n; q++) if (p->v[q].dst) { char c[P], *z[64]; snprintf(c, P, "%s", p->v[q].src); int n3 = split(c, z, 64), same = n3 > d + 1; for (int r = 0; r < d && same; r++) same = !strcmp(z[r], x[r]); if (!same) continue;
-      int dup = 0; for (int r = 0; r < p->n && !dup; r++) if (r != q && p->v[r].dst && !strcasecmp(p->v[r].dst, p->v[q].dst)) dup = 1; char w[P]; snprintf(w, P, "%s\n", z[d]);
+    for (int q = 0; q < p->n; q++) if (twin[q]) { char c[P], *z[64]; snprintf(c, P, "%s", p->v[q].src); int n3 = split(c, z, 64), same = n3 > d + 1; for (int r = 0; r < d && same; r++) same = !strcmp(z[r], x[r]); if (!same) continue;
+      int dup = 0; for (int r = 0; r < p->n && !dup; r++) if (r != q && twin[r] && !strcasecmp(p->v[r].dst, p->v[q].dst)) dup = 1; char w[P]; snprintf(w, P, "%s\n", z[d]);
       if (dup && !(o.s && (!strncmp(o.s, w, strlen(w)) || ({ char w2[P + 2]; snprintf(w2, sizeof w2, "\n%s", w); strstr(o.s, w2) != 0; })))) { sbs(&o, w); p->nopts++; } }
     if (o.s) snprintf(p->opts, sizeof p->opts, "%s", o.s); free(o.s); break;
   }
+  free(twin);
   /* leftovers from the author (work files, checksums, notes) are not a missing part of the mod */
   { int in_ = 0, pk = 0; for (int i = 0; i < p->n; i++) if (p->v[i].dst && p->v[i].st != NO) { in_++; pk |= in(ext(p->v[i].src), ".pak|.utoc") != 0; }
     for (int i = 0; in_ && i < p->n; i++) { item *it = &p->v[i]; if (it->st != NO || it->dst || !it->why || strcmp(it->why, "The game has nothing that matches this file")) continue; char x[32]; snprintf(x, sizeof x, "%s", ext(it->src)); lower(x);
@@ -449,7 +485,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
 }
 static void plan_save(const char *tid, mod *md, plan *p) {
   sb b = { 0 }; md->nok = md->ntry = md->nno = 0; sbs(&b, "{\"options\":["); int k = 0; for (char *s = p->opts, *q; p->nopts > 1 && (q = strchr(s, '\n')); s = q + 1) { *q = 0; if (k++) sbs(&b, ","); sbj(&b, s); *q = '\n'; }
-  sbs(&b, "],\"files\":["); k = 0;
+  sbs(&b, "],\"steps\":["); if (p->steps) sbs(&b, p->steps); sbs(&b, "],\"files\":["); k = 0;
   for (int st = 0; st < 4; st++) for (int i = 0; i < p->n; i++) { item *it = &p->v[i]; if (it->st != st) continue; if (st == OK) md->nok++; if (st == TRY) md->ntry++; if (st == NO) md->nno++; if (st == SKIP || k >= 400) continue;
     sbf(&b, "%s[%d,", k++ ? "," : "", st); sbj(&b, it->src); sbs(&b, ","); sbj(&b, it->dst ? it->dst : ""); sbs(&b, ","); sbj(&b, it->why ? it->why : ""); sbs(&b, "]"); }
   sbs(&b, "]}"); char f[P]; moddir(f, tid, md->id, "plan.json"); spit(f, b.s, b.n); free(b.s);
@@ -561,17 +597,16 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
     free(ms); return 0;
   }
   gmap *m = map_load(g->id); if (!m) { snprintf(why, wn, "I haven't learned this game's files yet"); free(ms); return -1; }
-  snprintf(build, sizeof build, "%s/off-build-%s", bdir, g->id); rmtree(build); if (mkdirs(build)) { snprintf(why, wn, "Couldn't create the mod layer"); map_free(m); free(ms); return -1; }
+  snprintf(build, sizeof build, "%s/off-build-%s", bdir, g->id); rmtree(build); if (mkdirs(build)) { snprintf(why, wn, "Couldn't create the mod layer"); map_done(m); free(ms); return -1; }
   cpc c = { 0, build, 0, 0, 0, 0 }; if (keep[0]) walk(keep, "", 0, base_cb, &c);
-  char tree[P]; int opened = 0; find_tree(g, tree); sb plug = { 0 }; int bad = c.err, k = 0, us = 0; char uw[200] = "Couldn't study this game"; ue_profile pr; memset(&pr, 0, sizeof pr);
+  static bld B; memset(&B, 0, sizeof B); B.g = g; B.m = m; snprintf(B.build, P, "%s", build); snprintf(B.dir, P, HOME "/tmp/stage"); rmtree(B.dir); mkdirs(B.dir); keys_load(&B.ks, g->id); char *tree = B.tree; find_tree(g, tree); sb plug = { 0 }, nw = { 0 }; int bad = c.err, k = 0, us = 0; char uw[200] = "Couldn't study this game"; ue_profile pr; memset(&pr, 0, sizeof pr);
   for (int i = 0; i < nm && !bad; i++) {
     if (!ms[i].on) continue; job(k++ * 100 / on, "Adding %s", ms[i].name); char root[P]; moddir(root, g->id, ms[i].id, "files"); plan p; make_plan(g, m, root, &ms[i], &p);
     for (int q = 0; q < p.n && !bad; q++) { item *it = &p.v[q]; char s[P], d[P], o[P], w[200]; if (it->st > TRY || !it->dst) continue;
-      if (it->scr) { if (!us) { if (!tree[0] && prof_load(g->id, &pr)) opened = tree_open(g, tree); us = (scr_study(g->id, tree, build, uw, sizeof uw) && tree[0]) || prof_load(g->id, &pr) ? -1 : 1; if (opened) { tree_close(g, opened); tree[0] = 0; opened = 0; } } const char *no = us < 0 ? uw : it->scr == 3 ? (pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR] ? 0 : "This game shows its frames in a way effects can't join yet") : pr.unreal ? 0 : "Unreal's inner workings weren't found in this game";
+      if (it->scr) { if (!us) { if (!tree[0] && prof_load(g->id, &pr)) bl_tree(&B); us = (scr_study(g->id, tree, build, uw, sizeof uw) && tree[0]) || prof_load(g->id, &pr) ? -1 : 1; } const char *no = us < 0 ? uw : it->scr == 3 ? (pr.got[GOT_FLIP] && pr.got[GOT_REG] && pr.got[GOT_ATTR] ? 0 : "This game shows its frames in a way effects can't join yet") : pr.unreal ? 0 : "Unreal's inner workings weren't found in this game";
         if (no) { it->st = NO; char *w = why_buf(); snprintf(w, 220, "%s", no); it->why = w; continue; } if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; if (it->scr == 4) { char *t = slurp(s, 1 << 18, 0); if (t) cvar_lines(t, cv); free(t); } else sl_add(scr, s, it->dst); continue; }
-      if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s || snprintf(d, sizeof d, "%s/%s", build, it->dst) >= (int)sizeof d) continue; if (isfile(d)) ++*clash;
-      if (it->conv) { snprintf(o, sizeof o, "%s/%s", tree, it->dst); mkparent(d); if (!tree[0] || dds_to_gnf(s, o, d, w, sizeof w)) { it->st = NO; it->why = "Texture couldn't be converted: size or type doesn't match"; continue; } }
-      else if (put(s, d)) { bad = 1; break; }
+      if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s || snprintf(d, sizeof d, "%s/%s", build, it->dst) >= (int)sizeof d) continue; w[0] = 0; int pl = bl_place(&B, s, it, clash, w, sizeof w); if (pl < 0) { bad = 1; break; } if (!pl) { it->st = NO; char *q2 = why_buf(); snprintf(q2, 220, "%s", w); it->why = q2; continue; }
+      if (!it->repl) sbf(&nw, "%s\n", it->dst);
       ++*files; if (in(ext(it->dst), ".esp|.esm|.esl") && !it->repl) sbf(&plug, "%s\n", base(it->dst));
       if (!strcasecmp(ext(it->dst), ".pak") && !it->repl && tree[0]) {   /* a signed game wants a .sig beside every pak */
         char sig[P]; snprintf(sig, sizeof sig, "%.*s.sig", (int)(strlen(d) - 4), d); for (int e = 0; e < m->n && !isfile(sig); e++) if (!strcmp(ext(m->e[e].low), ".sig")) { snprintf(o, sizeof o, "%s/%s", tree, m->e[e].path); copyfile(o, sig); } } }
@@ -580,10 +615,10 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   if (plug.n && !bad) for (int e = 0; e < m->n; e++) if (!strcmp(ext(m->e[e].low), ".ccc")) {   /* Skyrim.ccc / Fallout4.ccc lists plugins to load */
     char o[P], d[P]; snprintf(d, sizeof d, "%s/%s", build, m->e[e].path); snprintf(o, sizeof o, "%s/%s", isfile(d) ? build : tree, m->e[e].path); size_t n = 0; char *t = slurp(o, 1 << 20, &n); if (!t) continue;
     sb b = { 0 }; sbn(&b, t, n); if (n && t[n - 1] != '\n') sbs(&b, "\r\n"); for (char *s = plug.s, *q; (q = strchr(s, '\n')); s = q + 1) sbf(&b, "%.*s\r\n", (int)(q - s), s); mkparent(d); if (spit(d, b.s, b.n)) bad = 1; free(b.s); free(t); break; }
-  free(plug.s); map_free(m); free(ms);
-  if (!bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build))) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
+  free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); char aw_[200] = ""; if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
+  if (lists) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
   if (!bad && !strcmp(g->src, "pkg")) { int n = 0; walk(build, "", 0, cnt_cb, &n); if (n > 250) { rmtree(build); snprintf(why, wn, "%d files is too many for an installed package (limit 250). A game in folder form has no limit", n); return -1; } }
-  if (bad) { rmtree(build); snprintf(why, wn, freegb(HB) < 1 ? "Ran out of space" : "Couldn't copy the mod files"); return -1; }
+  if (bad) { rmtree(build); snprintf(why, wn, "%s", aw_[0] ? aw_ : freegb(HB) < 1 ? "Ran out of space" : "Couldn't copy the mod files"); return -1; }
   if (!isfile(own)) { snprintf(nowp, sizeof nowp, "%.1000s\n\n", bp); if (own_save(g->id, nowp, strlen(nowp))) { rmtree(build); snprintf(why, wn, "Couldn't save my notes"); return -1; } }
   rmtree(old); if (isdir(bp) && rename(bp, old)) { rmtree(build); snprintf(why, wn, "Couldn't swap the mod layer. Is the game open?"); return -1; }
   if (rename(build, bp)) { if (rename(old, bp)) {} snprintf(why, wn, "Couldn't swap the mod layer"); return -1; }
