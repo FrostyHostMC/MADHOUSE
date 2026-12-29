@@ -35,6 +35,8 @@
 | SKSE plugins | Skyrim | ❌ | Windows machine code |
 | Files inside packed game files | RPF, IMG, BSA, BA2, FAT/DAT, PSARC, PAK, ZDIR, ZIP | 🧪 | Checked on copies of real game files. Not BA2 texture packs |
 | .NET scripts (`.net.dll`) and Lua scripts | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's own engine. `.cs` source files don't |
+| FusionFix and Dismemberment IV | GTA IV, the port made from the Xbox 360 game | 🧪 | MADHOUSE does the plugin's job itself. Not every FusionFix option |
+| `.stage`, `.suit`, `.modular` | Marvel's Spider-Man 2 | 🧪 | Give the same index and bytes as the PC installer in tests |
 | ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
 | `.asi`, `.dll` and loose files | Windows games run through Wine on the PS5 | 🧪 | Placed in the game's own folder. The mod loader and script hook are added for you |
 | .NET scripts (`.cs`, `.net.dll`) | Windows games run through Wine on the PS5 | 🧪 | Placed with their script hook. The port must have .NET for them to start, and that isn't confirmed |

@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.12"
+#define MH_VERSION "0.9.13"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -241,6 +241,7 @@ static int add_mod(game *g, const char *file, const char *name, const char *src,
   moddir(d, g->id, m.id, "files"); mkdirs(d);
   if (arch_name(file)) { if (unpack(file, d, err, sizeof err) < 0) { moddir(t, g->id, m.id, ""); rmtree(t); done(1, "%s: %s", m.name, err); return -1; } unpack_nested(d); mod_unfold(d, g->id); }
   else { snprintf(t, sizeof t, "%s/%s", d, base(file)); if (copyfile(file, t)) { moddir(t, g->id, m.id, ""); rmtree(t); done(1, "Couldn't copy that file"); return -1; } }
+  { gmap *im = map_load(g->id); int it = im && ins_toc(im) >= 0; map_done(im); if (it) ins_unfold(d); }
   job(-1, "Fitting %s to %s", m.name, g->name); replan(g, &m); m.on = m.nok + m.ntry > 0; mod_save(g->id, &m); from_new(g->id, &m, file, name, src); *out = m; return 0;
 }
 /* the zip a mod came from, still waiting in the inbox (under any name) */
@@ -395,7 +396,7 @@ static int qarg(const char *q, const char *k, char *o, size_t n) {
   o[0] = 0; size_t kl = strlen(k); for (const char *p = q; p && *p; p = strchr(p, '&'), p = p ? p + 1 : 0) if (!strncmp(p, k, kl) && p[kl] == '=') { size_t i = 0; for (p += kl + 1; *p && *p != '&' && i < n - 1; p++) { unsigned c = (uint8_t)*p; if (c == '%' && isxdigit((uint8_t)p[1]) && isxdigit((uint8_t)p[2])) { char h[3] = { p[1], p[2], 0 }; c = strtoul(h, 0, 16); p += 2; } else if (c == '+') c = ' '; o[i++] = c < 32 ? ' ' : c; } o[i] = 0; return 1; } return 0;
 }
 static void enc(char *o, size_t n, const char *s) { size_t i = 0; for (; *s && i < n - 4; s++) if (isalnum((uint8_t)*s)) o[i++] = *s; else i += sprintf(o + i, "%%%02X", (uint8_t)*s); o[i] = 0; }
-static int drop_list(sb *b, int k, const char *dir) { DIR *d = opendir(dir); struct dirent *e; if (!d) return k; while ((e = readdir(d)) && k < 200) if (e->d_name[0] != '.' && (arch_name(e->d_name) || in(ext(e->d_name), ".pak|.esp|.esm|.bsa|.ba2"))) { char p[P]; struct stat s; if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p || stat(p, &s)) continue; sbs(b, k++ ? "," : ""); sbs(b, "["); sbj(b, p); sbs(b, ","); sbj(b, e->d_name); sbf(b, ",%lld]", (long long)s.st_size); } closedir(d); return k; }
+static int drop_list(sb *b, int k, const char *dir) { DIR *d = opendir(dir); struct dirent *e; if (!d) return k; while ((e = readdir(d)) && k < 200) if (e->d_name[0] != '.' && (arch_name(e->d_name) || in(ext(e->d_name), ".pak|.esp|.esm|.bsa|.ba2|" INSEXT))) { char p[P]; struct stat s; if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p || stat(p, &s)) continue; sbs(b, k++ ? "," : ""); sbs(b, "["); sbj(b, p); sbs(b, ","); sbj(b, e->d_name); sbf(b, ",%lld]", (long long)s.st_size); } closedir(d); return k; }
 static const char *DROP[] = { HOME "/inbox", ROOTFS "/mnt/usb0/madhouse", ROOTFS "/mnt/usb1/madhouse", ROOTFS "/mnt/usb2/madhouse", ROOTFS "/mnt/usb3/madhouse", 0 };
 /* ---- updates: look on GitHub now and then, and put a new version in place when the player says so ---- */
 #define UPSITE "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/main/"

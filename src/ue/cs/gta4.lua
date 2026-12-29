@@ -92,6 +92,9 @@ local function luanative(n)
     local a, na = { ... }, select("#", ...); local s
     if sigs then for _, x in ipairs(sigs) do local ins = #x:sub(2):gsub("%u", ""); if #x - 1 == na or ins == na then s = x; if #x - 1 ~= na and ins ~= #x - 1 then local b, z = {}, 0; for i = 2, #x do if x:sub(i, i):find("%l") then z = z + 1; b[i - 1] = a[z] end end; a, na = b, #x - 1 end; break end end end
     if not s then s = "i"; for i = 1, na do local v = a[i]; s = s .. (math.type(v) == "float" and "f" or type(v) == "string" and "s" or type(v) == "boolean" and "b" or "i") end end
+    -- what a list can't say for sure, the script's own value does: text is text, and 0.5 was never a whole number
+    if s:find("i", 2, true) then local part = false; for i = 1, na do if s:byte(i + 1) == 105 and math.type(a[i]) == "float" and a[i] % 1 ~= 0 then part = true end end
+      s = s:sub(1, 1) .. s:sub(2):gsub("()i", function(at) local v = a[at]; if type(v) == "string" then return "s" elseif part and math.type(v) == "float" then return "f" end end) end
     for i = 1, na do local k = s:sub(i + 1, i + 1); local v = a[i]; if type(v) == "boolean" and k ~= "b" and k ~= "B" then a[i] = v and 1 or 0 elseif k == "i" and math.type(v) == "float" then a[i] = math.floor(v) elseif type(v) == "table" then a[i] = v.a or v[1] or 0 end end
     return call(h, s:sub(1, 1), s:sub(2), table.unpack(a, 1, na)) end
   LUA[n] = f; return f
@@ -120,6 +123,10 @@ local function luaenv(mod, dir)
   local function raw(v) if math.type(v) == "float" then return string.pack("<f", v) elseif type(v) == "boolean" then return string.pack("<i4", v and 1 or 0) elseif type(v) == "number" then return string.pack("<i4", v) end; return v end
   E.natives = setmetatable({}, { __index = function(t, k) local n = natname(k); local f = n and has(n) and luanative(n); t[k] = f or nil; return f or nil end })
   E.Native = { Call = function(n, ...) local f = E.natives[n]; if not f then return nil end; return raw((f(...))) end, CallOut = function(n, c, ...) local f = E.natives[n]; if not f then return nil end; local r = table.pack(f(...)); for i = 1, r.n do r[i] = raw(r[i]) end; return table.unpack(r, 1, r.n) end, Available = function(n) return has(n) end, Info = nope, Address = function(n) return has(n) and 1 or 0 end, Probe = function(n, ...) local f = E.natives[n]; if not f then return true, nil end; local ok, v = pcall(f, ...); return not ok, raw(v) end, Register = function() return nil, "not here" end }
+  -- bodies: Cut(ped, bone) takes off everything past a bone, Only(ped, bone) leaves nothing but that. Both hold while the script calls
+  -- Keep(ped, id) at least once a second; it says false once that body is gone. Bone(ped, bone) says where a bone is right now.
+  E.Body = { Cut = function(p, b) return gta.cut(p, b, false) end, Only = function(p, b) return gta.cut(p, b, true) end, Keep = function(p, id) return gta.renew(p, id) end, Mend = function(id) gta.mend(id) end, Bone = function(p, b) return gta.bone(p, b) end }
+  E.People, E.Cars, E.Things = function() return gta.list(0) end, function() return gta.list(1) end, function() return gta.list(2) end
   E.Script = { TimeMs = function() return mh.now() * 1000 end, DeclareModFile = no, IsTickFallback = no }
   E.Vehicle = setmetatable({}, { __index = function() return nope end }); E.Memory = E.Vehicle
   E.IsKeyPressed = E.Input.IsKeyDown; E.IsGameKeyboardKeyPressed = E.Input.IsKeyDown; E.IsKeyboardKeyPressed = E.Input.IsKeyDown
@@ -146,11 +153,22 @@ local function start()
       for _, x in ipairs(nets) do local ok, A, e = pcall(loadnet, mh.get(x[1]), x[2]); if ok and A then local ok2, e2 = pcall(netstart, mod, A, x[1]); if not ok2 then mh.log(mod.name .. ": " .. x[2] .. " can't start: " .. (type(e2) == "table" and cil.errtext(e2) or tostring(e2))) end
         else local why = ok and e or type(A) == "table" and cil.errtext(A) or A; mh.log(mod.name .. ": " .. x[2] .. (why == "native" and " is Windows machine code, which this version of the game can't run" or " can't be read: " .. tostring(why))) end end
       for _, dir in ipairs(man) do local m, e = manifest(mh.get(dir .. "manifest.lua") or ""); if e then mh.log(mod.name .. ": its manifest has a mistake: " .. tostring(e)) end; local f = m.client_scripts or m.client_script or m.main or "main.lua"; if type(f) == "string" then f = { f } end; luastart(mod, dir, f, m.name) end
-      if #man == 0 then for _, x in ipairs(luas) do local sub = x[3]:sub(#mod.home + 1):lower(); if x[2]:lower() == "main.lua" or #luas == 1 or not (sub:find("lib") or sub:find("module")) then luastart(mod, x[3], { x[2] }, x[2]:gsub("%.lua$", ""), true) end end end end end
+      if #man == 0 then local top = {}; for _, x in ipairs(luas) do if x[2]:lower() == "main.lua" then top[#top + 1] = x[3] end end      -- next to a main.lua, the rest is its own business
+        local function under(x) for _, d in ipairs(top) do if x[2]:lower() ~= "main.lua" and x[3]:sub(1, #d) == d then return true end end end
+        for _, x in ipairs(luas) do local sub = x[3]:sub(#mod.home + 1):lower(); if x[2]:lower() == "main.lua" or not under(x) and ( #luas == 1 or not (sub:find("lib") or sub:find("module"))) then luastart(mod, x[3], { x[2] }, x[2]:lower() == "main.lua" and mod.name or x[2]:gsub("%.lua$", ""), true) end end end end end
+end
+-- plugins that are Windows code but whose job is done here: the plugin's name in the mod's folder starts ours
+local STAND = { { "dismember", "Dismemberment" }, { "fusionfix", "FusionFix" } }
+local function standins()
+  for _, mod in ipairs(Mods) do if not mod.ran then walk(mod.home, function(p, n, dir) local l = n:lower(); if not l:find("%.asi$") then return end
+    for _, x in ipairs(STAND) do local text = l:find(x[1], 1, true) and reg["stand." .. x[1]]; if text and not mod[x[1]] then mod[x[1]] = true; local E = luaenv(mod, dir); local set = {}
+      for _, f in ipairs(mh.list(dir)) do if f.name:lower():find("%.ini$") then for k, v in (mh.get(dir .. f.name) or ""):gmatch("([%w_]+)[ \t]*=[ \t]*([^\r\n;]*)") do set[k] = v end end end; rawset(E, "SETTINGS", set)
+      local need = E.require; rawset(E, "require", function(m) local c = reg["stand." .. x[1] .. "_" .. m]; if c then return assert(load(c, "=" .. m, "t", E))() end; return need(m) end)
+      mod.title = x[2]; mod.ran = true; mh.log(x[2] .. ": MADHOUSE's own version is running"); spawn(mod, x[2], dir, function() assert(load(text, "=" .. x[2], "t", E))(); if rawget(E, "main") then return E.main() end; while rawget(E, "tick") do E.tick(); yield(0) end end) end end end, 0) end end
 end
 local begun, told, frames = false, false, 0
 reg["mh.each"] = function()
-  if not begun then begun = true; addsigs(reg["gta.sigs"]); for a, b in reg["gta.other"]:gmatch("(%w+)=([%w_]+)") do OTHER[a] = b end; guarded(start); return end
+  if not begun then begun = true; addsigs(reg["gta.sigs"]); for a, b in reg["gta.other"]:gmatch("(%w+)=([%w_]+)") do OTHER[a] = b end; guarded(start); guarded(standins); return end
   local now = mh.now(); frames = frames + 1
   for i = #threads, 1, -1 do if threads[i].dead or threads[i].stop then table.remove(threads, i) end end
   -- a press waits in line for each script, so one that is asleep in Wait() doesn't miss it

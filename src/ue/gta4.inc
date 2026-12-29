@@ -47,9 +47,47 @@ static int x_has(lua_State*L){lua_pushboolean(L,x_find(x_hash(luaL_checkstring(L
 static int x_lhash(lua_State*L){lua_pushinteger(L,(int32_t)x_hash(luaL_checkstring(L,1)));return 1;}
 static int x_list(lua_State*L){ int w=(int)luaL_checkinteger(L,1); lua_newtable(L); if(w<0||w>2)return 1; u32 p=xg(x_pool[w]); if(!p||!xok(p,16))return 1; u32 fl=xg(p+4),n=xg(p+8); if(n>4000||!xok(fl,1))return 1; int c=0; for(u32 i=0;i<n;i++){u8 f=xb[fl+i];if(!(f&0x80)){lua_pushinteger(L,i<<8|f);lua_rawseti(L,-2,++c);}} return 1; }
 static int x_addr(lua_State*L){ int w=(int)luaL_checkinteger(L,1); u32 h=(u32)luaL_checkinteger(L,2),i=h>>8; u32 p=w>=0&&w<3?xg(x_pool[w]):0; if(!p||!xok(p,16)||i>=xg(p+8)||!xok(xg(p+4)+i,1)||xb[xg(p+4)+i]!=(h&255))lua_pushinteger(L,0);else lua_pushinteger(L,(int32_t)(xg(p)+i*xg(p+12))); return 1; }
-extern const char eng_gta4[],eng_gta4s[],eng_gta4o[];extern const unsigned eng_gta4_len,eng_gta4s_len,eng_gta4o_len;
+/* ---- bodies: limbs that are gone. A person is drawn from a list of bone matrices, and one job of the game's (X_BONES) turns that
+ * list into what the graphics chip gets. Just while that job reads the list, everything past a cut is shrunk into the joint; right
+ * after, the list is as it was. So the game's physics and animation never see a change, and nothing has to be repaired. The job runs
+ * on the game's worker threads too: an entry is complete before its skeleton number is written, and one that isn't renewed for a
+ * while no longer counts, because the game hands the memory of someone who is gone to somebody else. */
+#define X_BONES 0x821BE0C0u
+#define XCUTS 96
+static struct{u32 skel;int n;double until;u8 to[128];}x_cut[XCUTS]; static x_fn*x_bones;
+static u32 xh(u32 a){return __builtin_bswap16(*(volatile u16*)(xb+a));}
+static u32 x_list_raw(u32 sk,int*n){ u32 d=xg(sk+4); *n=(int)xh(d+20); return xg(xg(sk+24)+xh(sk+34)*8); }          /* the game is about to read the very same */
+static u32 x_list_of(u32 sk,int*n){ u32 d; if(!xok(sk,40)||!(d=xg(sk+4))||!xok(d,40))return 0; *n=(int)xh(d+20); u32 k=xg(sk+24); if(*n<1||*n>128||!k||!xok(k+xh(sk+34)*8,8))return 0; u32 m=xg(k+xh(sk+34)*8); return m&&xok(m,16)&&xok(m+(u32)*n*64-16,16)?m:0; }
+static void x_boneshook(u8*c,u8*b){
+  u32 p=(u32)XR3(c),sk=0; int e=-1,n=0; if(p>=0x10000u)sk=xg(p+4);
+  if(sk)for(int i=0;i<XCUTS;i++)if(__atomic_load_n(&x_cut[i].skel,__ATOMIC_ACQUIRE)==sk&&x_cut[i].until>plat_now()){e=i;break;}
+  u32 m=e>=0?x_list_raw(sk,&n):0; if(m<0x10000u||n!=x_cut[e].n){x_bones(c,b);return;}
+  u8 was[128*64]; u8 to[128]; memcpy(was,xb+m,(size_t)n*64); memcpy(to,x_cut[e].to,n);
+  /* a thousandth instead of nothing: a flat matrix has no length to divide by */
+  for(int i=0;i<n;i++)if(to[i]<n){ u32 a=m+(u32)i*64; for(int r=0;r<3;r++)for(int q=0;q<3;q++)xp(a+r*16+q*4,xi(r==q?0.001:0)); memcpy(xb+a+48,was+to[i]*64+48,12); }
+  x_bones(c,b); memcpy(xb+m,was,(size_t)n*64);
+}
+static u32 x_guest(u32 f,u32 r3){ x_fn**s=x_slot(f); if(!s||!*s)return 0; u8 keep[X_KEEP]; memcpy(keep,x_ctx,X_KEEP); XR3(x_ctx)=r3; (*s)(x_ctx,xb); u32 r=(u32)XR3(x_ctx); memcpy(x_ctx,keep,X_KEEP); return r; }
+static u32 x_ent(int w,u32 h){ u32 i=h>>8,p=xg(x_pool[w]); return !p||!xok(p,16)||i>=xg(p+8)||!xok(xg(p+4)+i,1)||xb[xg(p+4)+i]!=(h&255)?0:xg(p)+i*xg(p+12); }
+/* someone's skeleton, asked for the way the game does it */
+static u32 x_skel(u32 h){ u32 o=x_ent(0,h),vt,f; if(!o||!x_ctx||!xok(o,260)||!(vt=xg(o))||!xok(vt+156,4))return 0; f=x_guest(xg(vt+156),o); u32 sk;
+  if(f){u32 v2=xok(f,4)?xg(f):0; if(!v2||!xok(v2+224,4))return 0; sk=x_guest(xg(v2+224),f);}else sk=xg(o+256); int n; return x_list_of(sk,&n)?sk:0; }
+static int x_tag(u32 sk,u32 id){ u32 d=xg(sk+4); int n=(int)xh(d+20); if(!(xg(d+28)&2))return (int)id<n?(int)id:-1; u32 t=xg(d+32),c=xh(d+36); if(c>512||!xok(t,c*4))return -1; for(u32 i=0;i<c;i++)if(xh(t+i*4)==id){int x=(int)xh(t+i*4+2);return x<n?x:-1;} return -1; }
+static int x_under(u32 par,int i,int j){ for(int k=0;k<130&&i>=0;k++){ if(i==j)return 1; if(!i)return 0; i=(int)xg(par+(u32)i*4); } return 0; }
+static int x_put(u32 sk,int n,const u8*to){ int at=-1; double t=plat_now(); for(int i=0;i<XCUTS;i++){if(x_cut[i].skel==sk){at=i;break;}if(at<0&&(!x_cut[i].skel||x_cut[i].until<t-1))at=i;} if(at<0)return 0;
+  if(x_cut[at].skel!=sk){__atomic_store_n(&x_cut[at].skel,0,__ATOMIC_RELEASE);x_cut[at].n=n;} memcpy(x_cut[at].to,to,n); x_cut[at].until=t+2; __atomic_store_n(&x_cut[at].skel,sk,__ATOMIC_RELEASE);
+  if(!x_bones){x_fn**s=x_slot(X_BONES);if(!s||!*s)return 0;x_bones=*s;__atomic_store_n(s,(x_fn*)x_boneshook,__ATOMIC_RELEASE);eng_log("bodies: connected");} return 1; }
+/* cut(ped, bone, only): everything past the bone goes, or everything else does. Returns the skeleton to renew it with */
+static int x_lcut(lua_State*L){ u32 h=(u32)luaL_checkinteger(L,1); u32 id=(u32)luaL_checkinteger(L,2); int only=lua_toboolean(L,3); u32 sk=x_skel(h); if(!sk)return 0; int j=x_tag(sk,id); u32 d=xg(sk+4),par=xg(d+4); int n=(int)xh(d+20); if(j<=0||!xok(par,n*4))return 0;
+  u8 to[128]; memset(to,255,sizeof to); if(!only)for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk&&x_cut[i].until>plat_now()&&x_cut[i].n==n)memcpy(to,x_cut[i].to,n);
+  for(int i=0;i<n;i++)if(x_under(par,i,j)!=only)to[i]=(u8)j; if(!x_put(sk,n,to))return 0; lua_pushinteger(L,sk); return 1; }
+/* renew(ped, skeleton): false once this isn't the same body any more */
+static int x_lrenew(lua_State*L){ u32 sk=x_skel((u32)luaL_checkinteger(L,1)); int ok_=0; if(sk&&sk==(u32)luaL_checkinteger(L,2))for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk){x_cut[i].until=plat_now()+2;ok_=1;} lua_pushboolean(L,ok_); return 1; }
+static int x_lmend(lua_State*L){ u32 sk=(u32)luaL_checkinteger(L,1); for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk)x_cut[i].until=0; return 0; }
+static int x_lbone(lua_State*L){ u32 sk=x_skel((u32)luaL_checkinteger(L,1)); if(!sk)return 0; int j=x_tag(sk,(u32)luaL_checkinteger(L,2)); u32 g=xg(sk+20)+(u32)j*64; if(j<0||!xok(g,64))return 0; for(int i=0;i<3;i++)lua_pushnumber(L,xf(xg(g+48+i*4))); return 3; }
+extern const char eng_sdis[],eng_sdisc[],eng_sff[];extern const unsigned eng_sdis_len,eng_sdisc_len,eng_sff_len;extern const char eng_gta4[],eng_gta4s[],eng_gta4o[];extern const unsigned eng_gta4_len,eng_gta4s_len,eng_gta4o_len;
 static int gta_lua(lua_State*L){
-  static const luaL_Reg f[]={{"call",x_call},{"has",x_has},{"hash",x_lhash},{"list",x_list},{"addr",x_addr},{0,0}}; luaL_newlib(L,f);lua_setfield(L,LUA_REGISTRYINDEX,"gta"); lua_pushlstring(L,eng_gta4s,eng_gta4s_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.sigs");lua_pushlstring(L,eng_gta4o,eng_gta4o_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.other");
+  static const luaL_Reg f[]={{"call",x_call},{"has",x_has},{"hash",x_lhash},{"list",x_list},{"addr",x_addr},{"cut",x_lcut},{"renew",x_lrenew},{"mend",x_lmend},{"bone",x_lbone},{0,0}}; luaL_newlib(L,f);lua_setfield(L,LUA_REGISTRYINDEX,"gta"); lua_pushlstring(L,eng_gta4s,eng_gta4s_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.sigs");lua_pushlstring(L,eng_gta4o,eng_gta4o_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.other"); lua_pushlstring(L,eng_sdis,eng_sdis_len);lua_setfield(L,LUA_REGISTRYINDEX,"stand.dismember");lua_pushlstring(L,eng_sdisc,eng_sdisc_len);lua_setfield(L,LUA_REGISTRYINDEX,"stand.dismember_config");lua_pushlstring(L,eng_sff,eng_sff_len);lua_setfield(L,LUA_REGISTRYINDEX,"stand.fusionfix");
   static const struct{const char*n;const char*s;const unsigned*z;}S[]={{"=cil",eng_cil,&eng_cil_len},{"=bcl",eng_bcl,&eng_bcl_len},{"=gta4",eng_gta4,&eng_gta4_len}};
   for(int i=0;i<3;i++){if(luaL_loadbufferx(L,S[i].s,*S[i].z,S[i].n,"t")){eng_log("%s",lua_tostring(L,-1));return -1;}lua_pushvalue(L,LUA_REGISTRYINDEX);if(run(L,1,0,30.0))return -1;} return 0; }
 /* Every waiting script calls the game's own WAIT once a frame. One of them carries our frame; it keeps that job while it lives. While
@@ -62,6 +100,17 @@ static void x_waithook(u8*c,u8*b){
     if(id==lead){ last=t; if(!x_buf)x_first(c,th); if(!x_buf){dead=1;eng_log("stopped: the game gave no memory for scripts");}
       else if(seen<90)seen++; else { xp(X_THREAD,x_me); x_ctx=c; frame(); x_ctx=0; xp(X_THREAD,th); } } }
   XR3(c)=arg; x_wait(c,b); }
+/* ---- FusionFix's wider view. Its other options are switches this version already has; MADHOUSE sets those when the mod goes in ---- */
+static float x_fov; static x_fn*x_cam[2]; static struct{u32 cam;float left;}x_seen[8]; typedef struct{char dir[600],ini[1100];int depth;}x_ff;
+static void x_ffcb(void*u,const char*n,int dir){ x_ff*f=u; char keep[600]; if(strlen(f->dir)+strlen(n)>590)return; if(dir){ if(f->depth>5)return; strcpy(keep,f->dir); strcat(f->dir,n); strcat(f->dir,"/"); f->depth++; plat_list(f->dir,x_ffcb,f); f->depth--; strcpy(f->dir,keep); return; }
+  char l[300]; snprintf(l,sizeof l,"%s",n); for(char*q=l;*q;q++)if(*q>='A'&&*q<='Z')*q+=32; if(strstr(l,"fusionfix.ini"))snprintf(f->ini,sizeof f->ini,"%s%s",f->dir,n); }
+/* the cameras on foot and in a car work out their view from the one before, so ours comes off first and goes on last */
+static float x_gf(u32 a){u32 v=xg(a);float f;memcpy(&f,&v,4);return f;} static void x_pf(u32 a,float f){u32 v;memcpy(&v,&f,4);xp(a,v);}
+static void x_camera(u8*c,u8*b,x_fn*f){ u32 k=(u32)XR3(c); if(!x_fov||!xok(k,900)){f(c,b);return;} int i=0; while(i<7&&x_seen[i].cam&&x_seen[i].cam!=k)i++; if(x_seen[i].cam==k&&x_gf(k+96)==x_seen[i].left)x_pf(k+96,x_seen[i].left-x_fov);
+  f(c,b); float v=x_gf(k+96); if(v>5&&v<90){v+=x_fov;if(v>100)v=100;x_pf(k+96,v);x_seen[i].cam=k;x_seen[i].left=v;} }
+static void x_foot(u8*c,u8*b){x_camera(c,b,x_cam[0]);} static void x_car(u8*c,u8*b){x_camera(c,b,x_cam[1]);}
+static void x_views(void){ x_ff f={0}; strcpy(f.dir,"Mods/"); plat_list(f.dir,x_ffcb,&f); char*t=*f.ini?plat_get(f.ini,0):0; if(!t)return; int v=0; for(char*q=t;q&&*q;q=strchr(q,'\n'),q=q?q+1:0){while(*q==' '||*q=='\t')q++; if(!strncasecmp(q,"FieldOfView",11)){char*e=q+11;while(*e==' ')e++;if(*e=='='){v=atoi(e+1);break;}}} free(t); x_fov=(float)(v<0?0:v>9?9:v)*5;
+  x_fn**a=x_slot(0x82542F80u),**d=x_slot(0x8253AB20u); if(!x_fov||!a||!d||!*a||!*d)return; x_cam[0]=*a;x_cam[1]=*d; __atomic_store_n(a,(x_fn*)x_foot,__ATOMIC_RELEASE); __atomic_store_n(d,(x_fn*)x_car,__ATOMIC_RELEASE); eng_log("FusionFix: the view is %.0f degrees wider",x_fov); }
 int eng_boot_gta(void){
   G.t0=plat_now();G.safe=1;is_unity=1;is_gta=1;if(pipe(G.pipe))return -1;eng_openlog(); u32 f=0; x_fn**s=0; int big=0;
   for(int t=0;t<2400&&!s;t++){ if(t)usleep(500000);
@@ -69,5 +118,5 @@ int eng_boot_gta(void){
       f=x_find(x_hash("WAIT")); s=f?x_slot(f):0; if(s&&(!ok(s,8)||!*s))s=0; if(s)eng_log("GTA IV: %u of the game's own script functions found",c); } }
   if(!s){eng_log(big?"refused: the game's script functions didn't appear":"refused: this isn't the version MADHOUSE knows");eng_why=big?"the game's script functions didn't appear":"MADHOUSE doesn't know this version of the game";return -2;}
   if(!x_find(x_hash("GET_PLAYER_ID"))||!*x_slot(X_NEW)){eng_log("refused: the game's functions aren't where they belong");eng_why="the game's functions aren't where they belong";return -3;}
-  x_wait=*s; G.ready=1; __atomic_store_n(s,(x_fn*)x_waithook,__ATOMIC_RELEASE); eng_log("frame signal: the game's own WAIT"); return 0;
+  x_views(); x_wait=*s; G.ready=1; __atomic_store_n(s,(x_fn*)x_waithook,__ATOMIC_RELEASE); eng_log("frame signal: the game's own WAIT"); return 0;
 }

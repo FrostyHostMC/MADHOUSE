@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.12_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.13_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,11 +20,11 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.12
+## What's new in 0.9.13
 
-- **App sounds rebuilt.** In 0.9.11 they came out distorted on the PS5.
-- **More script mods install by themselves**, including ones packed without a `Scripts` folder. Checked with [26 real mods](docs/TESTED.md#checked-on-a-pc) for games like Phantom Blade Zero, Hogwarts Legacy and Oblivion Remastered.
-- **ReShade presets are confirmed.** Nearly every one tried on a real PS5 works.
+- **Spider-Man 2 mods install.** `.stage`, `.suit` and `.modular` files go in without changing the game's own files. Not tried on a PS5 yet.
+- **FusionFix on the GTA IV port made from the Xbox 360 game.** Add the normal PC download. MADHOUSE switches on the effects and options the port already has, and adds a wider view.
+- **Dismemberment IV on the same port.** Heads, arms and legs come off where they are hit. Add the normal PC download.
 
 Everything before that is in the [changelog](CHANGELOG.md).
 
@@ -109,6 +109,8 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **Ekey** for [NFS.BIN.Tool](https://github.com/Ekey/NFS.BIN.Tool), which documents the ZDIR/ZZDATA format
 - **HSgod** and contributors for [ViceTuner](https://github.com/HSgod/ViceTuner), which the picture effects build on
 - **Hazard** for ScriptHookDotNet and **Aru** for the first GTA IV script hook, which GTA IV scripts are written for
+- **Tkachov** for Overstrike, which showed how Spider-Man 2 mods are built
+- **ThirteenAG** and the FusionFix team, whose shaders are part of the GTA IV port
 - **elripalda**, **OZORDI** and **ReXGlue** for the open source of the GTA IV port, which showed how to reach the game's script functions
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **bt-rs** for [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding), which documents what the PS5 version of Skyrim accepts

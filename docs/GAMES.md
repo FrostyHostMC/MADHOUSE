@@ -96,13 +96,15 @@ What fits: mods that swap or change files. MADHOUSE opens the archives itself an
 | Baldur's Gate 3 | 🟡 | Data mods may fit. Script Extender mods don't |
 | The Witcher 3 | 🟡 | Script and settings mods may fit. Textures don't |
 | Far Cry 6 | 🟡 | FAT/DAT archives open. The mods are often made with PC tools |
+| Marvel's Spider-Man 2 | 🟡 | `.stage`, `.suit` and `.modular` mods. PC textures and models may look wrong |
+| Ratchet & Clank: Rift Apart | 🟡 | `.stage` mods, if its index matches |
 | Farming Simulator 25 | 🟡 | The official mods in the game are the easier way |
 
 ## Not yet
 
 | Game | Why |
 |---|---|
-| Marvel's Spider-Man 2, Spider-Man Remastered, Miles Morales, Ratchet & Clank | The PC versions pack their files differently. Being looked into |
+| Spider-Man Remastered, Miles Morales | They use an older kind of index that MADHOUSE can't change yet |
 | Cyberpunk 2077 | Its big mods need REDmod, redscript and CET, all Windows programs |
 | Resident Evil 2, 3, 4, 7, Village and Requiem, Monster Hunter Wilds, Devil May Cry 5, Street Fighter 6, Dragon's Dogma 2 | REFramework scripts aren't supported. Loose file mods are made for PC file versions |
 | Elden Ring, Nightreign | Mods are loaded by a Windows program, and the game is online |
@@ -116,5 +118,5 @@ What fits: mods that swap or change files. MADHOUSE opens the archives itself an
 
 | Port | | What fits |
 |---|---|---|
-| GTA IV, made from the Xbox 360 game | 🟡 | `.net.dll` and Lua scripts, and data files such as `handling.dat`. Not `.asi` plugins |
+| GTA IV, made from the Xbox 360 game | 🟡 | `.net.dll` and Lua scripts, and data files such as `handling.dat`. FusionFix and Dismemberment IV have a stand-in. Other `.asi` plugins don't work |
 | GTA IV and other Windows games through Wine | 🟡 | `.asi`, `.dll`, scripts and loose files, if the port can run them |

@@ -49,6 +49,14 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 - `ue/cs/gta4.lua` runs the scripts, each in a thread of its own that can wait. `ue/gta4api` is ScriptHookDotNet's API by Hazard (MIT), built for this engine.
 - The names and value types of the game's functions were checked against ScriptHookDotNet and Aru's ScriptHook SDK.
 
+- `ffix.h` sets the port's own switches from FusionFix's settings file and notes each old value. `ue/cs/stand` holds the scripts that stand in for plugins.
+- Body parts are hidden at the step that turns a skeleton into what is drawn. Bones past the cut are drawn at almost no size, and the skeleton itself is put back right after, so the game's own logic never sees a change.
+
+## Games with a `toc` index (Marvel's Spider-Man 2)
+
+- `ins.h` reads the game's index, checks every number in it against the game's files, and writes a new index with the mod's files in an archive of their own. The new archive is marked so that the console opens it at the start.
+- The formats were learned from [Overstrike](https://github.com/Tkachov/Overstrike) by Tkachov. The code is new. Tests compare the result with Overstrike's own installer.
+
 ## App sounds
 
 `sound.h` mixes the sounds and sends them to the PS5's main output. The output is closed after 20 seconds without a sound. A page open on another device plays its own.

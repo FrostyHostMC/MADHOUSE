@@ -5,7 +5,27 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 ## In progress
 
 - ReShade effect files (`.fx`). [Presets already work on a real PS5](docs/TESTED.md). They're rebuilt from the values inside them. Running the effect files themselves is the next step: a [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code, but it isn't in the app yet.
-- Spider-Man 2 and Skyrim texture mods.
+- Skyrim texture mods.
+- GTA IV scripts that come as `.cs` source code.
+
+## 0.9.13 beta (December 29, 2026)
+
+**Added**
+- **Marvel's Spider-Man 2 mods**: `.stage`, `.suit`, `.suit_style` and `.modular`. The new files go in an archive of their own, and a copy of the game's index points to them. The game's own files stay as they are. MADHOUSE compares the index with your game's files first and leaves it alone if anything doesn't match. PC textures and models may still look wrong on PS5, because it can store them differently.
+- **Plugins with a stand-in**, on the GTA IV port made from the Xbox 360 game. A `.asi` plugin is Windows code and can't run there, so MADHOUSE does the plugin's job itself for these:
+  - **FusionFix.** The port has some of FusionFix's effects and camera options inside. MADHOUSE switches them on to match the mod's settings file: effects, edge smoothing, motion blur, skip intro, centered car camera, camera return and speed, and frame limit. The wider view and the jump ragdoll are MADHOUSE's own. What you change later in the port's menu stays, and removing the mod puts the rest back.
+  - **Dismemberment IV.** Heads, arms and legs come off where they are hit. It depends on the weapon and the distance. People can lose a limb and bleed out, and bodies can be shot apart.
+- `Body` functions for Lua mods on that port, to hide or show parts of a person.
+
+**Fixed**
+- Lua mods made of several files started every file by itself. Only `main.lua` starts now, and it loads the rest.
+- Whole numbers and text were mixed up in some of the game's functions for Lua mods.
+
+**Not working**
+- FusionFix's shadows, fixed missions and models. They are made for the PC version's files.
+- Other `.asi` plugins on that port.
+
+Tested on a PC, not on a PS5 yet.
 
 ## 0.9.12 beta (December 29, 2026)
 
