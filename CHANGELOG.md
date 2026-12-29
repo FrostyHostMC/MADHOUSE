@@ -8,6 +8,22 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.15 beta (December 29, 2026)
+
+**Added to the Lua script engine**
+- Data tables: `FindRow`, `ForEachRow`, `GetRowNames`, `GetRowMap`, `GetAllRows`. A mod can read and change prices, weights and the like.
+- Enums: `ForEachName`, `GetNameByValue`, `GetEnumNameByIndex`.
+- `RegisterConsoleCommandHandler`. The PS5 has no console to type in, but a mod that offered commands stopped with an error before.
+- Pausing and changing timers, `IsChildOf`, text helpers, thread questions and property details.
+
+**Fixed**
+- App sounds stayed silent on a PS5 although the output was open. An output opened while the page is still appearing seems to stay silent for good. MADHOUSE now moves to a new one again and again.
+- **Test**, next to Sounds, goes through five ways and keeps the one you hear. The fifth is the controller's speaker.
+- A script mod in a folder with a name like `src` or `source` gets the mod's own name. Two such mods would have ended up in one folder.
+- UE4SS signature files are left out quietly. MADHOUSE finds those places itself.
+
+Tested on a PC, not on a PS5 yet.
+
 ## 0.9.14 beta (December 29, 2026)
 
 **Fixed**

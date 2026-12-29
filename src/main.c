@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.14"
+#define MH_VERSION "0.9.15"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -580,7 +580,7 @@ static void *client(void *u) {
     if (!strcmp(t, "/update")) { const char *no = 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); int part = part_running(); pthread_mutex_lock(&UL);
       if (!*UPD.v) no = "There's nothing to update"; else if (UPD.stage > UP_IDLE && UPD.stage < UP_FAIL) no = ""; else if (k) no = "MADHOUSE is still working. Try again when it's done"; else if (part) no = "A game is open with MADHOUSE inside it. Close the game first"; else { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL);
       if (no && *no) { text(s, 409, no); goto out; } if (!no) { pthread_t th; if (pthread_create(&th, 0, up_go, 0)) up_stage(UP_FAIL, "The update didn't start."); else pthread_detach(th); } text(s, 200, "ok"); goto out; }
-    if (!strcmp(t, "/snd")) { char vo[8], ms[24]; qarg(q, "n", nm, sizeof nm); qarg(q, "v", vo, sizeof vo); if (!same_box(s)) { text(s, 409, "elsewhere"); goto out; } if (!strcmp(nm, "on") || !strcmp(nm, "new") || !strcmp(nm, "off")) { if (nm[1] == 'f') snd_stop(); else snd_on(nm[0] == 'n'); text(s, 200, "ok"); goto out; } int r = snd_play(nm, atoi(vo) / 100.f); snprintf(ms, sizeof ms, "%x", r); text(s, r < 0 ? 500 : 200, r < 0 ? ms : r ? "own" : "ok"); goto out; }
+    if (!strcmp(t, "/snd")) { char vo[8], ms[24]; qarg(q, "n", nm, sizeof nm); qarg(q, "v", vo, sizeof vo); if (!same_box(s)) { text(s, 409, "elsewhere"); goto out; } if (!strcmp(nm, "way")) { snd_way(atoi(vo)); snd_on(1); text(s, 200, "ok"); goto out; } if (!strcmp(nm, "on") || !strcmp(nm, "new") || !strcmp(nm, "off")) { if (nm[1] == 'f') snd_stop(); else snd_on(nm[0] == 'n'); text(s, 200, "ok"); goto out; } int r = snd_play(nm, atoi(vo) / 100.f); snprintf(ms, sizeof ms, "%x", r); text(s, r < 0 ? 500 : 200, r < 0 ? ms : r ? "own" : "ok"); goto out; }
     if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/note")) {                    /* a few words from the page, such as why a sound didn't play; they go in the report */

@@ -1,8 +1,9 @@
 {
- "version": "0.9.14",
- "sha256": "eb5ffec1d47a6f8cd83509c8d63a597d626c0b0a84b19f557916d05588fd898c",
+ "version": "0.9.15",
+ "sha256": "b46ef28aa21a63c9a92e790bf94626645bf9986e308153adede06db9eb36acdf",
  "size": 4523736,
  "notes": [
-  "App sounds: the intro plays with the opening screen, and every button plays the click"
+  "More Lua mods can run: data tables, enum names, typed commands",
+  "Another try at the app sounds, and a Test with five ways"
  ]
 }

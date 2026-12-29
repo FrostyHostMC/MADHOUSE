@@ -24,16 +24,18 @@ static wavs *snd_get(const char *n) {
     size_t z = 0; uint8_t *d = mt ? snd_file(n, &z) : 0; int k = 0; int16_t *p = d ? wav_read(d, z, &k) : 0; w->own = p != 0; free(d); if (!p) p = i == 0 ? wav_read(a_tick, tick_len, &k) : i == 1 ? wav_read(a_spin, spin_len, &k) : i == 2 ? wav_read(a_shot, shot_len, &k) : wav_read(a_open, open_len, &k);
     if (!p) return 0; w->p = p; w->len = k; w->mt = mt; return w; } return 0;   /* the old one may still be playing, so it is left alone */
 }
+static int s_way; static int s_ways(void) { char *t = slurp(SDIR "/way.txt", 8, 0); int w = t ? atoi(t) : 0; free(t); return w < 0 || w > 4 ? 0 : w; }
 static char s_said[8][90]; static int s_nsaid; static void s_say(const char *f, ...) { char b[90]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a); if (s_nsaid && !strcmp(s_said[(s_nsaid - 1) % 8], b)) return; snprintf(s_said[s_nsaid++ % 8], 90, "%s", b); printf("madhouse: sound: %s\n", b); fflush(stdout); struct stat st; if (stat(HOME "/page.txt", &st) || st.st_size < 12000) { FILE *f_ = fopen(HOME "/page.txt", "a"); if (f_) { fprintf(f_, "%s sound: %s\n", MH_VERSION, b); fclose(f_); } } }   /* for the report */
 #ifdef MOCK
 static int s_open(int t) { static int n; const char *e = getenv("SNDFAIL"); if (getenv("NOSOUND") || (e && n++ < atoi(e))) return -7; (void)t; return 1; } static void s_close(void) {} static void s_first(void) {}
 static int s_put(const int16_t *b) { static const int16_t *q[3]; static int n; if (n >= 3) { int f = open(ROOTFS "/sound.raw", O_WRONLY | O_CREAT | O_APPEND, 0666); if (write(f, q[n % 3], SBLK * 4)) {} close(f); usleep(SBLK * 1000 / 48); } q[n++ % 3] = b; return 0; }   /* like the console: heard three blocks later, from the same memory */
 #else
 int sceAudioOutInit(void); int sceAudioOutOpen(int, int, int, unsigned, unsigned, unsigned); int sceAudioOutOutput(int, const void *); int sceAudioOutClose(int); int sceAudioOutSetVolume(int, int, const int *); int scePthreadSetprio(pthread_t, int);
-static int s_open(int t) {                                  /* the main output as the system, then as the player */
-  static int in; if (!in) { sceAudioOutInit(); in = 1; } int who = 0xFF; if (t & 1) { uint32_t u = 0; if (!sceUserServiceGetForegroundUser(&u) && u && u != 0xFFFFFFFFu) who = (int)u; }
-  int r = sceAudioOutOpen(who, 0, 0, SBLK, 48000, 1); if (r > 0) { int v[8]; for (int i = 0; i < 8; i++) v[i] = 32768; sceAudioOutSetVolume(r, 255, v); } return r; }
-static void s_close(void) { sceAudioOutOutput(s_port, 0); sceAudioOutClose(s_port); } static int s_put(const int16_t *b) { return sceAudioOutOutput(s_port, b); }
+static int s_mono;
+static int s_open(int t) {                                  /* s_way: 0 main as the system, 1 main as the player, 2 and 3 the same on the music output, 4 the controller's speaker */
+  static int in; if (!in) { sceAudioOutInit(); in = 1; } int w = s_way, who = 0xFF; if (w == 4) w = 1; if ((w & 1) || (t & 1)) { uint32_t u = 0; if (!sceUserServiceGetForegroundUser(&u) && u && u != 0xFFFFFFFFu) who = (int)u; }
+  int r = sceAudioOutOpen(who, s_way == 4 ? 4 : w >> 1, 0, SBLK, 48000, s_way == 4 ? 0 : 1); s_mono = s_way == 4; if (r > 0) { int v[8]; for (int i = 0; i < 8; i++) v[i] = 32768; sceAudioOutSetVolume(r, 255, v); } return r; }
+static void s_close(void) { sceAudioOutOutput(s_port, 0); sceAudioOutClose(s_port); } static int s_put(const int16_t *b) { if (!s_mono) return sceAudioOutOutput(s_port, b); static _Alignas(256) int16_t mo[SRING][SBLK]; static int n; int16_t *o = mo[n++ % SRING]; for (int i = 0; i < SBLK; i++) o[i] = (int16_t)((b[i * 2] + b[i * 2 + 1]) / 2); return sceAudioOutOutput(s_port, o); }
 static void s_first(void) { scePthreadSetprio(pthread_self(), 400); }   /* ahead of MADHOUSE's own scans and copies (700); lower is sooner */
 #endif
 static void mix(int16_t *b, voice *V) {                     /* everything that plays, with a soft ceiling instead of a crack when it gets loud */
@@ -43,18 +45,25 @@ static void mix(int16_t *b, voice *V) {                     /* everything that p
     x->at += k; if (x->out && !(x->out -= k)) x->p = 0; if (x->at >= x->len) x->p = 0; }
   for (int i = 0; i < SBLK * 2; i++) { float x = m[i] / 32768.f, a = x < 0 ? -x : x; if (a > .7f) { a = .7f + .29f * (a - .7f) / (a - .7f + .29f); x = x < 0 ? -a : a; } b[i] = (int16_t)(x * 32767.f); }
 }
-/* The output stays open, playing silence, for as long as the page is on the screen: a freshly opened one can swallow a short sound.
- * Sounds that come while it is being opened wait for it. When the page is opened or comes back, it gets a new output. */
-static int s_new, s_off;
+/* An output opened while the page is still coming up on the screen can stay silent for good, although it says it plays. So the sound
+ * moves to a freshly opened one every second at first, then now and then in quiet moments. The new one is open before the old one goes. */
+static int s_new, s_off, s_said_open;
+static double s_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 static void *snd_run(void *u) {
-  static _Alignas(256) int16_t ring[SRING][SBLK * 2]; int n = 0, r = 0, tries = 0, warm = 0; (void)u; s_first();
+  static _Alignas(256) int16_t ring[SRING][SBLK * 2]; int n = 0, r = 0, tries = 0; double born = s_now(), moved = 0; (void)u; s_first(); s_way = s_ways();
   for (;;) {
-    pthread_mutex_lock(&SL);
+    pthread_mutex_lock(&SL); double t = s_now();
     if (s_off || time(0) - s_last >= 15) { if (s_port >= 0) s_close(); s_port = -1; s_run = s_off = 0; memset(SV, 0, sizeof SV); pthread_mutex_unlock(&SL); return 0; }   /* never next to a game */
-    if (s_port >= 0 && (r < 0 || s_new)) { if (r < 0) s_say("output stopped: %x", r); s_close(); s_port = -1; r = 0; } s_new = 0;
-    if (s_port < 0) { int q = s_open(tries); if (q < 0) { s_code = q; s_say("output doesn't open: %x, try %d", q, ++tries); if (tries > 40) for (int i = 0; i < 8; i++) SV[i].p = 0; pthread_mutex_unlock(&SL); usleep(tries < 20 ? 100000 : 1000000); continue; } s_port = q; s_code = 0; warm = 14; s_say("output open, try %d", tries + 1); tries = 0; }
-    int16_t *b = ring[n++ % SRING]; if (warm) { warm--; memset(b, 0, SBLK * 4); } else mix(b, SV); pthread_mutex_unlock(&SL); if ((r = s_put(b)) < 0) s_code = r; }
+    if (s_new) { s_new = 0; born = t; moved = 0; }
+    int busy_ = 0; for (int i = 0; i < 8; i++) busy_ |= SV[i].p != 0; int young = t - born < 12;
+    if (s_port < 0 || r < 0 || t - moved > (young ? 1.0 : busy_ ? 1e9 : 4.0)) {
+      if (r < 0 && s_port >= 0) { s_say("output stopped: %x", r); s_close(); s_port = -1; } r = 0; int old = s_port, q = s_open(tries); moved = t;
+      if (q >= 0) { if (old >= 0) { s_close(); } s_port = q; s_code = 0; if (tries || s_said_open != s_way + 1) s_say("output open, way %d, try %d", s_way, tries + 1); s_said_open = s_way + 1; tries = 0; }
+      else if (old >= 0) { s_close(); s_port = -1; pthread_mutex_unlock(&SL); continue; }          /* only one at a time: let go of the old one first */
+      else { s_code = q; s_say("output doesn't open: %x, way %d, try %d", q, s_way, ++tries); if (tries > 40) for (int i = 0; i < 8; i++) SV[i].p = 0; pthread_mutex_unlock(&SL); usleep(tries < 20 ? 100000 : 1000000); continue; } }
+    int16_t *b = ring[n++ % SRING]; mix(b, SV); pthread_mutex_unlock(&SL); if ((r = s_put(b)) < 0) s_code = r; }
 }
+static void snd_way(int w) { if (w < 0 || w > 4) return; char b[8]; snprintf(b, sizeof b, "%d", w); mkdirs(SDIR); spit(SDIR "/way.txt", b, strlen(b)); pthread_mutex_lock(&SL); s_way = w; s_new = 1; pthread_mutex_unlock(&SL); }
 static int snd_up(void) { if (s_run) return 0; pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); s_run = 1; if (pthread_create(&t, &a, snd_run, 0)) { s_run = 0; return -1; } return 0; }   /* SL held */
 static void snd_on(int fresh) { pthread_mutex_lock(&SL); s_last = time(0); s_off = 0; if (fresh && s_run) s_new = 1; snd_up(); pthread_mutex_unlock(&SL); }
 static void snd_stop(void) { pthread_mutex_lock(&SL); if (s_run) s_off = 1; pthread_mutex_unlock(&SL); }

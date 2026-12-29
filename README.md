@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.14_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.15_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,12 +20,11 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.14
+## What's new in 0.9.15
 
-- **App sounds play at the right moments.** The intro plays with the opening screen, and every button plays the click as you press it. Not confirmed on a PS5 yet.
-- **Spider-Man 2 mods install.** `.stage`, `.suit` and `.modular` files go in without changing the game's own files. Not tried on a PS5 yet.
-- **FusionFix on the GTA IV port made from the Xbox 360 game.** Add the normal PC download. MADHOUSE switches on the effects and options the port already has, and adds a wider view.
-- **Dismemberment IV on the same port.** Heads, arms and legs come off where they are hit. Add the normal PC download.
+- **More Lua mods can run.** The script engine now has data tables, enum names and typed commands, among others. 56 more real mods were [checked on a PC](docs/TESTED.md#checked-on-a-pc).
+- **Another try at the app sounds.** They could stay silent on a PS5 although the output was open. If you still hear nothing, press Test next to Sounds in Settings: it goes through five ways.
+- **Spider-Man 2 mods, FusionFix and Dismemberment IV** came in 0.9.13. Not confirmed on a PS5 yet.
 
 Everything before that is in the [changelog](CHANGELOG.md).
 

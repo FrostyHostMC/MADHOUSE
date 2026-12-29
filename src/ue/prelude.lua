@@ -22,6 +22,10 @@ function FS:ToString() return self.v end
 function FS:Len() return #self.v end
 function FS:IsEmpty() return self.v == "" end
 function FS:type() return "FString" end
+function FS:StartsWith(p) p = tostring(p); return self.v:lower():sub(1, #p) == p:lower() end
+function FS:EndsWith(p) p = tostring(p); return p == "" or self.v:lower():sub(-#p) == p:lower() end
+function FS:ToUpper() return FString(self.v:upper()) end; function FS:ToLower() return FString(self.v:lower()) end
+function FS:Append(p) self.v = self.v .. tostring(p) end; function FS:Clear() self.v = "" end
 function FString(s) return setmetatable({ v = tostring(s) }, FS) end
 reg["mh.fstring"] = FString
 local rawtype = type
@@ -109,11 +113,32 @@ local frames = {}
 function ExecuteInGameThreadAfterFrames(n, f) local h = nexth; nexth = h + 1; frames[h] = { n = n, f = f }; return h end
 function LoopInGameThreadAfterFrames(n, f) local h = nexth; nexth = h + 1; frames[h] = { n = n, k = n, f = f }; return h end
 function MakeActionHandle() local h = nexth; nexth = h + 1; return h end
+function ClearAllDelayedActions() for h in pairs(timers) do timers[h] = nil end; for h in pairs(frames) do frames[h] = nil end end
 function CancelDelayedAction(h) local had = timers[h] or frames[h]; timers[h] = nil; frames[h] = nil; return had ~= nil end
 ClearDelayedAction = CancelDelayedAction
 function IsValidDelayedActionHandle(h) return timers[h] ~= nil or frames[h] ~= nil end
 IsDelayedActionActive = IsValidDelayedActionHandle
 function IsInGameThread() return true end
+EngineTickAvailable, ProcessEventAvailable = true, true
+-- the console a PC player types in doesn't exist here; a mod that offers commands goes on without them
+local cmds, told = {}, false
+function RegisterConsoleCommandHandler(n, f) cmds[tostring(n):lower()] = f; if not told then told = true; mh.log("a mod has typed commands (" .. tostring(n) .. "). The PS5 has nowhere to type them") end end
+RegisterConsoleCommandGlobalHandler = RegisterConsoleCommandHandler
+for _, n in ipairs { "RegisterProcessConsoleExecPreHook", "RegisterProcessConsoleExecPostHook", "RegisterULocalPlayerExecPreHook", "RegisterULocalPlayerExecPostHook", "RegisterCallFunctionByNameWithArgumentsPreHook", "RegisterCallFunctionByNameWithArgumentsPostHook" } do if _G[n] == nil then _G[n] = function() end end end
+for _, n in ipairs { "RestartMod", "RestartCurrentMod", "UninstallMod", "UninstallCurrentMod" } do _G[n] = function() mh.log(n .. " isn't done while the game runs; restart the game instead") end end
+local tid = setmetatable({}, { __index = { ToString = function() return "1" end }, __tostring = function() return "1" end })
+function GetGameThreadId() return tid end; GetCurrentThreadId, GetMainModThreadId, GetAsyncThreadId = GetGameThreadId, GetGameThreadId, GetGameThreadId
+function IsInMainModThread() return true end; function IsInAsyncThread() return false end
+-- a paused one keeps the time it had left
+local function left(x) return x.hold or x.at and x.at - now() or 0 end
+function PauseDelayedAction(h) local x = timers[h]; if not x or x.hold then return false end; x.hold, x.at = math.max(0, x.at - now()), math.huge; return true end
+function UnpauseDelayedAction(h) local x = timers[h]; if not x or not x.hold then return false end; x.at, x.hold = now() + x.hold, nil; return true end
+function ResetDelayedActionTimer(h) local x = timers[h]; if not x then return false end; if x.hold then x.hold = x.ms else x.at = now() + x.ms end; return true end
+function SetDelayedActionTimer(h, ms) local x = timers[h]; if not x then return false end; x.ms = ms / 1000; return ResetDelayedActionTimer(h) end
+function IsDelayedActionPaused(h) local x = timers[h]; return x ~= nil and x.hold ~= nil end
+function GetDelayedActionRate(h) local x = timers[h]; return x and math.floor(x.ms * 1000 + .5) or -1 end
+function GetDelayedActionTimeRemaining(h) local x = timers[h]; return x and math.max(0, math.floor(left(x) * 1000 + .5)) or -1 end
+function GetDelayedActionTimeElapsed(h) local x = timers[h]; return x and math.max(0, math.floor((x.ms - left(x)) * 1000 + .5)) or -1 end
 EGameThreadMethod = { EngineTick = 0, ProcessEvent = 1 }
 
 -- objects -------------------------------------------------------------------
@@ -140,6 +165,17 @@ function U:GetLevel()
   while o:IsValid() do if o:GetClass():GetFName():ToString() == "Level" then return o end; o = o:GetOuter() end
   return CreateInvalidObject()
 end
+-- enums, classes and data tables
+function U:ForEachName(f) for _, e in ipairs(self:mh_enum()) do if f(e[1], e[2]) == true then return end end end
+function U:GetNameByValue(v) for _, e in ipairs(self:mh_enum()) do if e[2] == v then return e[1] end end; return FName("None") end
+function U:GetEnumNameByIndex(i) local e = self:mh_enum()[i + 1]; if e then return e[1], e[2] end; return FName("None"), -1 end
+function U:IsChildOf(c) local a, o = c:GetAddress(), self; while o and o:IsValid() do if o:GetAddress() == a then return true end; o = o:GetSuperStruct() end; return false end
+function U:GetRowStruct() return self.RowStruct end
+function U:FindRow(n) return self:mh_rows(rawtype(n) == "string" and n or n:ToString()) end
+function U:ForEachRow(f) for _, r in ipairs(self:mh_rows()) do if f(r[1], r[2]) == true then return end end end
+function U:GetRowNames() local l = {}; for i, r in ipairs(self:mh_rows()) do l[i] = r[1] end; return l end
+function U:GetRowMap() local l = {}; for _, r in ipairs(self:mh_rows()) do l[r[1]] = r[2] end; return l end
+function U:GetAllRows() local l = {}; for i, r in ipairs(self:mh_rows()) do l[i] = { Name = r[1], Data = r[2] } end; return l end
 function U:CallFunction(f, ...) return f(self, ...) end
 function U:Reflection() local s = self; return { GetProperty = function(_, n) return s:GetProperty(n) end } end
 function U:ProcessConsoleExec(cmd) lib("KismetSystemLibrary"):ExecuteConsoleCommand(self, tostring(cmd), nil); return true end

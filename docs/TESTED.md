@@ -69,6 +69,44 @@ Real open-source script mods, run through MADHOUSE's installer and compared with
 | MECCHA CHAMELEON | [Field of view](https://github.com/TakoKylo/MecchaChameleon-FOVControl) | |
 | Several | [UE4SS Bakery](https://github.com/CookiePLMonster/UE4SS-Bakery) | |
 | Several | [HDR scripts](https://github.com/marat569/HDRUE4SS) | Made for Windows graphics. Use the console's HDR |
+| Clair Obscur: Expedition 33 | [Parry timing circle](https://github.com/streeg/Riposte) | New in 0.9.15 |
+| Clair Obscur: Expedition 33 | [Skip intro](https://github.com/evilbananas/Expedition33-SkipIntro) | New in 0.9.15 |
+| Clair Obscur: Expedition 33 | [PS5 button pictures](https://github.com/evilbananas/Expedition33-ControllerIconSwap) | New in 0.9.15 |
+| Clair Obscur: Expedition 33 | [Weapon fix](https://github.com/Reagent0/SiresoFixMod) | New in 0.9.15 |
+| Clair Obscur: Expedition 33 | [Overcharge skill](https://github.com/AmethystTower/OverchargeReimagined) | New in 0.9.15 |
+| Silent Hill 2 | [Collectible map](https://github.com/cheria18/SH2InteractiveMap) | New in 0.9.15 |
+| Silent Hill f | [Panel. Its PC program is left out](https://github.com/Lumin0usX/SHf-Nuvelmanager) | New in 0.9.15 |
+| S.T.A.L.K.E.R. 2 | [Cheat menu. Its memory patches need a PC program](https://github.com/Jackzxy123/stalker2-CheatMenu) | New in 0.9.15 |
+| Lies of P | [Wider perfect parry](https://github.com/Gharantes/lies-of-p-perfect-parry-extender) | New in 0.9.15 |
+| Lies of P | [Boss access](https://github.com/mattdavida/LiesofP-UltimateAccess) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Endless stamina](https://github.com/KintaroModding/dawnwalker_infinitestamina_ue4ss) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Carry weight](https://github.com/archibald-carrion/Dawnwalker-Carry-Weight-Mod) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Shadowstep](https://github.com/Fitchers/Unlimited-Shadowstep-Dawnwalker) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Target lock](https://github.com/Fitchers/TrueTargetLock) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Quick-time events](https://github.com/poke900310-lgtm/AutoQTE) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Easier parry](https://github.com/my-mods/Easier-Parry-and-Dodge-While-Blocking) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Next quest step](https://github.com/RaPoZaUm/NextStep) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Map markers](https://github.com/Miabeyefendi/ValeSangora-InGameMap) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Autosave](https://github.com/lucashort7/tbdw-autosave) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Several small ones](https://github.com/penicius-code/blood-of-dawnwalker-mods) | New in 0.9.15 |
+| The Blood of Dawnwalker | [Vampiric urges](https://github.com/KarolinaSerpatowska/Mod-Dangerous-Vampiric-Urges) | New in 0.9.15 |
+| Mortal Shell II | [Minimap, codex, checklist](https://github.com/KalilaViolette/mortalshell2-mods) | New in 0.9.15 |
+| Wuchang: Fallen Feathers | [Auto parry and dodge](https://github.com/ngodn/wuchangff) | New in 0.9.15 |
+| Star Wars Jedi: Fallen Order | [Mod menu](https://github.com/NyikoPack/VaderPack) | New in 0.9.15 |
+| Remnant II | [Cheats](https://github.com/mattdavida/CheatMod-for-Remnant-2) | New in 0.9.15 |
+| Ready or Not | [Recoil](https://github.com/AXC000001/RoN-Black-Recoil) | New in 0.9.15 |
+| Ready or Not | [Sight adjustment](https://github.com/xtd1145/ReadyOrNot-MilZero) | New in 0.9.15 |
+| Ready or Not | [Objective panel](https://github.com/Nokama0/ReadyOrNot-MissionObjectiveCounter) | New in 0.9.15 |
+| Ready or Not | [Team autopilot](https://github.com/SDCOM-0415/RON_SWAT-Autopilot) | New in 0.9.15 |
+| Stellar Blade | [Play as others](https://github.com/Warexpor/stellar-blade-play-as) | New in 0.9.15 |
+| Stellar Blade | [Photo mode camera](https://github.com/lunastera/SBPhotoModeCutsceneFreecam) | New in 0.9.15 |
+| Stellar Blade | [Collectible pins](https://github.com/ldallacqua/stellar-blade-collectiblepins) | New in 0.9.15 |
+| Stellar Blade | [Companions](https://github.com/LingYi-Liang/StellarBladeCompanions) | New in 0.9.15 |
+| Palworld | [Base logistics](https://github.com/tsk-yagi/EnhancedBaseLogistics) | New in 0.9.15 |
+| Hogwarts Legacy | [Chest finder](https://github.com/Siriys000/CCF-UE4SS) | New in 0.9.15 |
+| Hogwarts Legacy | [Spell unlocker](https://github.com/liufangrui1105/HogwartsLegacy-SpellUnlocker) | New in 0.9.15 |
+| Tony Hawk's Pro Skater 3 + 4 | [HORSE start spots](https://github.com/maxvantage/thps-horse) | New in 0.9.15 |
+| Sifu | [Co-op. Needs a PC program](https://github.com/mashburnn/tailcoop) | New in 0.9.15 |
 
 Not every game in this list is on the PS5. They're here because they show what the script engine can take.
 

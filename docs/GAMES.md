@@ -43,6 +43,8 @@ What fits: Lua scripts (UE4SS), `.pak` `.ucas` `.utoc` mods, graphics tweaks. Sc
 | Lords of the Fallen | 🟡 | A gameplay `.pak`, offline |
 | Wuchang: Fallen Feathers | 🟢 | A Lua script |
 | Little Nightmares III | 🟢 | A Lua script |
+| Silent Hill: Townfall | 🟢 | A Lua script |
+| Tony Hawk's Pro Skater 3 + 4 | 🟡 | A Lua script, offline |
 | Mortal Shell II | 🟢 | A Lua script |
 | The Blood of Dawnwalker | 🟢 | A Lua script |
 | Pacific Drive | 🟢 | A Lua script |
@@ -50,6 +52,7 @@ What fits: Lua scripts (UE4SS), `.pak` `.ucas` `.utoc` mods, graphics tweaks. Sc
 | The Ascent | 🟢 | The first person Lua mod |
 | Grounded | 🟢 | A Lua script |
 | Abiotic Factor | 🟢 | A Lua script |
+| Subnautica 2 | 🔴 | Not on the PS5 yet. Its Lua mods pass here, for when it is |
 | Satisfactory | 🔴 | Its mod loader is a C++ plugin |
 | Ready or Not | 🟡 | A `.pak`, alone |
 | Days Gone Remastered | 🟡 | A `.pak` that changes numbers |
