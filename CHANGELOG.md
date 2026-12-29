@@ -6,6 +6,20 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.7.0 beta (December 28, 2026)
+
+**Added**
+- A new 4K picture behind the MADHOUSE icon on the PS5 home screen. If it doesn't show, restart the console once.
+- An intro when the app opens, with the house from the icon and a spinning revolver cylinder.
+- Sounds: a click as you move, a cylinder spin when you change pages, a revolver shot when you choose something. All made for MADHOUSE.
+- A new moving Home page and smoother page changes.
+- **Sounds** and **Movement** switches in Settings.
+
+**Fixed**
+- **Play** ended in a "can't start" message. MADHOUSE's page runs in the console's browser, which could still have the screen. It is closed first now. If another game is open, MADHOUSE asks before closing it.
+
+Not confirmed on a real PS5 yet.
+
 ## 0.6.9 beta (December 28, 2026)
 
 **Fixed**

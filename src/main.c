@@ -6,7 +6,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.9"
+#define MH_VERSION "0.7.0"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -21,7 +21,9 @@ static int fetchp(const char *url, const char *post, sb *mem, const char *file, 
 }
 static int fetch(const char *url, sb *mem, const char *file, double want, char *err, size_t en) { return fetchp(url, 0, mem, file, want, err, en); }
 static void tile_register(void) { printf("[TILE] registered\n"); }
-static int launch(const char *id) { printf("[LAUNCH] %s\n", id); return 0; }
+static int big_app(char *tid) { char *t = slurp(ROOTFS "/bigapp", 40, 0); *tid = 0; if (t) sscanf(t, "%15s", tid); int r = t && *tid ? 77 : 0; free(t); return r; }
+static int close_app(int id) { printf("[KILL] %d\n", id); unlink(ROOTFS "/bigapp"); return 0; }
+static int launch(const char *id) { printf("[LAUNCH] %s\n", id); fflush(stdout); spit(ROOTFS "/bigapp", id, strlen(id)); return 0; }
 static void console_init(void) {}
 #else
 #include <ps5/kernel.h>
@@ -76,16 +78,32 @@ static void tile_register(void) {                 /* 14.xx may only offer Instal
   }
   pthread_mutex_unlock(&KL); printf("madhouse: tile 0x%x\n", rc); if (rc && (uint32_t)rc != 0x80990002u) note("MADHOUSE is running, but its icon couldn't be added (0x%x)", rc);
 }
-static int launch(const char *id) {
-  int (*fn)(const char *, const char **, void *) = sym("sceSystemServiceLaunchApp"), (*fg)(uint32_t *) = sym("sceUserServiceGetForegroundUser"); uint32_t p[8] = { sizeof p, 0 }; if (!fn) return -1; if (fg) fg(&p[1]); return fn(id, 0, p) < 0 ? -1 : 0;
+typedef struct { uint32_t size, user, opt; uint64_t crash; uint32_t check; } launch_t;
+int sceUserServiceGetForegroundUser(uint32_t *); int sceSystemServiceGetAppIdOfRunningBigApp(void); int sceSystemServiceKillApp(int, int, int, int); int sceSystemServiceLaunchApp(const char *, const char **, launch_t *); int sceKernelGetAppInfo(pid_t, void *);
+/* what has the screen: a game, or the browser this page is open in. 0 when nothing has */
+static int big_app(char *tid) {
+  *tid = 0; int id = sceSystemServiceGetAppIdOfRunningBigApp(); if (id <= 0) return 0; int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0 }; size_t z = 0; if (sysctl(mib, 4, 0, &z, 0, 0)) return id; z += 1 << 16; uint8_t *b = malloc(z); if (!b) return id; if (sysctl(mib, 4, b, &z, 0, 0)) { free(b); return id; }
+  for (uint8_t *q = b; q + 76 <= b + z && !*tid;) { int k; memcpy(&k, q, 4); if (k < 76 || q + k > b + z) break; pid_t p; memcpy(&p, q + 72, 4); union { char c[256]; uint32_t id; } a; memset(&a, 0, sizeof a); if (!sceKernelGetAppInfo(p, &a) && a.id == (uint32_t)id) snprintf(tid, 16, "%.9s", a.c + 16); q += k; }
+  free(b); return id;
+}
+static int close_app(int id) { return sceSystemServiceKillApp(id, -1, 0, 0); }
+static int launch(const char *id) {                /* the new app's number, or a negative error */
+  launch_t c; memset(&c, 0, sizeof c); c.size = sizeof c; const char *av[1] = { 0 }; uint32_t u = 0; int have = !sceUserServiceGetForegroundUser(&u) && u && u != 0xFFFFFFFFu; c.user = u; return sceSystemServiceLaunchApp(id, av, have ? &c : 0);
 }
 static void console_init(void) { pthread_mutexattr_t a; pthread_mutexattr_init(&a); pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE); pthread_mutex_init(&KL, &a); sceUserServiceInitialize(0); net_init(); }
 #endif
+#include <lzma.h>
+#define TILEV HOME "/tile3"                      /* changes when the home screen has something new to pick up */
 static void tile(void) {
   static const char J[] = "{\"applicationCategoryType\":66048,\"titleId\":\"" TILE "\",\"deeplinkUri\":\"http://127.0.0.1:6660/\",\"localizedParameters\":{\"defaultLanguage\":\"en-US\",\"en-US\":{\"titleName\":\"MADHOUSE\"}}}";
-  const char *d = ROOTFS "/user/app/" TILE "/sce_sys", *m = ROOTFS "/user/appmeta/" TILE; char p[P]; int have = isfile(ROOTFS "/user/appmeta/" TILE "/icon0.png") && isfile(HOME "/tile2");
-  const char *D[] = { d, m }; for (int i = 0; i < 2; i++) { mkdirs(D[i]); snprintf(p, sizeof p, "%s/icon0.png", D[i]); spit(p, a_icon_png, icon_png_len); snprintf(p, sizeof p, "%s/param.json", D[i]); spit(p, J, sizeof J - 1); }
-  if (!have) { tile_register(); spit(HOME "/tile2", "1", 1); }
+  const char *d = ROOTFS "/user/app/" TILE "/sce_sys", *m = ROOTFS "/user/appmeta/" TILE; char p[P]; int have = isfile(ROOTFS "/user/appmeta/" TILE "/icon0.png") && isfile(TILEV);
+  uint8_t *pic = 0; size_t pn = 3840 * 2160 + 148, in = 0, out = 0; uint64_t lim = 256u << 20; struct stat st;
+  const char *D[] = { d, m }; for (int i = 0; i < 2; i++) { mkdirs(D[i]); snprintf(p, sizeof p, "%s/icon0.png", D[i]); spit(p, a_icon_png, icon_png_len); snprintf(p, sizeof p, "%s/param.json", D[i]); spit(p, J, sizeof J - 1);
+    for (int k = 0; k < 2; k++) {                  /* pic0: behind the icon on the home screen. pic1: while it opens */
+      snprintf(p, sizeof p, "%s/pic%d.dds", D[i], k); if (have && !stat(p, &st) && (size_t)st.st_size == pn) continue;
+      if (!pic) { pic = malloc(pn); if (!pic || lzma_stream_buffer_decode(&lim, 0, 0, a_pic0, &in, pic0_len, pic, &out, pn) != LZMA_OK || out != pn) { printf("madhouse: no background\n"); free(pic); pic = 0; break; } }
+      spit(p, pic, pn); } }
+  free(pic); if (!have) { tile_register(); unlink(HOME "/tile2"); spit(TILEV, "1", 1); }
 }
 
 /* ---------------- one worker, one job at a time ---------------- */
@@ -389,6 +407,15 @@ static void w_cover(int s, const char *tid) {            /* the player's own cov
     const char *t = n > 12 && !memcmp(b, "\x89PNG", 4) ? "image/png" : n > 12 && !memcmp(b, "\xFF\xD8\xFF", 3) ? "image/jpeg" : n > 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4) ? "image/webp" : 0; if (t) { reply(s, 200, t, b, n); free(b); return; } free(b); }
   text(s, 404, "no");
 }
+/* Start a game. This page runs in the console's browser, which can hold the screen, so whatever has it is closed first;
+ * asking for a second one while it's still there only gets the PS5's "can't start" message. */
+typedef struct { char tid[16], name[200]; } play_t;
+static void *play_go(void *u) {
+  static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; play_t a = *(play_t *)u; free(u); if (pthread_mutex_trylock(&one)) return 0; usleep(700000);   /* let the page show its answer */
+  char run[16]; int id = big_app(run), r = -1; if (id > 0 && strcmp(run, a.tid)) { int k = close_app(id); printf("madhouse: closed %s (0x%x)\n", *run ? run : "?", k); for (int i = 0; i < 40 && big_app(run) == id; i++) usleep(200000); usleep(800000); }
+  for (int i = 0; i < 2; i++) { r = launch(a.tid); printf("madhouse: start %s: 0x%x\n", a.tid, r); if (r >= 0) break; sleep(2); if (big_app(run) > 0 && !strcmp(run, a.tid)) { r = 0; break; } }
+  if (r < 0) note("MADHOUSE couldn't start %s (0x%x). Start it from the home screen.", a.name, r); pthread_mutex_unlock(&one); return 0;
+}
 static void part_link(int s);
 static void *client(void *u) {
   int s = (int)(intptr_t)u; struct timeval tv = { 30, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
@@ -399,12 +426,13 @@ static void *client(void *u) {
     if (!strcmp(m, "GET")) {
       if (!strcmp(t, "/")) reply(s, 200, "text/html; charset=utf-8", a_page_html, page_html_len); else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strcmp(t, "/a/font.woff2")) reply(s, 200, "font/woff2", a_font, font_len);
       else if (!strcmp(t, "/a/hero.jpg")) reply(s, 200, "image/jpeg", a_hero, hero_len); else if (!strcmp(t, "/a/card1.jpg")) reply(s, 200, "image/jpeg", a_card1, card1_len); else if (!strcmp(t, "/a/card2.jpg")) reply(s, 200, "image/jpeg", a_card2, card2_len); else if (!strcmp(t, "/a/cover.jpg")) reply(s, 200, "image/jpeg", a_cover, cover_len);
+      else if (!strcmp(t, "/a/home.jpg")) reply(s, 200, "image/jpeg", a_home, home_len); else if (!strcmp(t, "/a/cut.png")) reply(s, 200, "image/png", a_cut, cut_len); else if (!strcmp(t, "/a/tick.wav")) reply(s, 200, "audio/wav", a_tick, tick_len); else if (!strcmp(t, "/a/spin.wav")) reply(s, 200, "audio/wav", a_spin, spin_len); else if (!strcmp(t, "/a/shot.wav")) reply(s, 200, "audio/wav", a_shot, shot_len); else if (!strcmp(t, "/a/open.wav")) reply(s, 200, "audio/wav", a_open, open_len);
       else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s); else if (!known) text(s, 404, "no");
       else if (!strcmp(t, "/game")) w_game(s, tid); else if (!strcmp(t, "/list")) w_list(s, &g); else if (!strcmp(t, "/find")) { char pg[8]; qarg(q, "q", nm, sizeof nm); qarg(q, "page", pg, sizeof pg); { char si[12]; qarg(q, "site", si, sizeof si); if (!strcmp(si, "nexus")) w_nexus(s, &g, nm, atoi(pg)); else w_find(s, &g, nm, atoi(pg)); } } else if (!strcmp(t, "/files")) { qarg(q, "id", nm, sizeof nm); w_files(s, nm); } else text(s, 404, "no");
       goto out; }
     if (strcmp(m, "POST") || !ours) { text(s, 403, "no"); goto out; }   /* other websites can't add that header */
     if (!strcmp(t, "/quit")) { text(s, 200, "ok"); running = 0; shutdown(lfd, SHUT_RDWR); close(lfd); goto out; }
-    if (!strcmp(t, "/tile")) { unlink(HOME "/tile2"); tile(); text(s, 200, "ok"); goto out; }
+    if (!strcmp(t, "/tile")) { unlink(TILEV); tile(); text(s, 200, "ok"); goto out; }
     jobt j; memset(&j, 0, sizeof j); if (!strcmp(t, "/scan")) { strcpy(j.act, "scan"); push(j); text(s, 200, "ok"); goto out; } if (!known) { text(s, 404, "no"); goto out; } strcpy(j.tid, tid);
     if (!strcmp(t, "/upload") || !strcmp(t, "/import")) {
       int im = t[1] == 'i'; qarg(q, "name", nm, sizeof nm); char *c = strrchr(nm, '/'); if (c) memmove(nm, c + 1, strlen(c)); if (im) strcpy(nm, "list.json"); if (!nm[0] || nm[0] == '.' || want <= 0 || (im && want > 1e6)) { text(s, 400, "Nothing to upload"); goto out; } if (want / 1e9 + 1 > freegb(HOME)) { text(s, 507, "Not enough free space on the PS5"); goto out; }
@@ -421,7 +449,9 @@ static void *client(void *u) {
     else if (!strcmp(t, "/display")) { char k2[16], v2[16]; qarg(q, "k", k2, sizeof k2); qarg(q, "v", v2, sizeof v2); int i = dk(k2); if (!g.ps5 || (*k2 && i < 0) || (*v2 && (i < 0 || !in(v2, DK[i].ok) || strchr(v2, '|')))) { text(s, 400, "That can't be set"); goto out; } strcpy(j.act, "display"); snprintf(j.a, sizeof j.a, "%s", k2); snprintf(j.name, sizeof j.name, "%s", v2); }
     else if (!strcmp(t, "/auto")) { char v2[4], p2[P]; qarg(q, "v", v2, sizeof v2); snprintf(p2, sizeof p2, UEDIR "/%s", tid); mkdirs(p2); chmod(p2, 0777); snprintf(p2, sizeof p2, UEDIR "/%s/auto", tid); int bad = *v2 == '1' ? spit(p2, "1", 1) : (unlink(p2), isfile(p2)); if (*v2 == '1') chmod(p2, 0666); text(s, bad ? 500 : 200, "ok"); goto out; }
     else if (!strcmp(t, "/unlock")) { char p2[P]; snprintf(p2, sizeof p2, UEDIR "/%s", tid); mkdirs(p2); chmod(p2, 0777); snprintf(p2, sizeof p2, UEDIR "/%s/unlocked", tid); spit(p2, "1", 1); snprintf(p2, sizeof p2, UEDIR "/%s/locked", tid); unlink(p2); text(s, 200, "ok"); goto out; }
-    else if (!strcmp(t, "/play")) { text(s, launch(tid) ? 500 : 200, "ok"); goto out; }
+    else if (!strcmp(t, "/play")) {
+      char run[16], fo[4], m2[300]; qarg(q, "force", fo, sizeof fo); big_app(run); game o; if ((!strncmp(run, "PPSA", 4) || !strncmp(run, "CUSA", 4)) && strcmp(run, tid) && !*fo) { snprintf(m2, sizeof m2, "open:%.250s", getgame(run, &o) ? o.name : "Another game"); text(s, 409, m2); goto out; }
+      text(s, 200, "ok"); play_t *a = malloc(sizeof *a); if (a) { snprintf(a->tid, sizeof a->tid, "%s", tid); snprintf(a->name, sizeof a->name, "%s", g.name); pthread_t th; if (pthread_create(&th, 0, play_go, a)) free(a); else pthread_detach(th); } goto out; }
     else if (in(t + 1, "learn|stock|wipe|roll|good|bad|resume")) snprintf(j.act, sizeof j.act, "%s", t + 1); else { text(s, 404, "no"); goto out; }
     push(j); text(s, 200, "ok"); }
 out: free(b); shutdown(s, SHUT_WR); { char x[512]; struct timeval z = { 1, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &z, sizeof z); for (int i = 0; i < 64 && recv(s, x, sizeof x, 0) > 0; i++); } close(s); return 0;

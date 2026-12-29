@@ -8,7 +8,7 @@ W := -Wall -Wno-misleading-indentation -Wno-format-truncation
 madhouse.elf: main.c core.h scripts.h start.h roots.h util.h assets.h ue/uefind.c ue/fx.c
 	$(CC) -O2 $(W) -I$(DEP)/ps5/include -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/ps5/lib -larchive -llzma -lz -lSceUserService -lSceSystemService -lSceHttp -lSceSsl -lSceNet -lSceAppInstUtil -lpthread
 	$(STRIP) $@
-assets.h: index.src.html icon0.png embed.py word.py hero.jpg card1.jpg card2.jpg cover.jpg font.woff2 ue/madhouse-ue.elf
+assets.h: index.src.html icon0.png embed.py word.py hero.jpg card1.jpg card2.jpg cover.jpg home.jpg cut.png cyl.py tick.wav spin.wav shot.wav open.wav pic0.dds.xz font.woff2 ue/madhouse-ue.elf
 	python3 embed.py
 mock: main.c core.h scripts.h start.h roots.h util.h assets.h ue/uefind.c ue/fx.c
 	cc -D_GNU_SOURCE -DMOCK -DROOTFS='"/tmp/ps5"' -g -O1 -fsanitize=address,undefined $(W) -I$(DEP)/host/include -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/host/lib -larchive -llzma -lz -lm -lpthread
