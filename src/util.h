@@ -33,6 +33,29 @@
 #include <sys/vfs.h>
 #endif
 #define P 1024
+/* The console's own memory pool is small: one big file doesn't fit in it. Anything from 4 MB up gets pages of its own. */
+#ifndef BIG_
+#define BIG_ (4u << 20)
+#endif
+#include <sys/mman.h>
+#ifdef __linux__
+#include <malloc.h>
+#else
+#include <malloc_np.h>
+#endif
+static struct { void *p; size_t n; } big_[256]; static pthread_mutex_t big_l = PTHREAD_MUTEX_INITIALIZER;
+static size_t big_size(void *p, int take) { size_t n = 0; if (!p || ((uintptr_t)p & 4095)) return 0; pthread_mutex_lock(&big_l); for (int i = 0; i < 256; i++) if (big_[i].p == p) { n = big_[i].n; if (take) big_[i].p = 0; break; } pthread_mutex_unlock(&big_l); return n; }
+static void *big_new(size_t n) {
+  n = (n + 16383) & ~(size_t)16383; void *p = mmap(0, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); if (p == MAP_FAILED || !p) return 0; int k = -1; pthread_mutex_lock(&big_l); for (int i = 0; i < 256; i++) if (!big_[i].p) { big_[k = i].p = p; big_[i].n = n; break; } pthread_mutex_unlock(&big_l); if (k < 0) { munmap(p, n); return 0; } return p;
+}
+static void big_free(void *p) { size_t n = big_size(p, 1); if (n) munmap(p, n); else free(p); }
+static void *big_malloc(size_t n) { void *p = n >= BIG_ && n < (size_t)1 << 40 ? big_new(n) : 0; return p ? p : malloc(n); }
+static void *big_calloc(size_t a, size_t b) { if (b && a > (size_t)-1 / b) return 0; void *p = a * b >= BIG_ && a * b < (size_t)1 << 40 ? big_new(a * b) : 0; return p ? p : calloc(a, b); }
+static void *big_realloc(void *p, size_t n) { size_t o = big_size(p, 0); if (!o && n < BIG_) return realloc(p, n); if (o && n && n <= o && n > o / 4) return p; if (!o && p) o = malloc_usable_size(p); void *q = big_malloc(n); if (!q) return 0; if (p) { memcpy(q, p, o < n ? o : n); big_free(p); } return q; }
+#define malloc big_malloc
+#define calloc big_calloc
+#define realloc big_realloc
+#define free big_free
 typedef struct { char *s; size_t n, cap; } sb;
 static void sbn(sb *b, const char *s, size_t n) {
   if (b->n + n + 1 > b->cap) { size_t c = (b->n + n + 1) * 2 + 256; char *q = realloc(b->s, c); if (!q) return; b->s = q; b->cap = c; }

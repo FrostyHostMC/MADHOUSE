@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.16_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.17_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,12 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.16
+## What's new in 0.9.17
+
+- **Marvel's Spider-Man 2:** fixes for "Couldn't read this game's index". If it still can't be read, MADHOUSE now says exactly why.
+- **ReShade presets with Lightroom and FilmicPass** work now. FXAA, SMAA and Deband no longer count as missing.
+
+## What was new in 0.9.16
 
 - **Dismemberment IV on the GTA IV port needs fewer shots**, also with a pistol. 0.9.15 and before asked for so many that it looked broken.
 - **More Lua mods can run.** The script engine now has data tables, enum names and typed commands, among others. About 50 more real mods were [checked on a PC](docs/TESTED.md#checked-on-a-pc).

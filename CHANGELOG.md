@@ -8,6 +8,19 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.17 beta (December 29, 2026)
+
+**Fixed**
+- Marvel's Spider-Man 2 mods said "Couldn't read this game's index". The index is over 50 MB, which may not fit in the memory a console app gets, so big files now get memory of their own. A copy of the index is also kept for when the game's files aren't open.
+- If the index still can't be read, the mod's page says why.
+
+**Added**
+- ReShade: FilmicPass, with the same results as on PC, and Lightroom, which is MADHOUSE's own version and looks close, not identical.
+- ReShade: FXAA, SMAA and Deband are skipped instead of counting as missing. They only smooth the picture.
+- Save a sample now includes how a game's index is built.
+
+Tested on a PC, not on a PS5 yet.
+
 ## 0.9.16 beta (December 29, 2026)
 
 **Fixed**

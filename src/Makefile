@@ -11,7 +11,7 @@ madhouse.elf: main.c sound.h win.h winmod.h imgv3.h core.h arc.h merge.h fit.h i
 assets.h: index.src.html keysay.js style.css icon0.png embed.py word.py hero.png home_b.png home_f.png cover_b.png cover_f.png cyl.png cut.png tick.wav spin.wav shot.wav open.wav pic0.dds.xz pic1.dds.xz font.woff2 head.woff2 ue/madhouse-ue.elf ue/gta4.dll.xz main.c
 	python3 embed.py
 mock: main.c sound.h win.h winmod.h imgv3.h core.h arc.h merge.h fit.h ins.h ffix.h side.h zdir.h sample.h dll.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
-	cc -D_GNU_SOURCE -DMOCK -DROOTFS='"/tmp/ps5"' -g -O1 -fsanitize=address,undefined $(W) -I$(DEP)/host/include -DMBEDTLS_CONFIG_FILE='"tls_config.h"' -I. -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/host/lib -larchive -llzma -lz -lmbedtls -lmbedx509 -lmbedcrypto -lm -lpthread
+	cc -D_GNU_SOURCE -DMOCK $(XT) -DROOTFS='"/tmp/ps5"' -g -O1 -fsanitize=address,undefined $(W) -I$(DEP)/host/include -DMBEDTLS_CONFIG_FILE='"tls_config.h"' -I. -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/host/lib -larchive -llzma -lz -lmbedtls -lmbedx509 -lmbedcrypto -lm -lpthread
 UE := ue/ue_ps5.c ue/box.c ue/engine.c ue/gfx.c ue/fx.c ue/uefind.c ue/thunks.S
 ue/prelude_gen.c: ue/cs/stand/dismember.lua ue/cs/stand/dismember_config.lua ue/cs/stand/fusionfix.lua ue/cs/gta4.lua ue/cs/gta4_sigs.txt ue/cs/gta4_other.txt ue/prelude.lua ue/cs/cil.lua ue/cs/bcl.lua ue/cs/unity.lua ue/cs/loaders.lua ue/gen.py
 	python3 ue/gen.py $@ prelude=ue/prelude.lua cil=ue/cs/cil.lua bcl=ue/cs/bcl.lua unity=ue/cs/unity.lua loaders=ue/cs/loaders.lua gta4=ue/cs/gta4.lua gta4s=ue/cs/gta4_sigs.txt gta4o=ue/cs/gta4_other.txt sdis=ue/cs/stand/dismember.lua sdisc=ue/cs/stand/dismember_config.lua sff=ue/cs/stand/fusionfix.lua

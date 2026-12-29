@@ -1,8 +1,9 @@
 {
- "version": "0.9.16",
- "sha256": "9b81dadd34b30fe05ded5e3d960ee60cbe778cf1a9c9eae1d5778e9650f0ad99",
- "size": 4523736,
+ "version": "0.9.17",
+ "sha256": "13eee80e757f1c0665219892f1d95485f7846b349a77e29c8a3cbbee5fb87bcb",
+ "size": 4589272,
  "notes": [
-  "Dismemberment IV on the GTA IV port needs fewer shots"
+  "Spider-Man 2: fixes for the index that couldn't be read",
+  "ReShade: Lightroom and FilmicPass"
  ]
 }

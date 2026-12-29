@@ -221,12 +221,12 @@ static void tree_close(const game *g, int mounted) {
   (void)g; (void)mounted;
 #endif
 }
-static void arcs_index(gmap *m, const char *root, const char *id);
+static void arcs_index(gmap *m, const char *root, const char *id); static int ins_toc(gmap *m);
 static int learn(game *g) {
   char root[P]; int mounted = tree_open(g, root);
   int rc = -1;
   if (root[0]) { char app[P]; find_app(g, app); int win = 0; if (app[0]) { side_learn(g->id, app); win_learn(g->id); if ((win = win_get(g->id, root))) strcpy(app, root); else { strcpy(root, app); side_view(g->id, root); } } else if (!(win = win_get(g->id, app))) strcpy(app, root);
-    ixc c = { map_new(), g->name, 0 }; wix wx = { ix_file, &c, app }; win_jr[0] = 0; walk(app, "", 0, win ? win_ix : ix_file, win ? (void *)&wx : &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); if (win) strcpy(c.m->engine, "Windows"); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+    ixc c = { map_new(), g->name, 0 }; wix wx = { ix_file, &c, app }; win_jr[0] = 0; walk(app, "", 0, win ? win_ix : ix_file, win ? (void *)&wx : &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); if (win) strcpy(c.m->engine, "Windows"); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { int k = ins_toc(c.m); char a[P], q[P]; snprintf(q, sizeof q, HOME "/index/%s.toc", g->id); if (k >= 0) { snprintf(a, sizeof a, "%s/" WKEEP "/keep/%.500s", root, c.m->e[k].path); if (!isfile(a)) snprintf(a, sizeof a, "%s/%.500s", root, c.m->e[k].path); copyfile(a, q); } else unlink(q); } { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
   tree_close(g, mounted); return rc;
 }
 
