@@ -1,9 +1,8 @@
 {
- "version": "0.9.13",
- "sha256": "ac9ef685a76ea26850657a22f29cc5527f7c6e36142fd1a7cdd7008be02df300",
+ "version": "0.9.14",
+ "sha256": "eb5ffec1d47a6f8cd83509c8d63a597d626c0b0a84b19f557916d05588fd898c",
  "size": 4523736,
  "notes": [
-  "Spider-Man 2 mods install: .stage, .suit and .modular",
-  "FusionFix and Dismemberment IV on the GTA IV port made from the Xbox 360 game"
+  "App sounds: the intro plays with the opening screen, and every button plays the click"
  ]
 }

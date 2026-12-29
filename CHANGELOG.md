@@ -8,6 +8,17 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.14 beta (December 29, 2026)
+
+**Fixed**
+- **App sounds were mostly silent on a PS5, except during an update.** If the sound output failed to open once, every later sound was lost. A short click could also be swallowed by an output that had just opened. The output is now opened before the opening screen appears, tried again if it fails, and kept open while MADHOUSE is on the screen. It closes when a game starts.
+- Clicks play as you press, at full volume, on every button.
+
+**Changed**
+- What the sound output did is part of Save a report.
+
+Tested on a PC, not on a PS5 yet.
+
 ## 0.9.13 beta (December 29, 2026)
 
 **Added**

@@ -59,7 +59,7 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 
 ## App sounds
 
-`sound.h` mixes the sounds and sends them to the PS5's main output. The output is closed after 20 seconds without a sound. A page open on another device plays its own.
+`sound.h` mixes the sounds and sends them to the PS5's main output. The output stays open, playing silence, while the page is on the screen, and closes before a game starts. A page that opens or comes back gets a new one. A page open on another device plays its own.
 
 ## Windows games run through Wine
 
