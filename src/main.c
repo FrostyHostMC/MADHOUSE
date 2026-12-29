@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.4"
+#define MH_VERSION "0.9.5"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -300,7 +300,7 @@ static void no_ips(char *t, size_t n) { for (size_t i = 0; t && i < n; i++) { if
 static int report_make(game *g) {
   char p[P], d[P]; mkdirs(HOME); struct archive *z = archive_write_new(); archive_write_set_format_zip(z); if (archive_write_open_filename(z, HOME "/report.zip.part") != ARCHIVE_OK) { archive_write_free(z); return -1; }
   sb b = { 0 }; sbf(&b, "MADHOUSE " MH_VERSION "\ngame %s %s\ngame version %s\nengine %s, %d files\n\nmods, first loaded first:\n", g->id, g->name, g->ver, g->engine, g->files); mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) sbf(&b, "%s %s (%d fit, %d try, %d can't) %s\n", ms[i].on ? "on " : "off", ms[i].name, ms[i].nok, ms[i].ntry, ms[i].nno, ms[i].option); free(ms); sm_put(z, "about.txt", b.s, b.n); free(b.s);   /* versions look like addresses, so this one stays as it is */
-  static const char *F[] = { "log.txt", "log-before.txt", "files/keys.txt", "files/stats.txt", "files/display.txt", "studied.txt", "start.txt" }; int nf = sizeof F / sizeof *F; snprintf(d, sizeof d, UEDIR "/%s", g->id); for (int i = 0; i <= nf; i++) { size_t k = 0; if (i < nf) snprintf(p, sizeof p, "%.1000s/%s", d, F[i]); else snprintf(p, sizeof p, UEDIR "/start.log"); char *t = slurp(p, 4 << 20, &k); if (t && k) { no_ips(t, k); sm_put(z, base(p), t, k); } free(t); }
+  static const char *F[] = { "log.txt", "log-before.txt", "files/keys.txt", "files/stats.txt", "files/display.txt", "studied.txt", "start.txt" }; int nf = sizeof F / sizeof *F; snprintf(d, sizeof d, UEDIR "/%s", g->id); for (int i = 0; i <= nf + 1; i++) { size_t k = 0; if (i > nf) snprintf(p, sizeof p, HOME "/page.txt"); else if (i < nf) snprintf(p, sizeof p, "%.1000s/%s", d, F[i]); else snprintf(p, sizeof p, UEDIR "/start.log"); char *t = slurp(p, 4 << 20, &k); if (t && k) { no_ips(t, k); sm_put(z, base(p), t, k); } free(t); }
   int bad = archive_write_close(z) != ARCHIVE_OK; archive_write_free(z); if (bad || rename(HOME "/report.zip.part", HOME "/report.zip")) return -1; chmod(HOME "/report.zip", 0666); return 0;
 }
 static void run_job(jobt *j) {
@@ -543,6 +543,8 @@ static void *client(void *u) {
       if (no && *no) { text(s, 409, no); goto out; } if (!no) { pthread_t th; if (pthread_create(&th, 0, up_go, 0)) up_stage(UP_FAIL, "The update didn't start."); else pthread_detach(th); } text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
+    if (!strcmp(t, "/note")) {                    /* a few words from the page, such as why a sound didn't play; they go in the report */
+      char w[160]; qarg(q, "t", w, sizeof w); for (char *c = w; *c; c++) if ((uint8_t)*c < 32 || (uint8_t)*c > 126) *c = ' '; size_t n = 0; char *o = slurp(HOME "/page.txt", 16384, &n); sb b = { 0 }; if (o && n < 8000) sbn(&b, o, n); free(o); sbf(&b, "%s %s\n", MH_VERSION, w); if (*w) spit(HOME "/page.txt", b.s, b.n); free(b.s); text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/tile")) { unlink(TILEV); tile(); text(s, 200, "ok"); goto out; }
     jobt j; memset(&j, 0, sizeof j); if (!strcmp(t, "/scan")) { strcpy(j.act, "scan"); push(j); text(s, 200, "ok"); goto out; } if (!known) { text(s, 404, "no"); goto out; } strcpy(j.tid, tid); if (!strcmp(t, "/sample")) { strcpy(j.act, "sample"); push(j); text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/upload") || !strcmp(t, "/import")) {

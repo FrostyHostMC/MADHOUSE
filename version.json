@@ -1,8 +1,10 @@
 {
- "version": "0.9.4",
- "sha256": "639aeeb649c655484d0ad479f16c8084a699762f430fa6c812265e06fdc00b56",
- "size": 3704304,
+ "version": "0.9.5",
+ "sha256": "3d61a97375d6d17a583a77c5c3feec3df76dc7b01790bc4cc756a3f753b839b1",
+ "size": 4097520,
  "notes": [
-  "Says before you play which Skyrim files the PS5 version can use"
+  "Script mods zipped without their folder work now",
+  "Sounds have a second way to play, with a test in Settings",
+  "Shuffled tips while you update"
  ]
 }

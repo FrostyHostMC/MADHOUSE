@@ -6,6 +6,22 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 - Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
 
+## 0.9.5 beta (December 29, 2026)
+
+**Fixed**
+- **Script mods zipped without their folder now work.** Some apps leave out the mod's own folder when they save a zip, so it opens straight on `Scripts/main.lua`. MADHOUSE said such a mod can't run. It now uses the mod's name as the folder. Mods you already added are judged again by themselves after this update.
+- **Sounds have a second way to play.** They were silent on a real PS5. If the first way gives nothing, MADHOUSE switches to the other by itself.
+
+**Added**
+- **Test**, next to Sounds in Settings. It plays a shot, asks if you heard it, and keeps the way that works.
+- **Tips on the update screen.** One set, shuffled, and none comes back until you've seen them all. You'll see them from the next update on.
+- What happened with sound goes in **Save a report**.
+
+**Confirmed on a real PS5** (firmware 14.42)
+- Updating from inside the app, from 0.9.2 to 0.9.3.
+
+The fixes in this version are tested on a PC, not on a PS5 yet.
+
 ## 0.9.4 beta (December 29, 2026)
 
 **Added**

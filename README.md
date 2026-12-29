@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.4_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.5_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [What works](#what-works-right-now) · [Tested games](docs/TESTED.md) · [Changelog](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -61,8 +61,9 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 | Uninstall and Back to original | 🧪 | |
 | Merging mods, OpenIV packages, FOMOD installers | 🧪 | |
 | Nexus Mods and GameBanana search, mod updates | 🧪 | |
-| Updating MADHOUSE from inside the app | ⚠️ | Failed where the DNS blocks GitHub. 0.9.2 goes around that, not confirmed yet |
+| Updating MADHOUSE from inside the app | ✅ | From 0.9.2 on, also where the DNS blocks GitHub |
 | Save a report | 🧪 | |
+| App sounds | ⚠️ | Silent on the console they were tried on. 0.9.5 has a second way to play them and a test in Settings |
 
 ### Mods, by type
 
@@ -176,6 +177,7 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | A game is missing | Press **Scan** in Settings. Only native PS5 games are listed |
 | The mod sites don't load | Check the PS5's internet and DNS. A DNS that blocks Sony may block other sites too |
 | The update says it can't reach the site | Your DNS blocks GitHub. From 0.9.2 MADHOUSE goes around that. On an older version, load the newest `madhouse.elf` once by hand |
+| The app has no sound | In **Settings**, press **Test** next to **Sounds**. It tries both ways and keeps the one you can hear |
 | A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 

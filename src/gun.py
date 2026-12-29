@@ -19,7 +19,8 @@ def room(x,dec,wet,n=.35,seed=3,lo=250,hi=5200):
     T=t(n); r=np.random.default_rng(seed); ir=bp(r.normal(0,1,len(T)),lo,hi)*np.exp(-T/dec); ir[:int(.004*SR)]=0; ir/=np.sqrt((ir**2).sum()); y=fftconvolve(np.concatenate([x,np.zeros(len(T))]),ir)[:len(x)+len(T)]; y*=wet; y[:len(x)]+=x; return y
 def fin(x,peak,fade=.02):
     n=int(fade*SR); x=x-x.mean(); x[-n:]*=np.linspace(1,0,n)**2; x[:12]*=np.linspace(0,1,12); return x/np.abs(x).max()*peak
-def save(f,x): w=wave.open(f,'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x*32767).astype('<i2').tobytes()); w.close(); print(f,len(x)/SR,'s',len(x)*2+44)
+def save(f,x):                       # 48 kHz stereo, the one kind every player takes
+    from scipy.signal import resample_poly; x=np.repeat(np.clip(resample_poly(x,3,2),-1,1),2); w=wave.open(f,'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes((x*32767).astype('<i2').tobytes()); w.close(); print(f,len(x)/SR,'s',len(x)*2+44)
 tick=fin(room(click(1.12,1),.012,.12,.05),.50,.015); save('tick.wav',tick)
 def spin(gaps,dur,seed=5):
     x=np.zeros(int(dur*SR)); at=0

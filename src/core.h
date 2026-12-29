@@ -436,7 +436,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     item *it = &p->v[i]; hit[i] = -1; char l[P], l2[P]; if (it->st == SKIP) continue; snprintf(l, sizeof l, "%s", PTH(it)); lower(l); platform_name(l, l2, sizeof l2, g->ps5);
     if (junk(l)) { it->st = SKIP; it->why = "Not part of the mod"; continue; }
     if (g->ps5) { int pk = pic_kind(p, root, it, unreal); if (pk) { it->conv = -1; if (pk == 5) { it->st = SKIP; it->why = "Part of ReShade for Windows; MADHOUSE draws the effects itself"; continue; } if (pk < 0) { it->st = NO; continue; } it->scr = pk; it->dst = strdup(pk == 3 ? "files/preset-mod.ini" : "files/cvars.txt"); it->st = TRY; continue; } }
-    if (unreal) { char sd[P]; int sk = scr_kind(p, it->src, sd, sizeof sd);
+    if (unreal) { char sd[P]; int sk = scr_kind(p, it->src, md->name, sd, sizeof sd);
       if (sk == 2) { it->st = SKIP; it->why = "Part of UE4SS; MADHOUSE has its own script engine"; it->conv = -1; continue; }
       if (sk == 1) { it->conv = -1; if (in(ext(l), PCCODE)) { it->st = NO; it->why = "Windows program code"; continue; } it->scr = 1; it->dst = strdup(sd); it->st = TRY; it->why = "Script, runs in MADHOUSE's own engine"; continue; } }
     if (g->ps5) { char sd[P]; int ck = cs_kind(p, root, it, l, unity, sd, sizeof sd); if (ck) { it->conv = -1; if (ck == 2) { it->st = SKIP; continue; } if (ck == 3) { it->st = NO; continue; } if (it->size > (8 << 20)) { it->st = NO; it->why = "Too big to go into a running game (the limit is 8 MB)"; continue; }

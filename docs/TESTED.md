@@ -29,7 +29,8 @@ The version in the notes is the MADHOUSE version it was tried with.
 | Frame counter | 14.42 | ✅ | 0.6.6. Showed 45 with the limit at 60, and 30 in the game's Quality mode |
 | Frame rate limit above the game's own | 14.42 | ⏳ | Didn't lift Quality mode's 30 in 0.6.6. Changed in 0.6.7 |
 | Buttons picked in MADHOUSE work in a script mod | 14.42 | ✅ | 0.9.0, Mafia: The Old Country |
-| Updating from inside the app | 14.42 | ❌ | 0.9.0. The console's DNS blocked GitHub. 0.9.2 has a second way online, not confirmed yet |
+| Updating from inside the app | 14.42 | ✅ | 0.9.2 to 0.9.3. Failed in 0.9.0, because the console's DNS blocked GitHub |
+| App sounds | 14.42 | ⏳ | Silent in 0.9.3. 0.9.5 has a second way to play them |
 
 ## Not tried on a console yet
 
