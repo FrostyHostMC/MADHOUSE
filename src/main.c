@@ -6,7 +6,7 @@
 #include "assets.h"
 #define PORT 6660
 #define TILE "FAKE66600"
-#define MH_VERSION "0.6.8"
+#define MH_VERSION "0.6.9"
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
 /* ---------------- console access, looked up at run time ---------------- */
@@ -151,6 +151,12 @@ static int reapply(game *g, const char *okmsg) {
 static int game_running(const char *tid);
 static int add_mod(game *g, const char *file, const char *name, const char *src, mod *out, int quiet);
 static void newmsg(const mod *m, game *g);
+/* Home: when the player last did something to a game. Stays when mods come off, and counts picture settings too. */
+static void modded(const char *tid) { char p[P]; mkdirs(HOME "/recent"); snprintf(p, sizeof p, HOME "/recent/%s", tid); if (utimes(p, 0)) spit(p, "", 0); }
+static long modded_at(const char *tid, int mods) {
+  static const char *F[] = { HOME "/recent/%s", UEDIR "/%s/display.set", HOME "/mods/%s/waiting", HOME "/mods/%s" }; char p[P]; struct stat st;
+  for (int i = 0; i < 3 + (mods > 0); i++) { snprintf(p, sizeof p, F[i], tid); if (!stat(p, &st)) return (long)st.st_mtime; } return 0;   /* the last three: games modded before this was kept */
+}
 /* A game's files are read by themselves: when a mod needs them, when the game is open, and again after a game update. */
 static int stale(const game *g) { if (!g->files) return 1; char p[P]; snprintf(p, sizeof p, HOME "/index/%s.ver", g->id); char *t = slurp(p, 80, 0); int r = t && *g->ver && strcmp(t, g->ver); if (!t && *g->ver) spit(p, g->ver, strlen(g->ver)); free(t); return r; }
 static int learn_now(game *g) {                    /* 0 when the files are known and fresh */
@@ -216,6 +222,7 @@ static void run_job(jobt *j) {
   game g; if (!strcmp(j->act, "off")) { job(-1, "Turning mods off"); int had = due(0), left = due(1); if (had > left) done(0, "Mods in %d game%s were turned off. %s", had - left, had - left == 1 ? "" : "s", j->a); return; }
   if (!strcmp(j->act, "scan")) { int before = NG; scan_games(); gone_games(); if (j->a[0] == 'q' && before == NG) return; if (due(0)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); snprintf(o.a, sizeof o.a, "Open a game to turn them back on."); push(o); } replan_all(); done(0, "Found %d game%s.", NG, NG == 1 ? "" : "s"); return; }
   if (!getgame(j->tid, &g)) { done(1, "That game isn't here any more"); return; } mod m; char p[P], err[200] = "";
+  if (strcmp(j->act, "learn") && strcmp(j->act, "learnq")) modded(g.id);
   if (!strcmp(j->act, "learn")) {
     mod *ms; int n = mods_of(g.id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on;
     if (on && strcmp(g.src, "folder")) { free(ms); done(1, "Turn the mods off first, so I read the original files."); return; }
@@ -296,7 +303,7 @@ static const char *DROP[] = { HOME "/inbox", ROOTFS "/mnt/usb0/madhouse", ROOTFS
 static void w_state(int s) {
   sb b = { 0 }; pthread_mutex_lock(&GL); sbf(&b, "{\"v\":\"" MH_VERSION "\",\"smp\":%d,\"smpver\":", smp_up); sbj(&b, smp_ver); sbf(&b, ",\"busy\":%d,\"pct\":%d,\"job\":", busy || jq, job_pct); sbj(&b, job_text); sbs(&b, ",\"msg\":"); sbj(&b, last_msg); sbf(&b, ",\"bad\":%d,\"n\":%d,\"ip\":", last_bad, msg_no); sbj(&b, ip); sbf(&b, ",\"free\":%.1f,\"games\":[", freegb(HOME));
   static game a[MAXG]; int n = NG; memcpy(a, GM, sizeof a);
-  for (int i = 0; i < n; i++) { mod *ms; int c = mods_of(a[i].id, &ms), on = 0; for (int k = 0; k < c; k++) on += ms[k].on; free(ms); sbs(&b, i ? ",{\"id\":" : "{\"id\":"); sbj(&b, a[i].id); sbs(&b, ",\"name\":"); sbj(&b, a[i].name); sbs(&b, ",\"engine\":"); sbj(&b, a[i].engine); sbs(&b, ",\"src\":"); sbj(&b, a[i].src); sbs(&b, ",\"ver\":"); sbj(&b, a[i].ver); char mp[P]; struct stat st; snprintf(mp, sizeof mp, HOME "/mods/%s", a[i].id); sbf(&b, ",\"ps5\":%d,\"files\":%d,\"mods\":%d,\"on\":%d,\"t\":%ld}", a[i].ps5, a[i].files, c, on, c && !stat(mp, &st) ? (long)st.st_mtime : 0L); }
+  for (int i = 0; i < n; i++) { mod *ms; int c = mods_of(a[i].id, &ms), on = 0; for (int k = 0; k < c; k++) on += ms[k].on; free(ms); sbs(&b, i ? ",{\"id\":" : "{\"id\":"); sbj(&b, a[i].id); sbs(&b, ",\"name\":"); sbj(&b, a[i].name); sbs(&b, ",\"engine\":"); sbj(&b, a[i].engine); sbs(&b, ",\"src\":"); sbj(&b, a[i].src); sbs(&b, ",\"ver\":"); sbj(&b, a[i].ver); sbf(&b, ",\"ps5\":%d,\"files\":%d,\"mods\":%d,\"on\":%d,\"t\":%ld}", a[i].ps5, a[i].files, c, on, modded_at(a[i].id, c)); }
   pthread_mutex_unlock(&GL); sbs(&b, "]}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
 }
 static void report(const char *tid, sb *o);
