@@ -55,5 +55,5 @@ MADHOUSE keeps the console's start time in `/data/madhouse/ue/boot`. When it sta
 Nothing here is tied to one game. Formats are recognised by their content.
 
 - `arc.h` opens, reads and rebuilds RPF7, BSA 103 to 105, BA2 (general), FAT/DAT version 8, PSARC, id PAK and ZIP, also when one is inside another. Unchanged files are copied as they are. For encrypted packs it tries the bytes in the game's own `eboot.bin` as a key until the pack's index makes sense. No keys are included in MADHOUSE.
-- `merge.h` compares the game's file, the result so far and the new mod's file. It understands XML, JSON and INI, and lines of text. Entries are paired by name, or by place when they have none. If two mods set the same value, the later one wins and the mod's details say so.
+- `merge.h` compares the game's file, the result so far and the new mod's file. It understands XML, JSON and INI, and lines of text. Entries are paired by name, or by place when they have none. If two mods set the same value, the later one wins.
 - `fit.h` matches a mod's files with files inside packs, unpacks the packs a mod brings, reads OpenIV `assembly.xml` and FOMOD `ModuleConfig.xml`, and adds new content packs to the list file the game reads them from. It builds the finished pack once, in the mod layer, from all mods that are on.
