@@ -1,50 +1,120 @@
-# Games worth trying
+# Will it work with my game?
 
-Popular PS5 games that also have a PC version and an active mod scene, grouped by what MADHOUSE already knows how to do. **Nothing here is confirmed unless it is on the [tested list](TESTED.md).** The group only says which part of MADHOUSE would do the work.
+[Back to the front page](../README.md)
+
+Popular games with a PC mod scene that also run on the PS5. **Only games marked ✅ were tried on a real PS5.** The rest is worked out from the game's engine, the kind of mods people make for it, and what MADHOUSE can do today. Tried one? [Tell us](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose), good or bad.
+
+| | |
+|---|---|
+| ✅ | Tried on a real PS5 and works |
+| 🟢 | Likely. MADHOUSE already does what this game's mods need |
+| 🟡 | Maybe. Some kinds of mods fit, others don't |
+| 🔴 | Not yet. The mods need something MADHOUSE can't do |
+
+ReShade presets can be tried with any native PS5 game here, whatever its colour. Don't mod online games: you can lose your account.
 
 ## Unreal games
 
-What fits: `.pak` `.ucas` `.utoc` mods, UE4SS Lua scripts, ReShade presets, graphics tweaks. This group comes first, because it is the only one with results from a real PS5.
+What fits: Lua scripts (UE4SS), `.pak` `.ucas` `.utoc` mods, graphics tweaks. Scripts and mods that only change numbers are the best first try. New models and textures are often built only for PC. Blueprint mods (LogicMods) and UE4SS mods written in C++ don't run.
 
-| Game | Good first mod to try |
-|---|---|
-| Stellar Blade | A small outfit or colour `.pak` |
-| Hogwarts Legacy | A small UE4SS Lua script |
-| Clair Obscur: Expedition 33 | A gameplay `.pak` that only changes numbers |
-| Oblivion Remastered | A UE4SS Lua script. `.esp` plugins also belong to this game, and they are untested here |
-| Palworld | A UE4SS Lua script |
-| Black Myth: Wukong | A small `.pak` |
-| Phantom Blade Zero | A UE4SS Lua script |
-| Silent Hill 2, S.T.A.L.K.E.R. 2, Borderlands 4, Tekken 8 | A small `.pak` |
-
-Blueprint mods (LogicMods) and UE4SS mods written in C++ don't run.
+| Game | | Good first mod |
+|---|---|---|
+| Mafia: The Old Country | ✅ | [The mods on our own page](MODS.md) |
+| Stellar Blade | 🟢 | A Lua script. Outfits are 🟡 |
+| Hogwarts Legacy | 🟢 | A small Lua script |
+| Clair Obscur: Expedition 33 | 🟢 | A gameplay `.pak` that changes numbers |
+| Palworld | 🟢 | A Lua script, in your own world only |
+| Black Myth: Wukong | 🟢 | A small `.pak` |
+| Phantom Blade Zero | 🟢 | A Lua script |
+| S.T.A.L.K.E.R. 2 | 🟢 | A `.pak` that changes `.cfg` values |
+| Oblivion Remastered | 🟡 | A Lua script. `.esp` plugins are untested here |
+| Silent Hill 2 | 🟢 | A small `.pak` |
+| Silent Hill f | 🟢 | A small `.pak` |
+| Metal Gear Solid Delta: Snake Eater | 🟢 | A Lua script |
+| Borderlands 4 | 🟡 | A small `.pak`, offline |
+| Tekken 8 | 🟡 | Outfits need PS5 models. Offline only |
+| Final Fantasy VII Rebirth, Remake Intergrade | 🟡 | A `.pak` that changes numbers |
+| Star Wars Jedi: Survivor, Fallen Order | 🟢 | A gameplay `.pak` |
+| Lies of P | 🟢 | A gameplay `.pak` |
+| Remnant II | 🟡 | A Lua script, alone |
+| Atomic Heart | 🟢 | A gameplay `.pak` |
+| Dead Island 2 | 🟢 | A gameplay `.pak` |
+| RoboCop: Rogue City | 🟢 | A gameplay `.pak` |
+| Lords of the Fallen | 🟡 | A gameplay `.pak`, offline |
+| Wuchang: Fallen Feathers | 🟢 | A Lua script |
+| Little Nightmares III | 🟢 | A Lua script |
+| Mortal Shell II | 🟢 | A Lua script |
+| The Blood of Dawnwalker | 🟢 | A Lua script |
+| Pacific Drive | 🟢 | A Lua script |
+| Stray | 🟢 | A Lua script |
+| The Ascent | 🟢 | The first person Lua mod |
+| Grounded | 🟢 | A Lua script |
+| Abiotic Factor | 🟢 | A Lua script |
+| Satisfactory | 🔴 | Its mod loader is a C++ plugin |
+| Ready or Not | 🟡 | A `.pak`, alone |
+| Days Gone Remastered | 🟡 | A `.pak` that changes numbers |
+| Kena, Sifu, Returnal | 🟡 | A small `.pak` |
+| Ghostwire: Tokyo, Hi-Fi Rush | 🟡 | A small `.pak` |
 
 ## Unity games
 
-What fits: C# mods for BepInEx, MelonLoader and Unity Mod Manager.
+What fits: C# mods for BepInEx, MelonLoader and Unity Mod Manager. They pass on the test setup and still need their first try on a real PS5, so everything here is 🟡 for now.
 
-| Game | Good first mod to try |
-|---|---|
-| Hollow Knight: Silksong | A small BepInEx plugin, such as one that always shows your place on the map |
-| Subnautica, Cult of the Lamb, DREDGE | A small BepInEx plugin |
+| Game | | Good first mod |
+|---|---|---|
+| Hollow Knight: Silksong | 🟡 | A small BepInEx plugin, such as one that always shows your place on the map |
+| Hollow Knight | 🟡 | A small mod without its own mod loader |
+| Subnautica, Below Zero | 🟡 | A small BepInEx plugin |
+| Cult of the Lamb | 🟡 | A small BepInEx plugin |
+| DREDGE | 🟡 | A small plugin |
+| Slime Rancher 2 | 🟡 | A MelonLoader mod |
+| Dave the Diver | 🟡 | A BepInEx plugin |
+| Risk of Rain 2, Vampire Survivors | 🟡 | A small plugin, offline |
+| Outer Wilds, Tunic, Inscryption | 🟡 | A small plugin |
+| Cities: Skylines Remastered | 🔴 | Its mods use the PC version's own mod system |
 
 ## Bethesda games
 
-What fits: `.esp` `.esm` `.esl` `.pex` and data files. PC textures and animations need converting first, which MADHOUSE can't do yet.
+What fits: `.esp` `.esm` `.esl` `.pex` and data files. Script extenders (SKSE, F4SE, SFSE) are Windows programs and don't run.
 
-Skyrim Special Edition, Fallout 4.
+| Game | | Notes |
+|---|---|---|
+| Skyrim Special Edition | 🟡 | Plugins and scripts. PC textures and animations must be converted first, which MADHOUSE can't do yet |
+| Fallout 4 | 🟡 | Plugins. Textures as above |
+| Starfield | 🟡 | Plugins. Nothing has been checked yet |
 
-## GTA IV
+## Games that keep their data in ordinary files
 
-The PS5 port made from the Xbox 360 game runs `.net.dll` and Lua scripts, and takes data files such as `handling.dat`. Plugins (`.asi`) change the PC program, so they need the port that runs the PC version.
+What fits: mods that swap or change files. MADHOUSE opens the archives itself and merges two mods that touch the same settings file.
 
-## Not ready
+| Game | | Notes |
+|---|---|---|
+| Kingdom Come: Deliverance II | 🟡 | Its `.pak` files are zips with readable settings, a good match |
+| Dying Light 2, Dying Light: The Beast | 🟡 | Same kind of archive |
+| SnowRunner, Expeditions | 🟡 | Same kind of archive, with cars in readable text |
+| No Man's Sky | 🟡 | PSARC archives. The PS5 files may be packed differently. Offline |
+| Baldur's Gate 3 | 🟡 | Data mods may fit. Script Extender mods don't |
+| The Witcher 3 | 🟡 | Script and settings mods may fit. Textures don't |
+| Far Cry 6 | 🟡 | FAT/DAT archives open. The mods are often made with PC tools |
+| Farming Simulator 25 | 🟡 | The official mods in the game are the easier way |
+
+## Not yet
 
 | Game | Why |
 |---|---|
-| Cyberpunk 2077, Baldur's Gate 3, The Witcher 3 | Big mod scenes, but their script systems aren't supported. Mods that only replace files may go in |
-| Resident Evil 4, Monster Hunter Wilds, Street Fighter 6 | REFramework scripts aren't supported. Mods that only replace files may go in |
+| Marvel's Spider-Man 2, Spider-Man Remastered, Miles Morales, Ratchet & Clank | The PC versions pack their files differently. Being looked into |
+| Cyberpunk 2077 | Its big mods need REDmod, redscript and CET, all Windows programs |
+| Resident Evil 2, 3, 4, 7, Village and Requiem, Monster Hunter Wilds, Devil May Cry 5, Street Fighter 6, Dragon's Dogma 2 | REFramework scripts aren't supported. Loose file mods are made for PC file versions |
+| Elden Ring, Nightreign | Mods are loaded by a Windows program, and the game is online |
+| God of War Ragnarök, The Last of Us, Horizon, Ghost of Tsushima, Death Stranding | PC mods change the PC version's own packed files |
 | GTA V | Scripts are recognised, but the PS5 version's own functions aren't known yet |
-| Online games | Don't mod these. You can lose your account |
+| GTA VI | There is no PC version, so there are no PC mods |
+| Assassin's Creed, Red Dead Redemption, DOOM: The Dark Ages, Metro | Their archives aren't supported |
+| Gran Turismo 7, Forza Horizon 5, Helldivers 2, EA Sports, Call of Duty | Online games. Leave them alone |
 
-Tried one? [Send the result](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose), good or bad.
+## Ports made by fans
+
+| Port | | What fits |
+|---|---|---|
+| GTA IV, made from the Xbox 360 game | 🟡 | `.net.dll` and Lua scripts, and data files such as `handling.dat`. Not `.asi` plugins |
+| GTA IV and other Windows games through Wine | 🟡 | `.asi`, `.dll`, scripts and loose files, if the port can run them |

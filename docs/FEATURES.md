@@ -1,0 +1,43 @@
+# What works
+
+[Back to the front page](../README.md)
+
+✅ works on a real PS5 · 🧪 passes on the test setup, not tried on a PS5 yet · ⚠️ partly · ❌ not yet
+
+## The app
+
+| Feature | Status | Notes |
+|---|---|---|
+| Finding games, covers, interface | ✅ | |
+| Adding a mod from the inbox | ✅ | |
+| Turning a mod off and on | ✅ | |
+| Controller buttons for a mod's keys | ✅ | Confirmed with a script mod's menu. Per game and per mod |
+| What each key does | 🧪 | Read from the mod's own files and its web page. Tested on a PC |
+| Uninstall and Back to original | 🧪 | |
+| Merging mods, OpenIV packages, FOMOD installers | 🧪 | |
+| Nexus Mods and GameBanana search, mod updates | 🧪 | |
+| Updating MADHOUSE from inside the app | ✅ | From 0.9.2 on, also where the DNS blocks GitHub |
+| Save a report | 🧪 | |
+| App sounds | ⚠️ | They play on a real PS5 since 0.9.11, but came out distorted. Rebuilt in 0.9.12, not confirmed yet |
+
+## Mods, by type
+
+| Mod | Games | Status | Notes |
+|---|---|---|---|
+| `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
+| Lua scripts (UE4SS) | Unreal | ✅ | Several [mods](MODS.md) run well, in one game so far. One large mod still crashed the game |
+| ReShade presets | Native PS5 games | ✅ | Nearly every preset tried works, in one game so far. MADHOUSE rebuilds the look from the preset's own values |
+| ReShade effect files (`.fx`) | Native PS5 games | ❌ | A [test tool](../src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. Not in the app yet |
+| FPS limit, 120 Hz, graphics settings | Native PS5 games | ⚠️ | The frame counter works. Going above a game's own limit isn't confirmed |
+| C# scripts (BepInEx, MelonLoader, Unity Mod Manager) | Unity | 🧪 | |
+| Plugins and scripts (`.esp` `.esm` `.esl` `.pex`) | Skyrim | 🧪 | |
+| PC textures and animations | Skyrim | ❌ | They need converting to the PS5's own kind. MADHOUSE says so when you add one |
+| SKSE plugins | Skyrim | ❌ | Windows machine code |
+| Files inside packed game files | RPF, IMG, BSA, BA2, FAT/DAT, PSARC, PAK, ZDIR, ZIP | 🧪 | Checked on copies of real game files. Not BA2 texture packs |
+| .NET scripts (`.net.dll`) and Lua scripts | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's own engine. `.cs` source files don't |
+| ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
+| `.asi`, `.dll` and loose files | Windows games run through Wine on the PS5 | 🧪 | Placed in the game's own folder. The mod loader and script hook are added for you |
+| .NET scripts (`.cs`, `.net.dll`) | Windows games run through Wine on the PS5 | 🧪 | Placed with their script hook. The port must have .NET for them to start, and that isn't confirmed |
+| Windows machine code (native `.dll`, `.asi`) | Native PS5 games | ❌ | It needs a stand-in for Windows and for each game's script hook |
+
+Every result from a real console is on the [test results](TESTED.md) page. Which games are likely to work is on the [games](GAMES.md) page. A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.

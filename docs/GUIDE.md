@@ -1,0 +1,90 @@
+# How to use MADHOUSE
+
+[Back to the front page](../README.md)
+
+- [Add a mod](#add-a-mod)
+- [Mods that ask you to choose](#mods-that-ask-you-to-choose)
+- [Update your mods](#update-your-mods)
+- [Remove mods](#remove-mods)
+- [Update MADHOUSE](#update-madhouse)
+- [Your own app sounds](#your-own-app-sounds)
+- [Uninstall MADHOUSE](#uninstall-madhouse)
+- [If something goes wrong](#if-something-goes-wrong)
+
+## Add a mod
+
+1. Put the mod in `/data/madhouse/inbox/` **still zipped**. A folder called `madhouse` on a USB drive works too, or send it from your phone at the address shown in Settings.
+2. Close the game.
+3. In MADHOUSE, open the game, go to **Add a file** and press **Add**.
+4. Start the game.
+
+MADHOUSE reads the game's files by itself. If it can't yet, it saves your mod and asks you to start the game once. Close the game again and the mod goes on by itself.
+
+## Mods that ask you to choose
+
+Some mods come with options, such as a size or a colour. MADHOUSE installs the usual choice right away. To change it, open the mod's details and pick another. It takes effect the next time the game starts.
+
+<img src="images/choices.jpg" width="640" alt="A mod with options to pick">
+
+## Update your mods
+
+MADHOUSE looks for newer versions of your mods on Nexus Mods and GameBanana, soon after you add one and then twice a day. When there is one, you get a message on the PS5, and the mod shows an **Update** button.
+
+- **GameBanana:** press **Update** and MADHOUSE does the rest. Turn on **Update mods by itself** in Settings and you don't have to press anything. It waits until the game is closed.
+- **Nexus Mods:** you have to sign in there to download, so MADHOUSE shows a code to scan with your phone. Add the new zip like any mod. It takes the old one's place and keeps your settings.
+- **Go back:** the version before is kept. Open the mod and press **Go back**.
+
+It knows where a mod is from by its download, by the zip itself, or by the name Nexus gave the zip. If it can't tell, open the mod and press **Add its page**.
+
+<img src="images/mod-updates.jpg" width="640" alt="Mods with an update">
+
+## Remove mods
+
+- **One mod:** open its details and press **Uninstall**. Its settings, saves and inbox zip go too. Zips on a USB drive are left alone.
+- **All mods:** press **Back to original**, then choose **Turn everything off** to keep them in the list, or **Delete everything** to erase them.
+
+
+Mods turn themselves off after the PS5 restarts, so a bad one can't follow you. You can change that for each game.
+
+## Update MADHOUSE
+
+MADHOUSE looks here for a new version when it starts and every six hours. When there is one, Home and **Settings** show an **Update** button.
+
+1. Close your game.
+2. Press **Update**, then **Update now**.
+3. Wait on the loading screen. MADHOUSE downloads the new version, checks it, replaces the old file and starts it.
+
+<img src="images/update.jpg" width="640" alt="The update screen">
+
+If the download is damaged or stops early, nothing is changed. If MADHOUSE says it couldn't start by itself, load `madhouse.elf` again the way you always do.
+
+**By hand**, or if you have 0.7.0 or older: download the new `madhouse.elf`, copy it over the old one and run it. The old version closes by itself.
+
+That's all. **Don't delete the icon or `/data/madhouse`.** That folder holds your mods, settings and covers. Read the [changelog](../CHANGELOG.md) to see what's new.
+
+## Your own app sounds
+
+Put `click.wav` and `intro.wav` in `/data/madhouse/sounds`. They have to be 16-bit and 48 kHz. `click.wav` is used for buttons, `intro.wav` when the app opens. Delete them to get the built-in sounds back.
+
+## Uninstall MADHOUSE
+
+1. For each game with mods, press **Back to original** and choose **Delete everything**.
+2. In **Settings**, press **Close MADHOUSE**.
+3. Delete the MADHOUSE icon from the home screen, like any other app.
+4. Over FTP, delete `madhouse.elf` from your payload folder.
+5. Delete the folder `/data/madhouse`.
+
+Your games stay as they are. If you deleted the folder while mods were still on, run `madhouse.elf` once more. It finds the leftovers and takes them off.
+
+## If something goes wrong
+
+| Problem | Try this |
+|---|---|
+| The mod doesn't show in the game | Check that ShadowMount+ is running, then fully close the game and start it again |
+| The game crashes or won't start | Press **Back to original** and choose **Turn everything off** |
+| A game is missing | Press **Scan** in Settings. Only native PS5 games are listed |
+| The mod sites don't load | Check the PS5's internet and DNS. A DNS that blocks Sony may block other sites too |
+| The update says it can't reach the site | Your DNS blocks GitHub. From 0.9.2 MADHOUSE goes around that. On an older version, load the newest `madhouse.elf` once by hand |
+| The app has no sound | In **Settings**, press **Test** next to **Sounds**. It tries every way and keeps the one you can hear |
+| A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
+| The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |

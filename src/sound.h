@@ -4,13 +4,17 @@
 #pragma once
 #define SDIR HOME "/sounds"
 typedef struct { const char *n; int16_t *p; int len; long mt; int own; } wavs; static wavs SW[] = { { "tick" }, { "spin" }, { "shot" }, { "open" } };
-static pthread_mutex_t SL = PTHREAD_MUTEX_INITIALIZER;
-static struct { const int16_t *p; int len, at; float v; } SV[8]; static int s_port = -1, s_run, s_code; static time_t s_last;
-#define SBLK 256
+static pthread_mutex_t SL = PTHREAD_MUTEX_INITIALIZER, SF = PTHREAD_MUTEX_INITIALIZER;   /* SL: what is playing, held for a moment only. SF: reading files */
+typedef struct { const int16_t *p; int len, at, out; float v; } voice; static voice SV[8]; static int s_port = -1, s_run, s_code; static time_t s_last;
+#define SBLK 512
+#define SRING 8          /* the console queues a few blocks and reads them later, so each one keeps its own memory until long after it was heard */
+#define SFADE 240        /* 5 ms: a sound that starts again takes over from itself without a crack */
 static int16_t *wav_read(const uint8_t *d, size_t n, int *len) {   /* 16-bit, 48 kHz, one or two channels */
   if (n < 44 || memcmp(d, "RIFF", 4) || memcmp(d + 8, "WAVE", 4)) return 0; size_t p = 12; int ch = 0, ok = 0; while (p + 8 <= n) { uint32_t z; memcpy(&z, d + p + 4, 4); const uint8_t *q = d + p + 8; if (z > n - p - 8) z = n - p - 8;
     if (!memcmp(d + p, "fmt ", 4) && z >= 16) { uint32_t hz; memcpy(&hz, q + 4, 4); ch = q[2]; ok = (q[0] == 1 || q[0] == 0xFE) && (ch == 1 || ch == 2) && hz == 48000 && q[14] == 16; }
-    else if (!memcmp(d + p, "data", 4)) { if (!ok) return 0; int k = z / (2 * ch); if (k > 48000 * 12) k = 48000 * 12; int16_t *o = malloc(((size_t)k * 2 + 2) * 2); if (!o) return 0; for (int i = 0; i < k; i++) { int16_t a, b; memcpy(&a, q + i * 2 * ch, 2); memcpy(&b, q + i * 2 * ch + 2 * (ch - 1), 2); o[i * 2] = a; o[i * 2 + 1] = b; } *len = k; return o; }
+    else if (!memcmp(d + p, "data", 4)) { if (!ok) return 0; int k = z / (2 * ch); if (k > 48000 * 12) k = 48000 * 12; int16_t *o = malloc(((size_t)k * 2 + 2) * 2); if (!o) return 0; for (int i = 0; i < k; i++) { int16_t a, b; memcpy(&a, q + i * 2 * ch, 2); memcpy(&b, q + i * 2 * ch + 2 * (ch - 1), 2); o[i * 2] = a; o[i * 2 + 1] = b; } 
+      int top = 0, on = 0; for (int i = 0; i < k * 2; i++) { int x = o[i] < 0 ? -o[i] : o[i]; if (x > top) top = x; } while (on < k && abs(o[on * 2]) <= top / 50 && abs(o[on * 2 + 1]) <= top / 50) on++; on = on > 48 && on < k ? on - 48 : 0;   /* silence in front makes a click feel late */
+      if (on) memmove(o, o + on * 2, (size_t)(k - on) * 4); *len = k - on; return o; }
     p += 8 + z + (z & 1); } return 0;
 }
 static const char *snd_own(const char *n) { return !strcmp(n, "open") ? SDIR "/intro.wav" : !strcmp(n, "shot") || !strcmp(n, "spin") ? SDIR "/click.wav" : 0; }
@@ -21,23 +25,32 @@ static wavs *snd_get(const char *n) {
     if (!p) return 0; w->p = p; w->len = k; w->mt = mt; return w; } return 0;   /* the old one may still be playing, so it is left alone */
 }
 #ifdef MOCK
-static int s_open(void) { return getenv("NOSOUND") ? -7 : 1; } static void s_close(void) {} static int s_put(const int16_t *b) { int f = open(ROOTFS "/sound.raw", O_WRONLY | O_CREAT | O_APPEND, 0666); if (write(f, b, SBLK * 4)) {} close(f); usleep(5333); return 0; }
+static int s_open(void) { return getenv("NOSOUND") ? -7 : 1; } static void s_close(void) {} static void s_first(void) {}
+static int s_put(const int16_t *b) { static const int16_t *q[3]; static int n; if (n >= 3) { int f = open(ROOTFS "/sound.raw", O_WRONLY | O_CREAT | O_APPEND, 0666); if (write(f, q[n % 3], SBLK * 4)) {} close(f); usleep(SBLK * 1000 / 48); } q[n++ % 3] = b; return 0; }   /* like the console: heard three blocks later, from the same memory */
 #else
-int sceAudioOutInit(void); int sceAudioOutOpen(int, int, int, unsigned, unsigned, unsigned); int sceAudioOutOutput(int, const void *); int sceAudioOutClose(int);
+int sceAudioOutInit(void); int sceAudioOutOpen(int, int, int, unsigned, unsigned, unsigned); int sceAudioOutOutput(int, const void *); int sceAudioOutClose(int); int scePthreadSetprio(pthread_t, int);
 static int s_open(void) { static int in; if (!in) { sceAudioOutInit(); in = 1; } return sceAudioOutOpen(0xFF, 0, 0, SBLK, 48000, 1); }
 static void s_close(void) { sceAudioOutOutput(s_port, 0); sceAudioOutClose(s_port); } static int s_put(const int16_t *b) { return sceAudioOutOutput(s_port, b); }
+static void s_first(void) { scePthreadSetprio(pthread_self(), 400); }   /* ahead of MADHOUSE's own scans and copies (700); lower is sooner */
 #endif
+static void mix(int16_t *b, voice *V) {                     /* everything that plays, with a soft ceiling instead of a crack when it gets loud */
+  float m[SBLK * 2]; memset(m, 0, sizeof m);
+  for (int v = 0; v < 8; v++) if (V[v].p) { voice *x = &V[v]; int k = x->len - x->at; if (k > SBLK) k = SBLK; if (x->out && k > x->out) k = x->out;
+    for (int i = 0; i < k; i++) { float g = x->v; if (x->out) g *= (float)(x->out - i) / SFADE; m[i * 2] += x->p[(x->at + i) * 2] * g; m[i * 2 + 1] += x->p[(x->at + i) * 2 + 1] * g; }
+    x->at += k; if (x->out && !(x->out -= k)) x->p = 0; if (x->at >= x->len) x->p = 0; }
+  for (int i = 0; i < SBLK * 2; i++) { float x = m[i] / 32768.f, a = x < 0 ? -x : x; if (a > .7f) { a = .7f + .29f * (a - .7f) / (a - .7f + .29f); x = x < 0 ? -a : a; } b[i] = (int16_t)(x * 32767.f); }
+}
 static void *snd_run(void *u) {                             /* the output is let go after a while without sounds, so it never sits next to a game */
-  static _Alignas(64) int16_t b[SBLK * 2]; (void)u; pthread_mutex_lock(&SL);
-  while (time(0) - s_last < 20) { float m[SBLK * 2]; memset(m, 0, sizeof m); for (int v = 0; v < 8; v++) if (SV[v].p) { int k = SV[v].len - SV[v].at; if (k > SBLK) k = SBLK; for (int i = 0; i < k * 2; i++) m[i] += SV[v].p[SV[v].at * 2 + i] * SV[v].v; if ((SV[v].at += k) >= SV[v].len) SV[v].p = 0; }
-    pthread_mutex_unlock(&SL); for (int i = 0; i < SBLK * 2; i++) b[i] = m[i] > 32767 ? 32767 : m[i] < -32768 ? -32768 : (int16_t)m[i]; int r = s_put(b); pthread_mutex_lock(&SL); if (r < 0) { s_code = r; break; } }
+  static _Alignas(256) int16_t ring[SRING][SBLK * 2]; int n = 0, r = 0; (void)u; s_first();
+  for (;;) { int16_t *b = ring[n++ % SRING]; pthread_mutex_lock(&SL); if (r < 0 || time(0) - s_last >= 20) break; mix(b, SV); pthread_mutex_unlock(&SL); if ((r = s_put(b)) < 0) s_code = r; }
   s_close(); s_port = -1; s_run = 0; memset(SV, 0, sizeof SV); pthread_mutex_unlock(&SL); return 0;
 }
 /* 0 playing, 1 playing one of the player's own, else what the system said */
 static int snd_play(const char *n, float vol) {
-  pthread_mutex_lock(&SL); wavs *w = snd_get(n); int r = -1; if (!w) goto out; s_last = time(0);
-  if (!s_run) { s_port = s_open(); if (s_port < 0) { r = s_code = s_port; s_port = -1; goto out; } s_code = 0; pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); s_run = 1; if (pthread_create(&t, &a, snd_run, 0)) { s_close(); s_port = -1; s_run = 0; goto out; } }
-  { int v = 0; for (int i = 0; i < 8; i++) { if (!SV[i].p) { v = i; break; } if (SV[i].at > SV[v].at) v = i; } SV[v].at = 0; SV[v].len = w->len; SV[v].v = vol; SV[v].p = w->p; } r = w->own;
+  pthread_mutex_lock(&SF); wavs *w = snd_get(n); const int16_t *p = w ? w->p : 0; int len = w ? w->len : 0, r = w ? w->own : -1; pthread_mutex_unlock(&SF); if (!p) return -1;
+  pthread_mutex_lock(&SL); s_last = time(0);
+  if (!s_run) { s_port = s_open(); if (s_port < 0) { r = s_code = s_port; s_port = -1; goto out; } s_code = 0; pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); s_run = 1; if (pthread_create(&t, &a, snd_run, 0)) { s_close(); s_port = -1; s_run = 0; r = -1; goto out; } }
+  { int v = -1, far = 0; for (int i = 0; i < 8; i++) { if (SV[i].p && SV[i].len == len && !SV[i].out) SV[i].out = SFADE; if (!SV[i].p) v = v < 0 ? i : v; if (SV[i].at > SV[far].at) far = i; } if (v < 0) v = far; SV[v] = (voice){ p, len, 0, 0, vol }; }
 out: pthread_mutex_unlock(&SL); return r;
 }
 /* only for a page open on the PS5 itself: a phone plays its own */

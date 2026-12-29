@@ -15,10 +15,12 @@ typedef struct { char *src, *dst; } sfile; typedef struct { sfile *v; int n, cap
 static void sl_add(slist *l, const char *s, const char *d) { for (int i = 0; i < l->n; i++) if (!strcmp(l->v[i].dst, d)) { free(l->v[i].src); l->v[i].src = strdup(s); return; } if (l->n == l->cap) { sfile *q = realloc(l->v, (l->cap = l->cap * 2 + 32) * sizeof *q); if (!q) return; l->v = q; } l->v[l->n].src = strdup(s); l->v[l->n++].dst = strdup(d); }
 static void sl_free(slist *l) { for (int i = 0; i < l->n; i++) { free(l->v[i].src); free(l->v[i].dst); } free(l->v); memset(l, 0, sizeof *l); }
 
+static int dotted(const char *l) { return (l[0] == '.' && l[1] != '/' && l[1] != '.') || (strstr(l, "/.") && !strstr(l, "/./") && !strstr(l, "/../")); }   /* .github, .gitignore and the like: the maker's own, never a mod's */
+
 /* 1: a script mod's file (dst filled in). 2: part of UE4SS itself. 0: something else.
  * The only rule: a folder that holds Scripts/main.lua is a script mod. */
 static int scr_kind(plan *p, const char *src, const char *mod, char *dst, size_t dn) {
-  char l[P], q[P]; snprintf(l, sizeof l, "%s", src); lower(l);
+  char l[P], q[P]; snprintf(l, sizeof l, "%s", src); lower(l); if (dotted(l)) return 0;
   for (int i = 0; i < p->n; i++) {
     snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); char *e = strstr(q, "/scripts/main.lua"); if (!e || e[17]) continue; *e = 0; size_t k = strlen(q); if (strncmp(l, q, k) || l[k] != '/') continue;
     const char *nm = base(q); if (in(nm, BUNDLED)) return 2; snprintf(dst, dn, "Mods/%.*s%s", (int)strlen(nm), src + (nm - q), src + k); return 1;
@@ -29,6 +31,10 @@ static int scr_kind(plan *p, const char *src, const char *mod, char *dst, size_t
       char nm[100]; int k = 0; for (const char *c = mod; *c && k < 90; c++) if (*c == '(' && isdigit((uint8_t)c[1]) && c[1 + strspn(c + 1, "0123456789")] == ')') break;   /* "Name (1)" is a second download */
         else if (isalnum((uint8_t)*c) || *c == '_' || *c == '-' || (*c == ' ' && k)) nm[k++] = *c; while (k && nm[k - 1] == ' ') k--; nm[k] = 0; if (!k) strcpy(nm, "Script"); if (in(nm, BUNDLED)) strcat(nm, "-mod");
       snprintf(dst, dn, "Mods/%s/%s%s", nm, whole ? "" : "Scripts/", src); return 1; } }
+  /* A folder with main.lua right in it, and no Scripts folder anywhere: the same mod with one folder left out. */
+  { int any = 0; for (int i = 0; i < p->n && !any; i++) { snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); any = strstr(q, "scripts/main.lua") != 0; }
+    for (int i = 0; i < p->n && !any; i++) { snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); char *e = strstr(q, "/main.lua"); if (!e || e[9]) continue; *e = 0; size_t k = strlen(q); if (strncmp(l, q, k) || l[k] != '/' || in(ext(l), ".pak|.utoc|.ucas|.sig")) continue;
+      const char *nm = base(q); if (in(nm, BUNDLED)) return 2; if (!strcmp(nm, "shared")) continue; snprintf(dst, dn, "Mods/%.*s/%s%s", (int)strlen(nm), src + (nm - q), strcmp(src + k + 1, "enabled.txt") ? "Scripts/" : "", src + k + 1); return 1; } }
   const char *s = strstr(l, "mods/shared/"); if (s && (s == l || s[-1] == '/') && (strstr(l, "ue4ss/") || in(ext(l), ".lua"))) { snprintf(dst, dn, "Mods/shared/%s", src + (s - l) + 12); return 1; }
   if (strstr(l, "ue4ss/") || in(base(l), "ue4ss.dll|ue4ss-settings.ini|membervariablelayout.ini|vtablelayout.ini")) return 2;
   if (in(base(l), "dwmapi.dll|xinput1_3.dll")) for (int i = 0; i < p->n; i++) if (strcasestr(p->v[i].src, "ue4ss")) return 2;   /* its starter, only when it came along */

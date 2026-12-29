@@ -1,10 +1,10 @@
 {
- "version": "0.9.11",
- "sha256": "4cb0877918ba25b00d892a59e6c3a80639cd53fd0cfe07acfa2f0fc9942a1205",
+ "version": "0.9.12",
+ "sha256": "1a2a397c48d2408d02c49f45711c96ec9b5481e3e0673814f15d8f0590a0dbdd",
  "size": 4474584,
  "notes": [
-  "GTA IV scripts (.net.dll and Lua) on the port made from the Xbox 360 game",
-  "MADHOUSE now plays its sounds itself",
-  "You can use your own click and intro sounds"
+  "App sounds rebuilt: they came out distorted",
+  "New mod: Old Country Driving, and new versions of the other Mafia mods",
+  "More script mods install by themselves"
  ]
 }

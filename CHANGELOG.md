@@ -4,7 +4,24 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 
 ## In progress
 
-- Real ReShade effect files. A [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. It isn't in the app yet and hasn't run on a PS5.
+- ReShade effect files (`.fx`). [Presets already work on a real PS5](docs/TESTED.md). They're rebuilt from the values inside them. Running the effect files themselves is the next step: a [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code, but it isn't in the app yet.
+- Spider-Man 2 and Skyrim texture mods.
+
+## 0.9.12 beta (December 29, 2026)
+
+**Fixed**
+- **App sounds came out distorted on the PS5.** The console reads a sound a little later than it is handed over, and MADHOUSE had already written the next one over it. Fast clicks also piled up until they cracked. The player is rebuilt, and silence at the start of your own sounds is skipped so clicks are on time.
+
+**Added**
+- **Script mods packed without a `Scripts` folder** are recognised and put in the right place.
+- A few more commands for script mods, and scripts can now read which buttons are held.
+- **Old Country Driving**, a new mod, and new versions of Vendetta, Smart Enemies and MiniMap. They're on the [mods page](docs/MODS.md).
+
+**Changed**
+- Files that only matter to a mod's maker, such as `.github` and `.gitignore`, are left out quietly.
+- These pages are sorted anew: a [guide](docs/GUIDE.md), [what works](docs/FEATURES.md), [games](docs/GAMES.md), [mods](docs/MODS.md) and [test results](docs/TESTED.md).
+
+Tested on a PC, not on a PS5 yet.
 
 ## 0.9.11 beta (December 29, 2026)
 
@@ -12,7 +29,7 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - **Script mods for GTA IV**, on the PS5 port made from the Xbox 360 game. Scripts written for ScriptHookDotNet (`.net.dll`) and Lua scripts run in MADHOUSE's own engine. Keys get controller buttons by themselves, and you can change them on the game's page.
 - Lua mods written for LuaModLoader, and plain Lua scripts with a `main()` function, both work.
 - **Your own app sounds.** Put `click.wav` and `intro.wav` (16-bit, 48 kHz) in `/data/madhouse/sounds`.
-- A list of [games worth trying](docs/GAMES.md).
+- A list of [games](docs/GAMES.md).
 
 **Changed**
 - **App sounds are now played by MADHOUSE itself**, not by the PS5's browser, which stayed silent. If that fails too, the older two ways are still tried.

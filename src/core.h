@@ -350,7 +350,7 @@ static void platform_name(const char *in_, char *o, size_t n, int ps5) {   /* pa
 #define PCCODE ".dll|.asi|.exe|.bat|.cmd|.ps1|.msi|.reg|.vbs|.sys|.addon|.addon64|.fx|.fxh|.so|.dylib|.jar"
 static int junk(const char *l) {
   const char *b = base(l);
-  return in(b, "readme|readme.txt|readme.md|read me.txt|license|license.txt|changelog.txt|changelog.md|credits.txt|desktop.ini|thumbs.db|.ds_store|meta.ini|manifest.json|modinfo.ini|fomod") || in(ext(b), ".url|.lnk|.pdf|.docx|.rtf|.md|.nfo|.psd|.bak") || strstr(l, "__macosx/") || strstr(l, "fomod/") || !strncmp(b, "readme", 6) || !strncmp(b, "._", 2);
+  return dotted(l) || in(b, "readme|readme.txt|readme.md|read me.txt|license|license.txt|changelog.txt|changelog.md|credits.txt|desktop.ini|thumbs.db|.ds_store|meta.ini|manifest.json|modinfo.ini|fomod") || in(ext(b), ".url|.lnk|.pdf|.docx|.rtf|.md|.nfo|.psd|.bak") || strstr(l, "__macosx/") || strstr(l, "fomod/") || !strncmp(b, "readme", 6) || !strncmp(b, "._", 2);
 }
 #include "dll.h"
 static int put(const char *src, const char *dst);

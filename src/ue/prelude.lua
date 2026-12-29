@@ -220,7 +220,9 @@ local onmap, onstate, onbegin = {}, {}, {}
 local function adder(t) return function(f) t[#t + 1] = f end end
 RegisterLoadMapPreHook, RegisterLoadMapPostHook = function() end, adder(onmap)
 RegisterInitGameStatePreHook, RegisterInitGameStatePostHook = function() end, adder(onstate)
-RegisterBeginPlayPreHook = function() end
+RegisterBeginPlayPreHook, RegisterEndPlayPreHook, RegisterEndPlayPostHook = function() end, function() end, function() end
+-- tools for making mods on a PC: they write large files and do nothing for the game
+for _, n in ipairs { "GenerateSDK", "DumpAllObjects", "DumpUSMAP", "DumpStaticMeshes", "DumpAllActors", "GenerateUHTCompatibleHeaders", "GenerateLuaTypes", "CreateLogicModsDirectory" } do _G[n] = function() mh.log(n .. " is a tool for the PC and was skipped") end end
 RegisterBeginPlayPostHook = function(f) NotifyOnNewObject("/Script/Engine.Actor", function(o) f(setmetatable({ o = o }, PV)) end) end
 for _, n in ipairs { "ConsoleCommandHandler", "ConsoleCommandGlobalHandler", "ProcessConsoleExecPreHook", "ProcessConsoleExecPostHook", "CallFunctionByNameWithArgumentsPreHook", "CallFunctionByNameWithArgumentsPostHook", "ULocalPlayerExecPreHook", "ULocalPlayerExecPostHook" } do _G["Register" .. n] = function() end end
 RegisterCustomProperty = function() error("custom properties aren't supported", 2) end
@@ -312,6 +314,8 @@ local function buttons()
   state.best = best
   for _, b in ipairs(list) do if b.f then guarded(b.f) end end
 end
+-- what is held and what was pressed this frame, for mods with rows in a game's own menu
+function MadhousePad() return state.now, state.touch and 0 or state.pressed end
 -- C# mods ask about a key instead of waiting for it: pressed just now, held, let go just now
 local asked, HOLD = {}, { SHIFT = "Touch+R1", CONTROL = "Touch+L1", ALT = "Touch+L2" }
 reg["mh.key"] = function(mod, id)
