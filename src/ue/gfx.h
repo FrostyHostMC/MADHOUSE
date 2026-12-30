@@ -8,6 +8,8 @@
 void *plat_sym(const char *lib, const char *name);
 int   plat_poke(void *at, uint64_t v);                    /* write one pointer in the game's import table */
 void *plat_gpumem(size_t n, size_t align);                /* memory both CPU and GPU can use */
+/* a picture over the game: ask for a page to draw on (w by h, red first, multiplied by its alpha), then show it. 0: not possible here */
+uint32_t *gfx_page(int *w, int *h); void gfx_show(int on);
 void  gfx_start(uint8_t *base, const ue_profile *p);
 /* exposed for tests */
 typedef struct { char name[12][24]; int nname; int nmiss; int nskip; char miss[160]; int np, big; fx_cb p[FX_PASSES]; fx_cb cb; } fx_plan;   /* p: all passes, in order; cb: only what needs no neighbours, for when memory is short */

@@ -1,9 +1,9 @@
 {
- "version": "0.9.28",
- "sha256": "499a77c2531d68ae0bbd20c300bed6ccf2c5667f5e0c431a23383616b40178f1",
- "size": 6228192,
+ "version": "0.9.29",
+ "sha256": "d2f901ed694578b0af8788c424d0153d10bfeb3bfbd6068faaaec12d9be1be0d",
+ "size": 6277344,
  "notes": [
-  "Newer Unreal games (up to 5.6) are recognised now, for script mods, graphics settings and Windows plugins.",
-  "Class functions in Unreal games are matched by a better rule, checked against a real PS5 game's program."
+  "Mod menus and trainers draw over the game",
+  "Plugin keys are in the Keys tab, the touchpad moves the pointer"
  ]
 }

@@ -97,8 +97,14 @@ INL unsigned glyph(unsigned k,int lo){
   return 0; }
 INL int dot(unsigned k,int x,int y){ if(x<0||x>4||y<0||y>6)return 0; return y<4?(int)(glyph(k,0)>>(19-y*5-x)&1u):(int)(glyph(k,1)>>(14-(y-4)*5-x)&1u); }
 INL f3 shade3_(K const fx_cb*c,unsigned px,unsigned py,f3 in);
+/* a mod's menu, drawn by the CPU at its own size and stretched to the screen */
+INL f3 over(K const fx_cb*c,unsigned px,unsigned py,f3 o){
+  G const unsigned*b=PTR(c->ov_lo,c->ov_hi); int w=(int)c->ow,h=(int)c->oh; float x=((float)px+.5f)*c->iw*(float)w-.5f,y=((float)py+.5f)*c->ih*(float)h-.5f; x=x<0.f?0.f:x;y=y<0.f?0.f:y; int i=(int)x,j=(int)y; float fx=x-(float)i,fy=y-(float)j; if(i>w-1)i=w-1; if(j>h-1)j=h-1; int i1=i+1<w?i+1:i,j1=j+1<h?j+1:j;
+  unsigned p[4]; p[0]=b[j*w+i];p[1]=b[j*w+i1];p[2]=b[j1*w+i];p[3]=b[j1*w+i1]; if(!(p[0]|p[1]|p[2]|p[3]))return o; float r=0.f,g=0.f,l=0.f,a=0.f;
+  for(int k=0;k<4;k++){ float q=((k&1)?fx:1.f-fx)*((k&2)?fy:1.f-fy)*(1.f/255.f); r+=(float)(p[k]&255u)*q;g+=(float)(p[k]>>8&255u)*q;l+=(float)(p[k]>>16&255u)*q;a+=(float)(p[k]>>24)*q; }
+  float t=(c->flags&FXF_HDR)?.6f:1.f; a=1.f-SAT(a); return F3(o.x*a+r*t,o.y*a+g*t,o.z*a+l*t); }
 INL f3 shade3(K const fx_cb*c,unsigned px,unsigned py,f3 in){
-  f3 o=shade3_(c,px,py,in); if(!c->hud)return o; int s=(int)c->hs,x=(int)px-(int)c->hx,y=(int)py-(int)c->hy; if(x<-s||y<-s||x>=37*s||y>=9*s)return o; int X=(x+s)/s-1,Y=(y+s)/s-1,w=0,e=0;
+  f3 o=shade3_(c,px,py,in); if(c->ow)o=over(c,px,py,o); if(!c->hud)return o; int s=(int)c->hs,x=(int)px-(int)c->hx,y=(int)py-(int)c->hy; if(x<-s||y<-s||x>=37*s||y>=9*s)return o; int X=(x+s)/s-1,Y=(y+s)/s-1,w=0,e=0;
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ int a=X+i,q=a<0?-1:a/6; if(q<0||q>5)continue; int d=dot(c->hud>>(20-q*4)&15u,a-q*6,Y+j); if(!i&&!j)w=d; e|=d; }
   float t=(c->flags&FXF_HDR)?.6f:1.f; return w?LERP(o,F3(t,t,t),.72f):e?MUL(o,.5f):o; }   /* see-through white with a soft dark edge */
 INL f3 shade3_(K const fx_cb*c,unsigned px,unsigned py,f3 in){

@@ -143,6 +143,7 @@ For `.asi` and 64-bit `.dll` mods in PS5 games. New in 0.9.26 and not confirmed 
 1. Add the mod to its game like any other. MADHOUSE leaves out PC loaders such as `dinput8.dll`, because it does that job.
 2. Unreal games need nothing more. For other games, look at **Windows plugins** below the mod list. If it asks for a map, send the `.exe` of your own PC copy of the game, the same way you add a mod. It takes a minute or two, and the `.exe` stays on your PS5.
 3. Load nexHEN, then start the game from MADHOUSE.
-4. Afterwards the same box says which plugins ran, what they took over, and which buttons their keys got.
+4. Afterwards the same box says which plugins ran and what they took over. The buttons their keys got are in the **Keys** tab, where you can change them.
+5. If the plugin has a menu, hold a finger on the touchpad and press the button the **Keys** tab shows for its key (often Insert, F1 or Home). In the menu, your finger on the touchpad moves the pointer, and pressing the touchpad clicks.
 
 The PC version and the PS5 version should be close to each other. If the game updates, make the map again. With **Save map** you can share it: it holds places only. Maps for others go in [maps](../maps).

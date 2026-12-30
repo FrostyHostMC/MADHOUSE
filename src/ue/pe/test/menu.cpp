@@ -1,0 +1,38 @@
+// Test menu: Dear ImGui, hooked the way real trainers do it. MODE 11 or 12; VT=1 swaps the table entry; ASK=1 polls a key, else window only
+#include <windows.h>
+#include <d3d11.h>
+#include <d3d12.h>
+#include <dxgi1_4.h>
+#include <stdio.h>
+#include "MinHook.h"
+#include "imgui.h"
+#include "backends/imgui_impl_win32.h"
+#include "backends/imgui_impl_dx11.h"
+#include "backends/imgui_impl_dx12.h"
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
+static FILE *L; static void say(const char *s, unsigned v = 0) { if (!L) L = fopen("menu.log", "w"); if (L) { fprintf(L, "%s %x\n", s, v); fflush(L); } }
+typedef HRESULT(__stdcall *Pr)(IDXGISwapChain *, UINT, UINT); static Pr oP; static WNDPROC oW; static bool open_ = true, god = true; static float mul = 3.5f; static int ups;
+static LRESULT CALLBACK W(HWND h, UINT m, WPARAM w, LPARAM l) { if (m == WM_KEYDOWN) { say("keydown", (unsigned)w); if (w == VK_INSERT) open_ = !open_; } if (open_ && ImGui_ImplWin32_WndProcHandler(h, m, w, l)) return 1; return CallWindowProc(oW, h, m, w, l); }
+static void ui() { ImGui_ImplWin32_NewFrame(); ImGui::NewFrame(); if (open_) { ImGui::SetNextWindowPos({ 60, 50 }, ImGuiCond_Once); ImGui::SetNextWindowSize({ 420, 300 }, ImGuiCond_Once); ImGui::Begin("Hellish Trainer 1.0"); ImGui::Text("Everything a menu needs"); if (ImGui::Checkbox("God mode", &god)) say("god", god); ImGui::SliderFloat("Damage", &mul, 0, 10); if (ImGui::Button("Give souls")) say("souls"); ImGui::SameLine(); ImGui::Button("Teleport"); ImGui::ColorButton("c", { .8f, .1f, .9f, .5f }, 0, { 60, 30 }); float v[] = { 1, 5, 2, 8, 3, 7 }; ImGui::PlotLines("fps", v, 6); ImGui::End(); ImGui::ShowDemoWindow(); } ImGui::Render(); if (++ups == 1) say("first frame"); }
+static ID3D11Device *dv; static ID3D11DeviceContext *cx; static ID3D11RenderTargetView *rt;
+static HRESULT __stdcall P11(IDXGISwapChain *s, UINT a, UINT b) { static bool in; if (!in) { if (FAILED(s->GetDevice(__uuidof(ID3D11Device), (void **)&dv))) return oP(s, a, b); dv->GetImmediateContext(&cx); DXGI_SWAP_CHAIN_DESC d; s->GetDesc(&d); say("window", (unsigned)(size_t)d.OutputWindow); ID3D11Texture2D *bb; s->GetBuffer(0, __uuidof(ID3D11Texture2D), (void **)&bb); dv->CreateRenderTargetView(bb, 0, &rt); bb->Release(); oW = (WNDPROC)SetWindowLongPtr(d.OutputWindow, GWLP_WNDPROC, (LONG_PTR)W); ImGui::CreateContext(); ImGui::GetIO().IniFilename = 0; ImGui_ImplWin32_Init(d.OutputWindow); ImGui_ImplDX11_Init(dv, cx); in = true; } ImGui_ImplDX11_NewFrame(); ui(); cx->OMSetRenderTargets(1, &rt, 0); ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData()); return oP(s, a, b); }
+typedef void(__stdcall *Ex)(ID3D12CommandQueue *, UINT, ID3D12CommandList *const *); static Ex oE; static ID3D12CommandQueue *q12; static void __stdcall E12(ID3D12CommandQueue *q, UINT n, ID3D12CommandList *const *l) { if (!q12) { q12 = q; say("queue type", q->GetDesc().Type); } oE(q, n, l); }
+static ID3D12Device *d12; static ID3D12DescriptorHeap *hs, *hr; static ID3D12CommandAllocator *al[4]; static ID3D12GraphicsCommandList *cl; static ID3D12Resource *bk[4]; static D3D12_CPU_DESCRIPTOR_HANDLE rh[4];
+static HRESULT __stdcall P12(IDXGISwapChain *s0, UINT a, UINT b) { static bool in; static UINT n; if (!q12) return oP(s0, a, b); IDXGISwapChain3 *s; s0->QueryInterface(__uuidof(IDXGISwapChain3), (void **)&s); if (!in) { if (FAILED(s->GetDevice(__uuidof(ID3D12Device), (void **)&d12))) return oP(s0, a, b); DXGI_SWAP_CHAIN_DESC d; s->GetDesc(&d); n = d.BufferCount; if (n > 4) n = 4; D3D12_DESCRIPTOR_HEAP_DESC h{}; h.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV; h.NumDescriptors = 8; h.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE; d12->CreateDescriptorHeap(&h, IID_PPV_ARGS(&hs)); h.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV; h.NumDescriptors = n; h.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE; d12->CreateDescriptorHeap(&h, IID_PPV_ARGS(&hr)); auto c = hr->GetCPUDescriptorHandleForHeapStart(); UINT st = d12->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV); for (UINT i = 0; i < n; i++) { d12->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&al[i])); s->GetBuffer(i, IID_PPV_ARGS(&bk[i])); rh[i] = c; d12->CreateRenderTargetView(bk[i], 0, c); c.ptr += st; } d12->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, al[0], 0, IID_PPV_ARGS(&cl)); cl->Close(); oW = (WNDPROC)SetWindowLongPtr(d.OutputWindow, GWLP_WNDPROC, (LONG_PTR)W); ImGui::CreateContext(); ImGui::GetIO().IniFilename = 0; ImGui_ImplWin32_Init(d.OutputWindow); ImGui_ImplDX12_InitInfo ii; ii.Device = d12; ii.CommandQueue = q12; ii.NumFramesInFlight = n; ii.RTVFormat = DXGI_FORMAT_R8G8B8A8_UNORM; ii.SrvDescriptorHeap = hs; ii.LegacySingleSrvCpuDescriptor = hs->GetCPUDescriptorHandleForHeapStart(); ii.LegacySingleSrvGpuDescriptor = hs->GetGPUDescriptorHandleForHeapStart(); say("dx12 init", ImGui_ImplDX12_Init(&ii)); in = true; }
+  ImGui_ImplDX12_NewFrame(); ui(); UINT i = s->GetCurrentBackBufferIndex(); al[i]->Reset(); cl->Reset(al[i], 0); D3D12_RESOURCE_BARRIER br{}; br.Transition.pResource = bk[i]; br.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET; cl->ResourceBarrier(1, &br); cl->OMSetRenderTargets(1, &rh[i], FALSE, 0); cl->SetDescriptorHeaps(1, &hs); ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cl); cl->ResourceBarrier(1, &br); cl->Close(); q12->ExecuteCommandLists(1, (ID3D12CommandList *const *)&cl); s->Release(); return oP(s0, a, b); }
+static void hook(void *obj, int i, void *f, void **o) {
+#ifdef VT
+  void **v = *(void ***)obj; DWORD k; VirtualProtect(v + i, 8, PAGE_EXECUTE_READWRITE, &k); *o = v[i]; v[i] = f; VirtualProtect(v + i, 8, k, &k);
+#else
+  void *t = (*(void ***)obj)[i]; say("hook", MH_CreateHook(t, f, o)); say("on", MH_EnableHook(t));
+#endif
+}
+static DWORD WINAPI go(void *) { MH_Initialize(); Sleep(100); say("d3d here", GetModuleHandleA(MODE == 11 ? "d3d11.dll" : "d3d12.dll") != 0);
+  WNDCLASSEXA wc{ sizeof wc, CS_HREDRAW, DefWindowProcA, 0, 0, GetModuleHandleA(0), 0, 0, 0, 0, "Kiero", 0 }; RegisterClassExA(&wc); HWND w = CreateWindowExA(0, "Kiero", "Kiero", WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, 0, 0, wc.hInstance, 0); say("dummy", w != 0); DXGI_SWAP_CHAIN_DESC sd{}; sd.BufferCount = 1; sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; sd.OutputWindow = w; sd.SampleDesc.Count = 1; sd.Windowed = TRUE;
+#if MODE == 11
+  auto mk = (decltype(&D3D11CreateDeviceAndSwapChain))GetProcAddress(GetModuleHandleA("d3d11.dll"), "D3D11CreateDeviceAndSwapChain"); IDXGISwapChain *s = 0; ID3D11Device *d = 0; ID3D11DeviceContext *c = 0; D3D_FEATURE_LEVEL fl; say("made", mk(0, D3D_DRIVER_TYPE_HARDWARE, 0, 0, 0, 0, D3D11_SDK_VERSION, &sd, &s, &d, &fl, &c)); if (!s) return 1; hook(s, 8, (void *)P11, (void **)&oP); s->Release(); d->Release(); c->Release();
+#else
+  auto fm = (HRESULT(__stdcall *)(REFIID, void **))GetProcAddress(GetModuleHandleA("dxgi.dll"), "CreateDXGIFactory"); IDXGIFactory *f; say("factory", fm(__uuidof(IDXGIFactory), (void **)&f)); IDXGIAdapter *ad; f->EnumAdapters(0, &ad); auto mk = (PFN_D3D12_CREATE_DEVICE)GetProcAddress(GetModuleHandleA("d3d12.dll"), "D3D12CreateDevice"); ID3D12Device *d; say("made", mk(ad, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&d))); D3D12_COMMAND_QUEUE_DESC qd{}; ID3D12CommandQueue *q; d->CreateCommandQueue(&qd, IID_PPV_ARGS(&q)); IDXGISwapChain *s; sd.BufferCount = 2; sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD; say("chain", f->CreateSwapChain(q, &sd, &s)); hook(q, 10, (void *)E12, (void **)&oE); hook(s, 8, (void *)P12, (void **)&oP);
+#endif
+  DestroyWindow(w); say("ready"); return 0; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); CreateThread(0, 0, go, 0, 0, 0); } return TRUE; }

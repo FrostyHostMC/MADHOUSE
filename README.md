@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.28_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.29_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,16 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.28
+## What's new in 0.9.29
+
+- **Mod menus and trainers draw over the game.** Most PC trainers draw their own window with Direct3D 11 or 12. MADHOUSE now gives them a stand-in for the PC's graphics, catches what the menu draws, and lays it over the game's picture. It works from the drawing itself, so it isn't tied to one menu library or one mod. On a PC it was checked with Dear ImGui, which many of these menus are built on, in both versions.
+- **You can use them with the controller.** With a menu open, your finger on the touchpad moves the pointer and pressing the touchpad clicks.
+- **Plugin keys are in the Keys tab**, next to the ones of script mods. Each gets a free button by itself, and you can change it, also while the game runs.
+- **Fixed:** plugins that ask for memory near the game's program get room in more games.
+
+**Tested on a PC only, not on a PS5 yet.** Menus that draw things in 3D, such as boxes around enemies placed by the graphics chip, and menus made with Direct3D 9, Vulkan or OpenGL don't show.
+
+## What was new in 0.9.28
 
 - **Newer Unreal games are recognised**, up to Unreal 5.6. Their code reaches the engine's object list in another way, and MADHOUSE knows both now. This is for script mods, graphics settings and Windows plugins. Checked against the program of a real Unreal 5.6 game for PS5, not in the running game yet.
 - **Class functions are matched by a better rule.** On that game it is right for all 5,099 object classes.
@@ -31,7 +40,7 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 - **Mods that are one file named like a Windows library** (`winmm.dll`, `version.dll` and so on) go in as mods. Earlier versions took them for loaders and left them out.
 - **Class functions land in the right place.** PC and console compilers number them differently, and MADHOUSE corrects for that now, in every game.
 
-For games that don't use Unreal, a plugin that reaches into the game still needs a map: from your PC `.exe`, or [shared by someone else](maps). **Tested on a PC only, not on a PS5 yet.** Plugins that draw their own menu with the PC's graphics don't show it yet.
+For games that don't use Unreal, a plugin that reaches into the game still needs a map: from your PC `.exe`, or [shared by someone else](maps). **Tested on a PC only, not on a PS5 yet.**
 
 ## What was new in 0.9.26
 
@@ -41,7 +50,7 @@ For games that don't use Unreal, a plugin that reaches into the game still needs
 - **Keyboard keys a plugin listens for become buttons** (hold the touchpad and press another button). The game's page lists them.
 - **The page says what really happened** the last time the game ran: which plugins ran, how many functions they took over, and what they couldn't find.
 
-**This is new and tested on a PC only, not on a PS5 yet.** Plugins that draw their own menu with the PC's graphics, or change the inside of a function, don't work yet. PC programs that are packed or encrypted can't be read. [How to use it](docs/GUIDE.md#windows-plugins)
+**This is new and tested on a PC only, not on a PS5 yet.** Plugins that change the inside of a function don't work yet. PC programs that are packed or encrypted can't be read. [How to use it](docs/GUIDE.md#windows-plugins)
 
 ## What was new in 0.9.25
 

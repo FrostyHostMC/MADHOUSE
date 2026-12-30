@@ -7,7 +7,7 @@
 #include "uefind.h"
 #include "box.h"
 /* Provided by the platform (PS5 or the test bench) */
-typedef struct { uint32_t buttons; int touch; } eng_pad;
+typedef struct { uint32_t buttons; int touch, tx, ty; } eng_pad;      /* tx, ty: where the finger is, 1920 by 1080 */
 enum { B_UP=1,B_DOWN=2,B_LEFT=4,B_RIGHT=8,B_CROSS=16,B_CIRCLE=32,B_SQUARE=64,B_TRIANGLE=128,B_L1=256,B_R1=512,B_L2=1024,B_R2=2048,B_L3=4096,B_R3=8192,B_OPTIONS=16384,B_PAD=32768 };
 int    plat_pad(eng_pad *o);                 /* 0 when a controller state was read */
 double plat_now(void);                       /* seconds, steady */

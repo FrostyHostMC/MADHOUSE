@@ -296,6 +296,8 @@ local function loadkeys()
 end
 local function savekeys()
   local seen, out = {}, {}
+  local was = mh.open("keys.txt", "r")      -- plugins add theirs to the same list
+  if was then for l in was:lines() do local m, k, c = l:match("^([^|]*)|([^|]*)|([^|\r]*)"); if m and not chosen[m .. "|" .. k] and parse(c) then chosen[m .. "|" .. k] = c end end; was:close() end
   for _, b in ipairs(binds) do local id = b.mod .. "|" .. b.id
     if not seen[id] then seen[id] = true; out[#out + 1] = id .. "|" .. (b.combo and b.combo.name or "none") end end
   for id, c in pairs(chosen) do if not seen[id] then out[#out + 1] = id .. "|" .. c end end

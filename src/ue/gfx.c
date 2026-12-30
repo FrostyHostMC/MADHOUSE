@@ -49,17 +49,27 @@ int fx_pm4(uint32_t*d,uint64_t sh,uint64_t desc,uint64_t label,uint32_t seq,cons
 #undef E
   return (int)(p-d);
 }
+/* three pages: one shown, one that the last frames may still read, one to draw on */
+static struct { uint32_t*pg[3]; int w,h,next,want,no; volatile int shown; } O={.shown=-1};
+uint32_t*gfx_page(int*w,int*h){
+  if(!O.want){O.want=1;return 0;} if(O.no||!X.mem)return 0;
+  if(!O.pg[0]){ static const int S[3][2]={{1280,720},{960,540},{640,360}}; for(int i=0;i<3&&!O.pg[0];i++){ size_t f=((size_t)S[i][0]*S[i][1]*4+0xFFFF)&~(size_t)0xFFFF; uint8_t*p=plat_gpumem((f*3+0x1FFFFF)&~(size_t)0x1FFFFF,2<<20); if(!p)continue; memset(p,0,f*3); O.w=S[i][0];O.h=S[i][1]; O.pg[2]=(uint32_t*)(p+f*2);O.pg[1]=(uint32_t*)(p+f);O.pg[0]=(uint32_t*)p; }
+    if(!O.pg[0]){O.no=1;eng_log("menus: this game left no memory to draw on");return 0;} eng_log("menus: drawing on %d by %d",O.w,O.h); }
+  *w=O.w;*h=O.h; return O.pg[O.next];
+}
+void gfx_show(int on){ __asm__ volatile("sfence":::"memory"); if(!on){__atomic_store_n(&O.shown,-1,__ATOMIC_RELEASE);return;} __atomic_store_n(&O.shown,O.next,__ATOMIC_RELEASE); O.next=(O.next+1)%3; }
 /* fills in this frame's constants and writes the commands. 0: nothing to do now */
 static int prepare(gbuf*g,uint32_t*pm,uint32_t seq,int*hdr){
   int s=seq&7,k=__atomic_load_n(&X.bank,__ATOMIC_ACQUIRE); uint8_t*d=DESC(s); uint32_t t[8]={0}; static uint32_t wh[FX_PASSES][2];
   static int late; if(X.passes>=8&&*(volatile uint32_t*)(LABEL(s)+4)!=seq-8){if(++late>600){late=0;X.passes=0;}X.why="The console's graphics chip is behind, skipping a frame";return 0;} late=0;   /* that slot is still in use */
   int hdr10=(g->fmt>>56)==0x81; uint64_t v=g->va>>8; t[0]=(uint32_t)v; t[1]=(uint32_t)(v>>32)|(hdr10?50u:56u)<<20|((g->w-1u)&3u)<<30; t[2]=(g->w-1u)>>2|(g->h-1u)<<14; t[3]=g->lin?0x90000FAC:0x91B00FAC; t[5]=0x00700000;
-  const fx_plan*pl=&X.pl[k]; uint8_t*big=X.big; int all=X.look&&pl->big&&big&&X.bw>=g->w&&X.bh>=g->h,n=all?pl->np:1; if(!all&&!pl->cb.n&&!X.hud)return 0; uint64_t l=(uint64_t)LUTS(k),full=(uint64_t)g->w*g->h*4,at[5]={0,(uint64_t)big,(uint64_t)big+((full+0xFFFF)&~0xFFFFull),0,0}; at[3]=at[2]+((full+0xFFFF)&~0xFFFFull); at[4]=at[3]+((full/4+0x1FFFF)&~0xFFFFull);
+  const fx_plan*pl=&X.pl[k]; uint8_t*big=X.big; int all=X.look&&pl->big&&big&&X.bw>=g->w&&X.bh>=g->h,n=all?pl->np:1; int ov=__atomic_load_n(&O.shown,__ATOMIC_ACQUIRE); if(!all&&!pl->cb.n&&!X.hud&&ov<0)return 0; uint64_t l=(uint64_t)LUTS(k),full=(uint64_t)g->w*g->h*4,at[5]={0,(uint64_t)big,(uint64_t)big+((full+0xFFFF)&~0xFFFFull),0,0}; at[3]=at[2]+((full+0xFFFF)&~0xFFFFull); at[4]=at[3]+((full/4+0x1FFFF)&~0xFFFFull);
   *hdr=(uint16_t)(g->fmt>>32)==0x0704; uint32_t lw=0,lh=0;
   for(int i=0;i<n;i++){ fx_cb c=all?pl->p[i]:pl->cb; if(!X.look)c.n=0; uint32_t w=g->w,h=g->h,sw=w,sh=h; if(c.op>=LO_SBH){w=(w+c.ls-1)/c.ls;h=(h+c.ls-1)/c.ls;} if(c.src==FB_C){sw=lw;sh=lh;} if(c.dst==FB_C||c.dst==FB_D){lw=w;lh=h;}
     c.w=w;c.h=h;c.iw=1.f/w;c.ih=1.f/h;c.sw=sw;c.sh=sh;c.lw=lw;c.lh=lh;c.mix=pl->cb.mix;c.time=(float)(X.frames%3600)*16.667f;c.lut_lo=(uint32_t)l;c.lut_hi=(uint32_t)(l>>32);
     c.src_lo=(uint32_t)at[c.src];c.src_hi=(uint32_t)(at[c.src]>>32);c.dst_lo=(uint32_t)at[c.dst];c.dst_hi=(uint32_t)(at[c.dst]>>32);c.low_lo=(uint32_t)at[4];c.low_hi=(uint32_t)(at[4]>>32);
     if(X.hud&&i==n-1&&X.now>0){ int f=X.now>999?999:X.now; c.hud=(f>99?(uint32_t)(f/100+1)<<20:0)|(f>9?(uint32_t)(f/10%10+1)<<16:0)|(uint32_t)(f%10+1)<<12|0xBCD; c.hs=g->h<405?1:(g->h+135)/270; c.hx=g->w-g->w/40-36*c.hs; c.hy=g->h/24; }
+    c.ow=0; if(ov>=0&&i==n-1){c.ov_lo=(uint32_t)(uint64_t)O.pg[ov];c.ov_hi=(uint32_t)((uint64_t)O.pg[ov]>>32);c.ow=(uint32_t)O.w;c.oh=(uint32_t)O.h;}
     c.flags=(*hdr?FXF_HDR:0)|((uint32_t)g->fmt==0?FXF_BGR:0); wh[i][0]=w;wh[i][1]=h; memcpy(d+i*0x400,t,32); memcpy(d+i*0x400+FX_CB,&c,sizeof c); }
   return fx_pm4(pm,(uint64_t)PROG,(uint64_t)d,(uint64_t)LABEL(s),seq,wh,n);
 }
@@ -108,13 +118,13 @@ static char*whole(const char*rel){return plat_get(rel,0);}
 static void settings(void){
   char*t=whole("files/display.txt"),*l=t,*sv; int fps=0,hz=0,fx=0,st=100,hud=0; if(t)for(l=strtok_r(t,"\r\n",&sv);l;l=strtok_r(0,"\r\n",&sv)){sscanf(l,"fps %d",&fps);sscanf(l,"hz120 %d",&hz);sscanf(l,"fx %d",&fx);sscanf(l,"counter %d",&hud);sscanf(l,"strength %d",&st);} free(t);
   if(fps<-1||fps>240)fps=0; X.hz120=hz; X.fps=fps; if(X.handle>=0){X.force=X.fps||X.hz==120?-1:X.force;if(!X.fps&&X.game_rate>=0)X.force=-1;}
-  X.hud=hud; X.look=fx; if((!fx&&!hud)||X.fx<0){if(X.fx>0){X.fx=0;X.why="Off";}else if(!X.fx)X.why="Off";return;}
-  char*p=fx?whole("files/preset.ini"):0; if(fx&&!p){X.look=0;if(!hud){X.fx=0;X.why="No preset chosen";return;}} fx=X.look;
+  X.hud=hud; X.look=fx; if((!fx&&!hud&&!O.want)||X.fx<0){if(X.fx>0){X.fx=0;X.why="Off";}else if(!X.fx)X.why="Off";return;}
+  char*p=fx?whole("files/preset.ini"):0; if(fx&&!p){X.look=0;if(!hud&&!O.want){X.fx=0;X.why="No preset chosen";return;}} fx=X.look;
   if((!(X.nop&&X.orig[GOT_FLIP])&&!X.orig[GOT_CPUFLIP])||!X.orig[GOT_REG]||!X.orig[GOT_ATTR]){X.why="This game shows its frames in a way effects can't join yet";free(p);return;}
   if(!X.mem){X.mem=plat_gpumem(MEM,2<<20);if(!X.mem){X.why="The game left no graphics memory free";free(p);return;}memset(X.mem,0,0x10000);memcpy(PROG,fx_shader,sizeof fx_shader);}
   if(!fx){X.pl[X.bank].cb.mix=1;X.why="Off";X.fx=1;return;}
   while(plat_now()-X.swapped<0.5)usleep(50000);
-  int k=!X.bank; static fx_plan pl; int n=fx_parse(p,&pl,(uint16_t*)LUTS(k)); free(p); if(!n){X.look=0;X.fx=hud;X.why="None of this preset's effects are supported yet";return;}
+  int k=!X.bank; static fx_plan pl; int n=fx_parse(p,&pl,(uint16_t*)LUTS(k)); free(p); if(!n){X.look=0;X.fx=hud||O.want;X.why="None of this preset's effects are supported yet";return;}
   pl.cb.mix=(st<0?0:st>100?100:st)/100.f; X.pl[k]=pl; __asm__ volatile("sfence":::"memory"); __atomic_store_n(&X.bank,k,__ATOMIC_RELEASE); X.swapped=plat_now(); if(X.fx!=1||!strcmp(X.why,"Off")){X.fx=1;if(!strcmp(X.why,"Off")||!strncmp(X.why,"No ",3))X.why="Starting";}
   eng_log("effects: %d ready%s%s",n,pl.nmiss?", not supported: ":"",pl.miss);
 }
@@ -123,7 +133,7 @@ static void room(void){ if(X.fx<=0||!X.look||!X.pl[X.bank].big||X.big||X.bigno||
   size_t f=((size_t)w*h*4+0xFFFF)&~(size_t)0xFFFF,l=((size_t)w*h+0x3FFFF)&~(size_t)0xFFFF,n=(f*2+l*2+0x3FFFFF)&~(size_t)0x1FFFFF; void*p=plat_gpumem(n,2<<20); if(!p){X.bigno=1;eng_log("effects: no %d MB for the ones that look around, colours only",(int)(n>>20));if(!X.passes)X.why="This game left no memory for these effects";return;}
   X.bw=w;X.bh=h;__atomic_store_n(&X.big,p,__ATOMIC_RELEASE);eng_log("effects: %d MB for sharpening, bloom and blur, %d passes",(int)(n>>20),X.pl[X.bank].np); }
 static void*watcher(void*x){
-  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();} room(); { static uint32_t lf;static double lt;double n1=plat_now();uint32_t f1=X.frames;if(lt>0&&n1-lt>.1){double v=(f1-lf)/(n1-lt);static double sm;sm=sm>0&&v>sm*.7&&v<sm*1.4?sm*.5+v*.5:v;X.now=(int)(sm+.5);}lf=f1;lt=n1; } { static int was; if(was!=eng_lifted){was=eng_lifted;apply_rate();} }
+  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); static int ow; if(a!=m1||b!=m2||ow!=O.want){m1=a;m2=b;ow=O.want;settings();apply_rate();} room(); { static uint32_t lf;static double lt;double n1=plat_now();uint32_t f1=X.frames;if(lt>0&&n1-lt>.1){double v=(f1-lf)/(n1-lt);static double sm;sm=sm>0&&v>sm*.7&&v<sm*1.4?sm*.5+v*.5:v;X.now=(int)(sm+.5);}lf=f1;lt=n1; } { static int was; if(was!=eng_lifted){was=eng_lifted;apply_rate();} }
     double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; char s[400];int k=snprintf(s,sizeof s,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes); plat_put("files/stats.txt",s,k<(int)sizeof s?k:(int)sizeof s-1); last=f;t=n;} } return 0;
 }
 void gfx_start(uint8_t*base,const ue_profile*p){

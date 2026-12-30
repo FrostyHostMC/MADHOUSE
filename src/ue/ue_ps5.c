@@ -44,7 +44,7 @@ int plat_pad(eng_pad*o){
   if(!handle||!state||!user)return -1; if(h<0){int u;if(plat_now()<next)return -1;next=plat_now()+1;if(user(&u)||(h=handle(u,0,0))<0)return -1;}
   union{uint8_t b[512];uint32_t w;}d;memset(&d,0,sizeof d);if(state(h,&d)){h=-1;return -1;} if(!d.b[76]||d.w>>31){o->buttons=0;o->touch=0;return 0;}
   static const struct{uint32_t p,o;}M[]={{0x10,B_UP},{0x40,B_DOWN},{0x80,B_LEFT},{0x20,B_RIGHT},{0x4000,B_CROSS},{0x2000,B_CIRCLE},{0x8000,B_SQUARE},{0x1000,B_TRIANGLE},{0x400,B_L1},{0x800,B_R1},{0x100,B_L2},{0x200,B_R2},{2,B_L3},{4,B_R3},{8,B_OPTIONS},{0x100000,B_PAD}};
-  o->buttons=0;for(size_t i=0;i<sizeof M/sizeof*M;i++)if(d.w&M[i].p)o->buttons|=M[i].o; o->touch=d.b[52]>0; return 0;
+  o->buttons=0;for(size_t i=0;i<sizeof M/sizeof*M;i++)if(d.w&M[i].p)o->buttons|=M[i].o; o->touch=d.b[52]>0; o->tx=d.b[60]|d.b[61]<<8;o->ty=d.b[62]|d.b[63]<<8; return 0;
 }
 void*plat_sym(const char*lib,const char*name){uint32_t h;void*r=0;K_IN;pid_t p=getpid();if(!kernel_dynlib_handle(p,lib,&h))r=(void*)kernel_dynlib_dlsym(p,h,name);K_OUT;return r;}
 int plat_poke(void*at,uint64_t v){K_IN;pid_t p=getpid();intptr_t pg=(intptr_t)at&~0x3FFFll;if(!kernel_mprotect(p,pg,0x4000,3))*(volatile uint64_t*)at=v;else mdbg_copyin(p,&v,(intptr_t)at,8);K_OUT;return*(volatile uint64_t*)at==v?0:-1;}
@@ -74,14 +74,14 @@ static void*engine(void*x){
   if(e==1)return 0;                                       /* MADHOUSE doesn't want us in this game */
   if(e){klog_printf("[madhouse] no link (%d)\n",-e);snprintf(m,sizeof m,"MADHOUSE is in the game, but couldn't reach the app (code %d). Nothing was changed.",-e);plat_notify(m);return 0;}
   box_run();
-  if(plat_mtime("pc")>=0){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t pt;pthread_attr_t pa;pthread_attr_init(&pa);pthread_attr_setstacksize(&pa,1<<20);pthread_attr_setdetachstate(&pa,PTHREAD_CREATE_DETACHED);pthread_create(&pt,&pa,plugins,0);if(plat_mtime("scripts-on")<0&&plat_mtime("files/display.txt")<0)return 0;}
+  int menus=0; if(plat_mtime("pc")>=0){menus=1;eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t pt;pthread_attr_t pa;pthread_attr_init(&pa);pthread_attr_setstacksize(&pa,1<<20);pthread_attr_setdetachstate(&pa,PTHREAD_CREATE_DETACHED);pthread_create(&pt,&pa,plugins,0);if(plat_mtime("scripts-on")<0&&plat_mtime("files/display.txt")<0){if(plat_mtime("profile.txt")<0){eng_log("no notes about this game, so mod menus can't be drawn");return 0;} menus=2;}}   /* plugins draw their menus through the picture part */
   /* Only go on when the notes match the game in memory. It may still be settling, so look for a while.
    * A different version agrees nowhere; one pointer the game changed itself is no reason to stop. */
-  is_x4=plat_mtime("gta4")>=0; int uni=(is_x4||plat_mtime("unity")>=0)&&plat_mtime("scripts-on")>=0; if(uni){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t ut;pthread_attr_t ua;pthread_attr_init(&ua);pthread_attr_setstacksize(&ua,1<<20);pthread_attr_setdetachstate(&ua,PTHREAD_CREATE_DETACHED);pthread_create(&ut,&ua,unity,0);if(plat_mtime("files/display.txt")<0||plat_mtime("profile.txt")<0)return 0;}
+  is_x4=plat_mtime("gta4")>=0; int uni=(is_x4||plat_mtime("unity")>=0)&&plat_mtime("scripts-on")>=0; if(uni){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t ut;pthread_attr_t ua;pthread_attr_init(&ua);pthread_attr_setstacksize(&ua,1<<20);pthread_attr_setdetachstate(&ua,PTHREAD_CREATE_DETACHED);pthread_create(&ut,&ua,unity,0);if((!menus&&plat_mtime("files/display.txt")<0)||plat_mtime("profile.txt")<0)return 0;}
   static ue_profile p; char*t=plat_get("profile.txt",0); if(!t||ue_profile_parse(t,&p)){free(t);tell("MADHOUSE has no notes about this game yet. Set the picture choice again, then restart the game.");return 0;} free(t);
   int same=0; for(int go=0;go<60;go++){ if(go)usleep(500000); same=0; for(int i=0;i<p.nck;i++)same+=readable(base_+p.ck_at[i],8)&&*(uint8_t**)(base_+p.ck_at[i])==base_+p.ck_to[i]; if(same*4>=p.nck*3)break; }
-  if(!p.nck||same*4<p.nck*3){snprintf(m,sizeof m,"This game doesn't match MADHOUSE's notes (%d of %d). In MADHOUSE, press Read again on the game's page.",same,p.nck);tell(m);return 0;}
-  if(!uni)eng_openlog(); eng_log("MADHOUSE's part is in the game (%d of %d points match)",same,p.nck); if(!uni){keep_pipe(); pad_find();} if(plat_mtime("files/display.txt")>=0){eng_log("picture and frame rate: starting");gfx_start(base_,&p);eng_log("picture and frame rate: listening");}
+  if(!p.nck||same*4<p.nck*3){if(menus==2){eng_log("this game doesn't match the notes (%d of %d), so mod menus can't be drawn",same,p.nck);return 0;}snprintf(m,sizeof m,"This game doesn't match MADHOUSE's notes (%d of %d). In MADHOUSE, press Read again on the game's page.",same,p.nck);tell(m);return 0;}
+  if(!uni)eng_openlog(); eng_log("MADHOUSE's part is in the game (%d of %d points match)",same,p.nck); if(!uni){keep_pipe(); pad_find();} if(menus||plat_mtime("files/display.txt")>=0){eng_log("picture and frame rate: starting");gfx_start(base_,&p);eng_log("picture and frame rate: listening");}
   if(uni||plat_mtime("scripts-on")<0)return 0;                 /* nothing here needs the script engine */
   int r=eng_boot(base_,&p);if(r){snprintf(m,sizeof m,"Script mods and Unreal graphics settings didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}
   return 0;

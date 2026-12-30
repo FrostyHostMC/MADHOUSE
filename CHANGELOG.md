@@ -9,6 +9,13 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.29 beta (December 30, 2026)
+
+- Mod menus and trainers made with Direct3D 11 or 12 draw over the game. Tested on a PC only, not on a PS5 yet.
+- The touchpad moves the pointer in them, pressing it clicks.
+- Keys of Windows plugins are in the Keys tab and can be changed there.
+- Plugins that need memory near the game's program get it in more games.
+
 ## 0.9.28 beta (December 30, 2026)
 
 **Fixed**
