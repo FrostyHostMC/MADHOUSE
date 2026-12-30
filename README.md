@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.25_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.26_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,17 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.25
+## What's new in 0.9.26
+
+- **MADHOUSE is its own plugin loader now.** 64-bit Windows plugins (`.asi`, `.dll`) run inside a PS5 game, in the same MADHOUSE part that already runs scripts. No other loader, no list made for one mod.
+- **Any game can get a map.** Send the `.exe` of your own PC copy to the game's page. MADHOUSE matches it with the PS5 version by itself, function by function. Plugins use that map to call the game, change its values and take over its functions.
+- **Maps can be shared.** A map only says where things are, with nothing of the game in it. If one for your game version is in [maps](maps), MADHOUSE gets it by itself and you don't need the PC game.
+- **Keyboard keys a plugin listens for become buttons** (hold the touchpad and press another button). The game's page lists them.
+- **The page says what really happened** the last time the game ran: which plugins ran, how many functions they took over, and what they couldn't find.
+
+**This is new and tested on a PC only, not on a PS5 yet.** Plugins that draw their own menu with the PC's graphics, or change the inside of a function, don't work yet. PC programs that are packed or encrypted can't be read. [How to use it](docs/GUIDE.md#windows-plugins)
+
+## What was new in 0.9.25
 
 - **GTA VI mods (`.asi`, `.dll`, Luau).** They run in [VIModLoader](https://github.com/flashierpeak/VIModLoader) by flashierpeak, a loader made for the PS5. You add the mod's zip as you downloaded it. MADHOUSE unpacks it, puts each file where the loader looks, leaves the PC installers out, downloads the loader once and starts it. Turning the mod off takes its files out again. The loader has its own switch under the mod list.
 - **MADHOUSE says what a Windows plugin needs**, in every PS5 game. It reads that from the plugin itself: "made for UE4SS.dll", for example, or "changes the PC game's own program".
@@ -152,7 +162,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 
 ## Credits
 
-- **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, and whose source showed how such mods are laid out
+- **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, whose source showed how such mods are laid out, and whose exception code the plugin loader is built on
 - **Darkatek7** and contributors for [ProsperoSunshine](https://github.com/Darkatek7/ProsperoSunshine) (GPL-3.0). MADHOUSE uses its code to read the PS5's picture and sound and to add a controller
 - **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh), which passes the first two notes on when you're away
 - **quer3q** for [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng) (GPL-3.0), which MADHOUSE downloads for games that need it

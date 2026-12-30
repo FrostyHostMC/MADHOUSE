@@ -135,3 +135,14 @@ You need a jailbroken PS4 with [GoldHEN](https://github.com/GoldHEN/GoldHEN), an
 5. Pick a game, start it once so MADHOUSE can read its files, close it, and add a mod.
 
 MADHOUSE adds one line for the game to GoldHEN's `plugins.ini` and keeps a copy of the old list. Script mods, ReShade and picture settings don't work on PS4 games yet.
+
+## Windows plugins
+
+For `.asi` and 64-bit `.dll` mods in PS5 games. New in 0.9.26 and not confirmed on a PS5 yet, so save first and stay offline. (GTA VI and GTA IV mods go their own way: just add them.)
+
+1. Add the mod to its game like any other. MADHOUSE leaves out PC loaders such as `dinput8.dll`, because it does that job.
+2. Below the mod list, look at **Windows plugins**. If it asks for a map, send the `.exe` of your own PC copy of the game, the same way you add a mod. It takes a minute or two, and the `.exe` stays on your PS5.
+3. Load nexHEN, then start the game from MADHOUSE.
+4. Afterwards the same box says which plugins ran, what they took over, and which buttons their keys got.
+
+The PC version and the PS5 version should be close to each other. If the game updates, make the map again. With **Save map** you can share it: it holds places only. Maps for others go in [maps](../maps).

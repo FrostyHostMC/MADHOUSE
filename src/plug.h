@@ -26,6 +26,21 @@ static const char *pl_why(const char *file) {
   char im[160]; int b = pl_imports(file, im, sizeof im); char *w = why_buf(); if (!b) return "Windows program code";
   if (*im) snprintf(w, 220, "Windows plugin made for %.110s, which this game doesn't have on a console", im); else snprintf(w, 220, "Windows plugin that changes the PC game's own program. The console version has another program, so it finds nothing to change"); return w;
 }
+/* ---- plugins MADHOUSE runs itself ---- */
+#define PCPROXY "dinput8.dll|dinput.dll|dsound.dll|winmm.dll|version.dll|xinput1_3.dll|xinput1_4.dll|xinput9_1_0.dll|d3d9.dll|d3d10.dll|d3d11.dll|d3d12.dll|dxgi.dll|dwmapi.dll|winhttp.dll|wininet.dll|bink2w64.dll|ue4ss.dll|scripthookv.dll|asiloader.dll|ultimate-asi-loader.dll"
+static __thread const char *pc_map_of;                 /* set by whoever plans: whether this game has its map */
+static int pc_can(const plan *p, const char *root, const item *it, char *miss, size_t mn) {   /* 64-bit, and everything it can't start without is Windows or in the mod */
+  char f[P], im[300], *sv; *miss = 0; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f || dll_kind(f) != DLL_NATIVE || pl_imports(f, im, sizeof im) != 64) return 0;
+  for (char *l = strtok_r(im, ", ", &sv); l; l = strtok_r(0, ", ", &sv)) { int have = 0; for (int i = 0; i < p->n && !have; i++) have = !strcasecmp(base(p->v[i].src), l); if (!have) { snprintf(miss, mn, "%.80s", l); return -1; } } return 1;
+}
+static int pc_kind(const plan *p, const char *root, item *it, const char *l, const char *mod, char *dst, size_t dn) {   /* as lo_kind: 1 goes in, 2 skip, 0 not ours */
+  static __thread char was[P]; static __thread int wn, any, nd; static __thread char dirs[8][200]; const char *b = base(l), *x = ext(l); char ms[90]; if (strstr(l, "bepinex/") || strstr(l, "melonloader/")) return 0;
+  if (strcmp(was, root) || wn != p->n) { snprintf(was, sizeof was, "%s", root); wn = p->n; any = nd = 0; for (int i = 0; i < p->n; i++) { char q[P]; snprintf(q, sizeof q, "%s", PTH(&p->v[i])); lower(q); if (!in(ext(q), ".asi|.dll") || in(base(q), PCPROXY) || strstr(q, "ue4ss/") || pc_can(p, root, &p->v[i], ms, sizeof ms) != 1) continue; any = 1; char *s = strrchr(q, '/'); if (s) s[1] = 0; else *q = 0; int k = 0; while (k < nd && strcmp(dirs[k], q)) k++; if (k == nd && nd < 8 && strlen(q) < 200) strcpy(dirs[nd++], q); } }
+  if (!any) return 0; if (in(x, ".asi|.dll")) { if (in(b, PCPROXY)) { it->why = "Loads mods on a PC; MADHOUSE does this job itself"; return 2; } if (pc_can(p, root, it, ms, sizeof ms) != 1) return 0; }
+  else { if (!in(x, ".ini|.json|.cfg|.toml|.xml|.dat|.txt|.yaml|.yml|.bin|.csv") || in(b, "readme.txt|changelog.txt|license.txt|credits.txt|install.txt") || strstr(b, "readme")) return 0; int k = 0; while (k < nd && strncmp(l, dirs[k], strlen(dirs[k]))) k++; if (k == nd || (!*dirs[k] && strchr(l, '/'))) return 0; }
+  char nm[70]; int k = 0; for (const char *c = mod; *c && k < 60; c++) if (isalnum((uint8_t)*c) || *c == '_' || *c == '-' || (*c == ' ' && k)) nm[k++] = *c; while (k && nm[k - 1] == ' ') k--; nm[k] = 0; if (!k) strcpy(nm, "Plugin"); const char *cut = nd == 1 ? dirs[0] : ""; const char *sp = PTH(it); if (*cut && !strncmp(l, cut, strlen(cut))) sp += strlen(cut); if (snprintf(dst, dn, "PC/%s/%s", nm, sp) >= (int)dn) return 0;
+  it->why = !in(x, ".asi|.dll") ? "Belongs to a Windows plugin" : pc_map_of ? "Windows plugin, runs in MADHOUSE inside the game. This game has a map, so it can reach the game" : "Windows plugin, runs in MADHOUSE inside the game. It needs this game's map first: see below the mod list"; return 1;
+}
 /* ---- loaders with a console version ---- */
 typedef struct { const char *name, *game, *marks[4], *dir, *tools, *url, *sha; int port; } plo;
 static const plo LO[] = { { "VIModLoader", "Grand Theft Auto VI", { "ViceHook.dll", "vise_core.dll", "vise_plugin_init", 0 }, "GTAVI-MODS", "vicehook.dll|vise_core.dll|xinput1_4.dll|xinput1_3.dll|xinput9_1_0.dll|dinput8.dll|winmm.dll|version.dll",

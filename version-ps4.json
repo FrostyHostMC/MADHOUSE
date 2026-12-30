@@ -1,11 +1,10 @@
 {
- "version": "0.9.25",
- "sha256": "0c58ada31f8e2bd620be9cdfc16da0251be4f169c121698d2ab1f1d81b64cfa2",
- "size": 5883872,
+ "version": "0.9.26",
+ "sha256": "26107a97b6aa40f9b928b6bbf5f581d3a419a3469740e6640948652d8c326dbf",
+ "size": 6211776,
  "notes": [
-  "GTA VI mods: MADHOUSE sorts the files, gets VIModLoader and starts it for you.",
-  "Windows plugins now say which loader they need.",
-  "A mod's own text shows PlayStation buttons instead of PC keys.",
-  "Reset a script mod's settings without removing it."
+  "MADHOUSE is its own loader now: 64-bit Windows plugins (.asi, .dll) run inside PS5 games. New, tested on a PC only, so save first.",
+  "Send the .exe of your own PC copy to a game's page and MADHOUSE makes a map of that game by itself. Maps can be shared.",
+  "The game's page shows which plugins ran and which buttons their keys got."
  ]
 }

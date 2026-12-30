@@ -14,6 +14,7 @@
 #include <sys/types.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
+#include <sys/mman.h>
 #include <ps5/kernel.h>
 #include <ps5/klog.h>
 #include <ps5/mdbg.h>
@@ -57,6 +58,13 @@ void*plat_gpumem(size_t n,size_t al){
   K_IN; pid_t p=getpid();uint32_t h=1;if(!kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory"))h=0x2001; uint64_t(*size)(void)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelGetDirectMemorySize");int(*get)(int64_t,int64_t,uint64_t,uint64_t,int,int64_t*)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelAllocateDirectMemory");int(*map)(void**,uint64_t,int,int,int64_t,uint64_t)=(void*)kernel_dynlib_dlsym(p,h,"sceKernelMapDirectMemory"); K_OUT;
   int64_t off=0;void*va=0;if(!size||!get||!map||get(0,(int64_t)size(),n,al,3,&off)||map(&va,n,0x33,0,off,al))return 0;return va;}
 static uint8_t*base_;
+/* Windows plugins (pe/): memory that can run, addresses nobody uses, and the gs register */
+void*plat_exec(void*w,size_t n){void*p=mmap(w,n,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON|(w?MAP_FIXED:0),-1,0);if(p==MAP_FAILED)return 0;K_IN;int r=kernel_mprotect(getpid(),(intptr_t)p,n,7);K_OUT;if(!r)return p;munmap(p,n);return 0;}
+static void*krn(const char*n){K_IN;pid_t p=getpid();void*r=(void*)kernel_dynlib_dlsym(p,1,n);if(!r)r=(void*)kernel_dynlib_dlsym(p,0x2001,n);K_OUT;return r;}
+void*plat_reserve(void*w,size_t n){int(*f)(void**,size_t,int,size_t)=krn("sceKernelReserveVirtualRange");void*p=w;if(f&&!f(&p,n,0,0x10000)&&p)return p;p=mmap(w,n,PROT_NONE,MAP_PRIVATE|MAP_ANON,-1,0);return p==MAP_FAILED?0:p;}
+int plat_gs(void*t){static int(*f)(int,void*);if(!f)f=krn("sysarch");if(!f)return -1;uint64_t v=(uint64_t)t,g=0;if(!t)return f(130,&g);return f(131,&v)||f(130,&g)||g!=v?-1:0;}
+int pe_start(uint8_t*game,size_t n,const char*dir);
+static void*plugins(void*x){(void)x;sleep(3);int r=pe_start(base_,0x30000000,"PC");eng_log("[pc] %s (%d)",r?"no Windows plugin runs":"Windows plugins are running",r);return 0;}
 static int readable(const void*p,size_t n){static int f[2]={-1,-1};if(f[0]<0&&pipe(f))return 0;char j[64];if(n>64)n=64;ssize_t w=write(f[1],p,n);if(w<=0)return 0;read(f[0],j,w);return 1;}
 static void tell(const char*m){box_say(m);plat_notify(m);}
 int eng_boot_unity(void),eng_boot_gta(void); static int is_x4;
@@ -66,6 +74,7 @@ static void*engine(void*x){
   if(e==1)return 0;                                       /* MADHOUSE doesn't want us in this game */
   if(e){klog_printf("[madhouse] no link (%d)\n",-e);snprintf(m,sizeof m,"MADHOUSE is in the game, but couldn't reach the app (code %d). Nothing was changed.",-e);plat_notify(m);return 0;}
   box_run();
+  if(plat_mtime("pc")>=0){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t pt;pthread_attr_t pa;pthread_attr_init(&pa);pthread_attr_setstacksize(&pa,1<<20);pthread_attr_setdetachstate(&pa,PTHREAD_CREATE_DETACHED);pthread_create(&pt,&pa,plugins,0);if(plat_mtime("scripts-on")<0&&plat_mtime("files/display.txt")<0)return 0;}
   /* Only go on when the notes match the game in memory. It may still be settling, so look for a while.
    * A different version agrees nowhere; one pointer the game changed itself is no reason to stop. */
   is_x4=plat_mtime("gta4")>=0; int uni=(is_x4||plat_mtime("unity")>=0)&&plat_mtime("scripts-on")>=0; if(uni){eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t ut;pthread_attr_t ua;pthread_attr_init(&ua);pthread_attr_setstacksize(&ua,1<<20);pthread_attr_setdetachstate(&ua,PTHREAD_CREATE_DETACHED);pthread_create(&ut,&ua,unity,0);if(plat_mtime("files/display.txt")<0||plat_mtime("profile.txt")<0)return 0;}

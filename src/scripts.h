@@ -133,7 +133,7 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
   int lua = isfile(FN("lua")), cv = isfile(FN("files/cvars.txt")), modp = isfile(FN("files/preset-mod.ini")); const char *look = DV("look"); if (!*look && modp) look = "mod"; if (!strcmp(look, "mod") && !modp) look = "";
   int fx = *look && strcmp(DV("fx"), "0"), fps = atoi(DV("fps")), hz = atoi(DV("hz120")); sb b = { 0 }; if (fps) sbf(&b, "fps %d\n", fps); if (hz) sbs(&b, "hz120 1\n"); if (fps && *DV("counter")) sbs(&b, "counter 1\n"); if (fx) sbf(&b, "fx 1\nstrength %s\n", *DV("strength") ? DV("strength") : "100"); size_t plain = b.n;
   if (ue) { if (fps) { int iv = (hz ? 120 : 60) / (fps > 0 ? fps : 120); sbf(&b, "cvar t.MaxFPS=%d\ncvar rhi.SyncInterval=%d\n", fps > 0 ? fps : 0, iv < 1 ? 1 : iv); } if (*DV("res")) sbf(&b, "cvar r.DynamicRes.OperationMode=0\ncvar r.ScreenPercentage=%s\n", DV("res")); for (size_t i = 0; i < sizeof SETS / sizeof *SETS; i++) if (!strcmp(DV(SETS[i].k), SETS[i].v)) sbs(&b, SETS[i].cv); }
-  int x4 = isfile(FN("gta4")) && lua, uni = (isfile(FN("unity")) || x4) && lua; int cvd = b.n > plain, on = uni || (known && (lua || cv || b.n)), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
+  int x4 = isfile(FN("gta4")) && lua, uni = (isfile(FN("unity")) || x4) && lua; int cvd = b.n > plain, on = uni || isfile(FN("pc")) || (known && (lua || cv || b.n)), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
   mkdirs(FN("files")); chmod(dir, 0777); chmod(f, 0777);
   if (fx) { snprintf(g, sizeof g, "%s/files/preset.ini", dir); const char *t = 0; char *own = 0; if (!strcmp(look, "mod")) t = own = slurp(FN("files/preset-mod.ini"), 1 << 18, 0); else for (size_t i = 0; i < sizeof LOOK / sizeof *LOOK; i++) if (!strcmp(LOOK[i].id, look)) t = LOOK[i].ini;
     if (t) { char *old = slurp(g, 1 << 18, 0); if (!old || strcmp(old, t)) bad |= spit(g, t, strlen(t)); chmod(g, 0666); free(old); } free(own); }
@@ -146,7 +146,8 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
 /* after the mod layer: script files, presets and tweaks from every mod that is on */
 static int scr_commit(const char *tid, slist *l, const char *cv, char *why, size_t wn) {
   char f[P], dir[P]; snprintf(dir, sizeof dir, UEDIR "/%s", tid); int lua = 0; for (int i = 0; i < l->n; i++) lua |= !strncmp(l->v[i].dst, "Mods/", 5) && strncmp(l->v[i].dst, "Mods/shared/", 12);
-  if (scr_sync(tid, l)) { snprintf(why, wn, "Couldn't copy the mod's files"); return -1; }
+  int pc = 0; for (int i = 0; i < l->n; i++) pc |= !strncmp(l->v[i].dst, "PC/", 3);
+  if (scr_sync(tid, l)) { snprintf(why, wn, "Couldn't copy the mod's files"); return -1; } if (pc) { if (spit(FN("pc"), "1", 1)) return -1; chmod(f, 0666); } else unlink(FN("pc"));
   if (lua) { if (spit(FN("lua"), "1", 1)) return -1; } else { unlink(FN("lua")); unlink(FN("unity")); unlink(FN("gta4")); } if (cv) { mkdirs(FN("files")); if (spit(FN("files/cvars.txt"), cv, strlen(cv))) return -1; chmod(f, 0666); } else unlink(FN("files/cvars.txt"));
   return scr_refresh(tid, why, wn);
 }

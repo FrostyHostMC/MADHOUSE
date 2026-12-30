@@ -1,6 +1,10 @@
 /* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 #include "automap.h"
+#pragma GCC diagnostic ignored "-Wunused-function"
+#include "../pe/sig.h"
+#include "../pe/gmap.h"
 #include <fcntl.h>
+#include <setjmp.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +13,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 typedef uint8_t u8; typedef uint32_t u32; typedef uint64_t u64;
+static __thread jmp_buf oom; static void *cal(size_t n, size_t z) { void *p = calloc(n ? n : 1, z); if (!p) longjmp(oom, 1); return p; }
 static u32 r32(const u8 *p) { u32 v; memcpy(&v, p, 4); return v; } static u64 r64(const u8 *p) { u64 v; memcpy(&v, p, 8); return v; } static uint16_t r16(const u8 *p) { uint16_t v; memcpy(&v, p, 2); return v; }
 typedef struct { u64 va, n, fn; const u8 *p; int x, w; } seg;
 typedef struct { u32 at, n; } span;
@@ -16,7 +21,7 @@ typedef struct { u64 k; float w; } tok;                    /* a text or an odd n
 typedef struct { u32 va, end; span t, c, g; int m; float sure; int how; } fun;   /* m: its partner */
 typedef struct { u64 slot, to; } ptr_;
 typedef struct { u8 *map; size_t mn; seg s[24]; int ns, pe; u64 base; fun *f; int n; tok *t; size_t nt, ct; u32 *c; size_t nc, cc; u32 *g; size_t ng, cg; ptr_ *p; size_t np; span *by; u32 *byl; } img;
-#define GROW(a, n, c) do { if ((n) >= (c)) { (c) = (c) * 2 + 4096; (a) = realloc((a), (c) * sizeof *(a)); if (!(a)) abort(); } } while (0)
+#define GROW(a, n, c) do { if ((n) >= (c)) { (c) = (c) * 2 + 4096; (a) = realloc((a), (c) * sizeof *(a)); if (!(a)) longjmp(oom, 1); } } while (0)
 static u64 mix(u64 h) { h ^= h >> 33; h *= 0xff51afd7ed558ccdull; h ^= h >> 33; h *= 0xc4ceb9fe1a85ec53ull; return h ^ h >> 33; }
 static const seg *sg(const img *m, u64 va) { for (int i = 0; i < m->ns; i++) if (va - m->s[i].va < m->s[i].n) return m->s + i; return 0; }
 static const u8 *at(const img *m, u64 va, u64 n) { const seg *s = sg(m, va); return s && va - s->va + n <= s->fn ? s->p + (va - s->va) : 0; }
@@ -60,15 +65,19 @@ static void leaves(img *m) {
   for (int i = 0; i < m->n; i++) { const fun *f = m->f + i; const seg *s = sg(m, f->va); if (!s || f->va - s->va >= s->fn) continue; const u8 *p = s->p + (f->va - s->va); u64 left = s->fn - (f->va - s->va); u32 len = f->end - f->va; if (len > left) len = (u32)left; for (u32 o = 0; o < len;) { ins x; int l = dec(p + o, left - o > 64 ? 64 : (int)(left - o), &x); if (l < 0) { o++; continue; } u64 to = 0, nx = (u64)f->va + o + l; if (x.rel && x.rsz == 4 && x.map != 1) to = nx + (int64_t)(int32_t)r32(p + o + x.rel); else if (x.rip && !x.map && x.op == 0x8D) to = nx + (int64_t)(int32_t)r32(p + o + x.rip); if (to) { const seg *q = to >= s->va && to - s->va < s->fn ? s : sg(m, to); if (q && q->x && fn_at(m, to) < 0) { GROW(w, n, c); w[n++] = to; } } o += l; } }
   if (n) qsort(w, n, 8, cmp8); int have = m->n, cap = m->n; for (size_t i = 0; i < n; i++) { if (i && w[i] == w[i - 1]) continue; const seg *s = sg(m, w[i]); u64 e = s->va + s->fn; if (w[i] >= e) continue; int lo = 0, hi = have; while (lo < hi) { int z = (lo + hi) / 2; if (m->f[z].va <= w[i]) lo = z + 1; else hi = z; } if (lo < have && m->f[lo].va < e) e = m->f[lo].va; for (size_t k = i + 1; k < n; k++) if (w[k] != w[i]) { if (w[k] < e) e = w[k]; break; } if (e - w[i] > 4096) e = w[i] + 4096; const u8 *p = s->p + (w[i] - s->va); while (e > w[i] + 1 && (p[e - w[i] - 1] == 0xCC || p[e - w[i] - 1] == 0x90)) e--; fun *old = m->f; add_f(m, &cap, w[i], e); (void)old; } free(w); qsort(m->f, m->n, sizeof *m->f, cmpf);
 }
+/* a fake-signed program is the same ELF with its pieces moved: says where a piece of the file went; ~0: it's locked */
+static u64 self_at(const u8 *d, size_t n, const u8 *e, u64 o) {
+  if (e == d) return o; int k = r16(d + 24), pn = r16(e + 56), pz = r16(e + 54); u64 ph = r64(e + 32); for (int i = 0; i < k && 0x20 + i * 32ull + 32 <= n; i++) { const u8 *q = d + 0x20 + i * 32; u64 f = r64(q); if (!(f & 0x800)) continue; int id = (int)(f >> 20 & 0xFFF); if (id >= pn) continue; const u8 *p = e + ph + (u64)id * pz; u64 po = r64(p + 8), fz = r64(p + 32); if (o < po || o >= po + fz) continue; if (f & 10) return ~0ull; return r64(q + 8) + (o - po); } return ~0ull - 1;
+}
 static int load_elf(img *m, char *err, int en) {
-  const u8 *d = m->map; size_t n = m->mn; if (n < 0x1000 || memcmp(d, "\x7f""ELF\2\1", 6)) { snprintf(err, en, "the console's program isn't decrypted"); return -1; } u64 ph = r64(d + 32), eh = 0, ehn = 0, dy = 0, dyn = 0, dl = 0, dln = 0; int k = r16(d + 56), pz = r16(d + 54); if (ph + (u64)k * pz > n) return -1;
-  for (int i = 0; i < k; i++) { const u8 *q = d + ph + i * pz; u32 t = r32(q), f = r32(q + 4); u64 o = r64(q + 8), v = r64(q + 16), fz = r64(q + 32), mz = r64(q + 40); if (o > n) continue; if (o + fz > n) fz = n - o;
+  const u8 *d = m->map, *e_ = d; size_t n = m->mn; if (n > 0x1000 && r32(d) == 0x1D3D154F) { u64 h = 0x20 + r16(d + 24) * 32ull; if (h + 64 < n) e_ = d + h; } if (n < 0x1000 || memcmp(e_, "\x7f""ELF\2\1", 6)) { snprintf(err, en, "the console's program isn't decrypted"); return -1; } u64 ph = (u64)(e_ - d) + r64(e_ + 32), eh = 0, ehn = 0, dy = 0, dyn = 0, dl = 0, dln = 0; int k = r16(e_ + 56), pz = r16(e_ + 54); if (ph + (u64)k * pz > n) { snprintf(err, en, "the console's program is damaged"); return -1; }
+  for (int i = 0; i < k; i++) { const u8 *q = d + ph + i * pz; u32 t = r32(q), f = r32(q + 4); u64 o = r64(q + 8), v = r64(q + 16), fz = r64(q + 32), mz = r64(q + 40); if (fz) { o = self_at(d, n, e_, o); if (o == ~0ull) { snprintf(err, en, "the console's program is still locked"); return -1; } } if (o > n) continue; if (o + fz > n) fz = n - o;
     if ((t == 1 || t == 0x61000010) && mz && m->ns < 24 && v < 0xF0000000u) { seg *g = m->s + m->ns++; g->va = v; g->n = mz; g->fn = fz; g->p = d + o; g->x = f & 1; g->w = f >> 1 & 1; } else if (t == 0x6474e550) { eh = v; ehn = fz; } else if (t == 2) { dy = o; dyn = fz; } else if (t == 0x61000000) { dl = o; dln = fz; } }
   int cap = 0; const u8 *h = eh ? at(m, eh, 12) : 0; if (h && h[0] == 1 && h[2] == 3 && h[3] == 0x3B) { u32 c = r32(h + 8); const u8 *t = at(m, eh + 12, (u64)c * 8); for (u32 i = 0; t && i < c; i++) { u64 a = eh + (int64_t)(int32_t)r32(t + i * 8), fd = eh + (int64_t)(int32_t)r32(t + i * 8 + 4); const u8 *e = at(m, fd, 24); if (!e || !sg(m, a) || !sg(m, a)->x) continue; u32 ln = r32(e + 12); if (ln) add_f(m, &cap, a, a + ln); } }
   (void)ehn; int fromtab = m->n;
   /* functions without an entry: whatever is called and starts after padding or a return */
   if (fromtab) qsort(m->f, m->n, sizeof *m->f, cmpf);
-  for (int s = 0; s < m->ns; s++) { seg *g = m->s + s; if (!g->x) continue; u8 *seen = calloc(g->fn / 8 + 1, 1); if (!seen) return -1; for (u64 i = 0; i + 16 < g->fn; i++) if (g->p[i] == 0xE8) { u64 to = g->va + i + 5 + (int64_t)(int32_t)r32(g->p + i + 1); if (to - g->va >= g->fn || (to & 15)) continue; const u8 *q = g->p + (to - g->va); if (q > g->p && q[-1] != 0xCC && q[-1] != 0x90 && q[-1] != 0xC3 && q[-1] != 0 && q[-1] != 0x0B) continue; seen[(to - g->va) >> 3] |= 1; }
+  for (int s = 0; s < m->ns; s++) { seg *g = m->s + s; if (!g->x) continue; u8 *seen = cal(g->fn / 8 + 1, 1); if (!seen) return -1; for (u64 i = 0; i + 16 < g->fn; i++) if (g->p[i] == 0xE8) { u64 to = g->va + i + 5 + (int64_t)(int32_t)r32(g->p + i + 1); if (to - g->va >= g->fn || (to & 15)) continue; const u8 *q = g->p + (to - g->va); if (q > g->p && q[-1] != 0xCC && q[-1] != 0x90 && q[-1] != 0xC3 && q[-1] != 0 && q[-1] != 0x0B) continue; seen[(to - g->va) >> 3] |= 1; }
     for (u64 i = 0; i + 16 < g->fn; i += 16) if (g->p[i] == 0x55 && g->p[i + 1] == 0x48 && g->p[i + 2] == 0x89 && g->p[i + 3] == 0xE5) seen[i >> 3] |= 1;
     int have = m->n; fun *old = m->f; u64 *nw = 0; size_t nn = 0, nc = 0; for (u64 i = 0; i + 16 < g->fn; i += 16) if (seen[i >> 3]) { m->f = old; m->n = have; if (have && fn_at(m, g->va + i) >= 0) continue; GROW(nw, nn, nc); nw[nn++] = g->va + i; }
     m->f = old; m->n = have; for (size_t i = 0; i < nn; i++) { u64 e = i + 1 < nn ? nw[i + 1] : g->va + g->fn; int lo = 0, hi = have; while (lo < hi) { int z = (lo + hi) / 2; if (m->f[z].va <= nw[i]) lo = z + 1; else hi = z; } if (lo < have && m->f[lo].va < e) e = m->f[lo].va; if (e - nw[i] > 60000) e = nw[i] + 60000; add_f(m, &cap, nw[i], e); } free(nw); free(seen); qsort(m->f, m->n, sizeof *m->f, cmpf); }
@@ -101,12 +110,12 @@ static void study(img *m) {
     f->t.n = (u32)m->nt - f->t.at; f->c.n = (u32)m->nc - f->c.at; f->g.n = (u32)m->ng - f->g.at; if (f->t.n > 1) { qsort(m->t + f->t.at, f->t.n, sizeof(tok), cmpt); u32 k = f->t.at + 1; for (u32 j = f->t.at + 1; j < f->t.at + f->t.n; j++) if (m->t[j].k != m->t[k - 1].k) m->t[k++] = m->t[j]; f->t.n = k - f->t.at; m->nt = k; } }
   free(nm);
   /* who calls it */
-  m->by = calloc(m->n + 1, sizeof *m->by); m->byl = malloc((m->nc + 1) * 4); for (size_t i = 0; i < m->nc; i++) m->by[m->c[i]].n++; u32 a = 0; for (int i = 0; i < m->n; i++) { m->by[i].at = a; a += m->by[i].n; m->by[i].n = 0; } for (int i = 0; i < m->n; i++) for (u32 j = 0; j < m->f[i].c.n; j++) { span *b = m->by + m->c[m->f[i].c.at + j]; if (b->n && m->byl[b->at + b->n - 1] == (u32)i) continue; m->byl[b->at + b->n++] = (u32)i; }
+  m->by = cal(m->n + 1, sizeof *m->by); m->byl = cal(1, (m->nc + 1) * 4); for (size_t i = 0; i < m->nc; i++) m->by[m->c[i]].n++; u32 a = 0; for (int i = 0; i < m->n; i++) { m->by[i].at = a; a += m->by[i].n; m->by[i].n = 0; } for (int i = 0; i < m->n; i++) for (u32 j = 0; j < m->f[i].c.n; j++) { span *b = m->by + m->c[m->f[i].c.at + j]; if (b->n && m->byl[b->at + b->n - 1] == (u32)i) continue; m->byl[b->at + b->n++] = (u32)i; }
 }
 /* ---- votes: which pair does the evidence speak for */
 typedef struct { u64 k; float w; } vt; typedef struct { vt *t; size_t n, cap; } votes;
 static void vote(votes *v, u32 a, u32 b, float w) {
-  if (v->n * 3 >= v->cap * 2) { votes o = *v; v->cap = o.cap ? o.cap * 2 : 1 << 16; v->t = calloc(v->cap, sizeof(vt)); v->n = 0; if (!v->t) abort(); for (size_t i = 0; i < o.cap; i++) if (o.t[i].k) { size_t h = mix(o.t[i].k) & (v->cap - 1); while (v->t[h].k) h = (h + 1) & (v->cap - 1); v->t[h] = o.t[i]; v->n++; } free(o.t); }
+  if (v->n * 3 >= v->cap * 2) { votes o = *v; v->cap = o.cap ? o.cap * 2 : 1 << 16; v->t = cal(v->cap, sizeof(vt)); v->n = 0; if (!v->t) abort(); for (size_t i = 0; i < o.cap; i++) if (o.t[i].k) { size_t h = mix(o.t[i].k) & (v->cap - 1); while (v->t[h].k) h = (h + 1) & (v->cap - 1); v->t[h] = o.t[i]; v->n++; } free(o.t); }
   u64 k = ((u64)a << 32 | b) + 1; size_t h = mix(k) & (v->cap - 1); while (v->t[h].k && v->t[h].k != k) h = (h + 1) & (v->cap - 1); if (!v->t[h].k) { v->t[h].k = k; v->n++; } v->t[h].w += w;
 }
 /* how alike two functions are by what they use: shared weight against all weight, rare things counting more */
@@ -120,7 +129,7 @@ static float alike(const img *A, const img *B, int a, int b, dft *d, float *shar
 }
 static float sized(const fun *a, const fun *b) { float x = a->end - a->va, y = b->end - b->va, r = x < y ? x / y : y / x; return r; }
 static int settle(img *A, img *B, votes *v, float least, float lead, int how) {   /* takes pairs that are each other's best by a clear lead */
-  typedef struct { float w, w2; u32 o; } best; best *x = calloc(A->n, sizeof *x), *y = calloc(B->n, sizeof *y); int n = 0; for (size_t i = 0; i < v->cap; i++) if (v->t[i].k) { u64 k = v->t[i].k - 1; u32 a = k >> 32, b = (u32)k; float w = v->t[i].w; if (A->f[a].m >= 0 || B->f[b].m >= 0) continue; best *p = x + a; if (w > p->w) { p->w2 = p->w; p->w = w; p->o = b; } else if (w > p->w2) p->w2 = w; p = y + b; if (w > p->w) { p->w2 = p->w; p->w = w; p->o = a; } else if (w > p->w2) p->w2 = w; }
+  typedef struct { float w, w2; u32 o; } best; best *x = cal(A->n, sizeof *x), *y = cal(B->n, sizeof *y); int n = 0; for (size_t i = 0; i < v->cap; i++) if (v->t[i].k) { u64 k = v->t[i].k - 1; u32 a = k >> 32, b = (u32)k; float w = v->t[i].w; if (A->f[a].m >= 0 || B->f[b].m >= 0) continue; best *p = x + a; if (w > p->w) { p->w2 = p->w; p->w = w; p->o = b; } else if (w > p->w2) p->w2 = w; p = y + b; if (w > p->w) { p->w2 = p->w; p->w = w; p->o = a; } else if (w > p->w2) p->w2 = w; }
   for (int a = 0; a < A->n; a++) { best p = x[a]; if (p.w < least || p.w < p.w2 * lead) continue; best q = y[p.o]; if (q.o != (u32)a || q.w < q.w2 * lead) continue; float r = p.w2 > q.w2 ? p.w2 : q.w2, sure = 1 - r / p.w; sure *= 1 - expf(-p.w / (least * 2)); A->f[a].m = (int)p.o; B->f[p.o].m = a; A->f[a].sure = B->f[p.o].sure = sure; A->f[a].how = how; n++; } free(x); free(y); return n;
 }
 /* ---- class names: both compilers leave them in, each in its own spelling */
@@ -157,14 +166,14 @@ static void by_calls(img *A, img *B, votes *v, dft *d) {
 typedef struct { u32 f, i; } fslot; static int cmpfs(const void *a, const void *b) { const fslot *x = a, *y = b; return x->f != y->f ? x->f < y->f ? -1 : 1 : x->i < y->i ? -1 : x->i > y->i; }
 static int fslots(const img *m, fslot **o) { fslot *v = 0; size_t n = 0, c = 0; for (size_t i = 0; i < m->np; i++) { int f = fn_is(m, m->p[i].to); if (f >= 0) { GROW(v, n, c); v[n].f = (u32)f; v[n++].i = (u32)i; } } if (n) qsort(v, n, sizeof *v, cmpfs); *o = v; return (int)n; }
 static void by_rows(img *A, img *B, votes *v, dft *d) {
-  fslot *y; int ny = fslots(B, &y); int *of = malloc((A->np + 1) * sizeof *of); if (!of) return; for (size_t i = 0; i < A->np; i++) of[i] = fn_is(A, A->p[i].to);
+  fslot *y; int ny = fslots(B, &y); int *of = cal(1, (A->np + 1) * sizeof *of); if (!of) return; for (size_t i = 0; i < A->np; i++) of[i] = fn_is(A, A->p[i].to);
   for (size_t k = 0; k < A->np; k++) { int f = of[k]; if (f < 0 || A->f[f].m < 0) continue; u32 g = (u32)A->f[f].m; int lo = 0, hi = ny; while (lo < hi) { int z = (lo + hi) / 2; if (y[z].f < g) lo = z + 1; else hi = z; } if (lo + 12 < ny && y[lo + 12].f == g) continue;
     for (; lo < ny && y[lo].f == g; lo++) { int64_t dl = (int64_t)(B->p[y[lo].i].slot - A->p[k].slot); for (int s = -1; s < 2; s += 2) { int n = 0; float w = .6f; size_t q = k; struct { int f, g; } got[256]; for (;;) { size_t t = q + s; if (t >= A->np || llabs((int64_t)(A->p[t].slot - A->p[q].slot)) > 32) break; q = t; if (of[q] < 0) continue; u64 to = ptr_at(B, A->p[q].slot + dl); int h = to ? fn_is(B, to) : -1; if (h < 0) break; int m = A->f[of[q]].m; if (m >= 0 || B->f[h].m >= 0) { if (m == h) w = 2.5f; else if (B->f[h].end - B->f[h].va > 24) w = .1f; else continue; break; } if (n == 256) break; got[n].f = of[q]; got[n++].g = h; }
         for (int z = 0; z < n; z++) { float al = alike(A, B, got[z].f, got[z].g, d, 0); vote(v, got[z].f, got[z].g, w * (.2f + al) * (.35f + sized(A->f + got[z].f, B->f + got[z].g)) * (.4f + .6f * A->f[f].sure)); } } } } free(of); free(y);
 }
 /* everyone still alone: who uses the most of the same, however common each thing is */
 static void by_looks(img *A, img *B, votes *v, dft *d, u32 *lb, u32 most, float far_) {
-  float *sc = calloc(B->n, 4); u32 *hit = malloc(B->n * 4 + 4); int N = A->n + B->n; for (int a = 0; a < A->n; a++) { if (A->f[a].m >= 0 || A->f[a].t.n < 3) continue; int nh = 0; for (u32 j = 0; j < A->f[a].t.n; j++) { const tok *t = A->t + A->f[a].t.at + j; df *q = dfind(d, t->k, 0); if (!q || !q->b || q->b > most) continue; float w = t->w * rare(q, N); for (u32 y = 0; y < q->b; y++) { u32 b = lb[q->fb + y]; if (B->f[b].m >= 0) continue; if (sc[b] == 0) hit[nh++] = b; sc[b] += w; } }
+  float *sc = cal(B->n, 4); u32 *hit = cal(1, B->n * 4 + 4); int N = A->n + B->n; for (int a = 0; a < A->n; a++) { if (A->f[a].m >= 0 || A->f[a].t.n < 3) continue; int nh = 0; for (u32 j = 0; j < A->f[a].t.n; j++) { const tok *t = A->t + A->f[a].t.at + j; df *q = dfind(d, t->k, 0); if (!q || !q->b || q->b > most) continue; float w = t->w * rare(q, N); for (u32 y = 0; y < q->b; y++) { u32 b = lb[q->fb + y]; if (B->f[b].m >= 0) continue; if (sc[b] == 0) hit[nh++] = b; sc[b] += w; } }
     int top[4] = { -1, -1, -1, -1 }; for (int i = 0; i < nh; i++) { int b = (int)hit[i]; for (int k = 0; k < 4; k++) if (top[k] < 0 || sc[b] > sc[top[k]]) { for (int z = 3; z > k; z--) top[z] = top[z - 1]; top[k] = b; break; } } for (int k = 0; k < 4 && top[k] >= 0; k++) { float s, g = alike(A, B, a, top[k], d, &s); vote(v, a, top[k], s * g * g * (.4f + .6f * sized(A->f + a, B->f + top[k])) * far_); } for (int i = 0; i < nh; i++) sc[hit[i]] = 0; } free(sc); free(hit);
 }
 /* source files keep their order: what stands right beside a known pair is likely a pair too */
@@ -173,23 +182,35 @@ static void by_place(img *A, img *B, votes *v, dft *d) {
 }
 static int open_(const char *f, img *m) { memset(m, 0, sizeof *m); int d = open(f, O_RDONLY); struct stat s; if (d < 0) return -1; if (fstat(d, &s) || s.st_size < 4096) { close(d); return -1; } m->mn = s.st_size; m->map = mmap(0, m->mn, PROT_READ, MAP_PRIVATE, d, 0); close(d); return m->map == MAP_FAILED ? (m->map = 0, -1) : 0; }
 static void drop(img *m) { if (m->map) munmap(m->map, m->mn); free(m->f); free(m->t); free(m->c); free(m->g); free(m->p); free(m->by); free(m->byl); }
+static const uint8_t *sig_at(void *u, uint64_t va, int n) { return at(u, va, n); }
+static int cmpgv(const void *a, const void *b) { u32 x = ((const gm_var *)a)->a, y = ((const gm_var *)b)->a; return x < y ? -1 : x > y; }
 int am_run(const char *pc, const char *co, am_map *o, char *err, int en) {
-  img A, B; int r = -1; *err = 0; memset(o, 0, sizeof *o); if (open_(pc, &A) | open_(co, &B)) { snprintf(err, en, "a file couldn't be opened"); goto out; } if (memcmp(A.map, "MZ", 2) ? load_elf(&A, err, en) : load_pe(&A, err, en)) goto out; if (memcmp(B.map, "MZ", 2) ? load_elf(&B, err, en) : load_pe(&B, err, en)) goto out;
+  img A, B; int r = -1; *err = 0; memset(&A, 0, sizeof A); memset(&B, 0, sizeof B); if (setjmp(oom)) { snprintf(err, en, "there isn't enough free memory to compare them. Close the game and try again"); if (A.map) munmap(A.map, A.mn); if (B.map) munmap(B.map, B.mn); return -1; } memset(o, 0, sizeof *o); if (open_(pc, &A) | open_(co, &B)) { snprintf(err, en, "a file couldn't be opened"); goto out; } if (memcmp(A.map, "MZ", 2) ? load_elf(&A, err, en) : load_pe(&A, err, en)) goto out; if (memcmp(B.map, "MZ", 2) ? load_elf(&B, err, en) : load_pe(&B, err, en)) goto out;
   qsort(A.f, A.n, sizeof *A.f, cmpf); qsort(B.f, B.n, sizeof *B.f, cmpf); if (A.np) qsort(A.p, A.np, sizeof *A.p, cmpp); if (B.np) qsort(B.p, B.np, sizeof *B.p, cmpp); leaves(&A); leaves(&B); leaves(&A); leaves(&B); if (getenv("AM_SAY")) fprintf(stderr, "classes: pointers %zu %zu\n", A.np, B.np); study(&A); study(&B); o->na = A.n; o->nb = B.n; int say = getenv("AM_SAY") != 0;
-  dft d = { 0, 1 << 16 }; while (d.cap < (A.nt + B.nt) * 2) d.cap *= 2; d.t = calloc(d.cap, sizeof(df)); if (!d.t) goto out; for (int s = 0; s < 2; s++) { img *m = s ? &B : &A; for (int i = 0; i < m->n; i++) for (u32 j = 0; j < m->f[i].t.n; j++) { df *q = dfind(&d, m->t[m->f[i].t.at + j].k, 1); if (s) q->b++; else q->a++; } }
+  dft d = { 0, 1 << 16 }; while (d.cap < (A.nt + B.nt) * 2) d.cap *= 2; d.t = cal(d.cap, sizeof(df)); if (!d.t) goto out; for (int s = 0; s < 2; s++) { img *m = s ? &B : &A; for (int i = 0; i < m->n; i++) for (u32 j = 0; j < m->f[i].t.n; j++) { df *q = dfind(&d, m->t[m->f[i].t.at + j].k, 1); if (s) q->b++; else q->a++; } }
   u32 *LB = 0, most = A.n + B.n > 100000 ? 40 : 250;
   /* start with what only a few functions use */
-  { u32 *la = malloc((A.nt + 1) * 4), *lb = malloc((B.nt + 1) * 4); u32 pa = 0, pb = 0; for (size_t i = 0; i < d.cap; i++) if (d.t[i].k) { d.t[i].fa = pa; d.t[i].fb = pb; pa += d.t[i].a; pb += d.t[i].b; } u32 *ua = calloc(d.cap, 4), *ub = calloc(d.cap, 4); for (int s = 0; s < 2; s++) { img *m = s ? &B : &A; for (int i = 0; i < m->n; i++) for (u32 j = 0; j < m->f[i].t.n; j++) { df *q = dfind(&d, m->t[m->f[i].t.at + j].k, 0); if (s) lb[q->fb + ub[q - d.t]++] = (u32)i; else la[q->fa + ua[q - d.t]++] = (u32)i; } }
+  { u32 *la = cal(1, (A.nt + 1) * 4), *lb = malloc((B.nt + 1) * 4); u32 pa = 0, pb = 0; for (size_t i = 0; i < d.cap; i++) if (d.t[i].k) { d.t[i].fa = pa; d.t[i].fb = pb; pa += d.t[i].a; pb += d.t[i].b; } u32 *ua = cal(d.cap, 4), *ub = cal(d.cap, 4); for (int s = 0; s < 2; s++) { img *m = s ? &B : &A; for (int i = 0; i < m->n; i++) for (u32 j = 0; j < m->f[i].t.n; j++) { df *q = dfind(&d, m->t[m->f[i].t.at + j].k, 0); if (s) lb[q->fb + ub[q - d.t]++] = (u32)i; else la[q->fa + ua[q - d.t]++] = (u32)i; } }
     for (int pass = 0; pass < 3; pass++) { votes v = { 0 }; vote(&v, 0, 0, 0); for (size_t i = 0; i < d.cap; i++) { df *q = d.t + i; if (!q->k || !q->a || !q->b || (u64)q->a * q->b > 100) continue; for (u32 x = 0; x < q->a; x++) for (u32 y = 0; y < q->b; y++) { u32 fa = la[q->fa + x], fb = lb[q->fb + y]; if (A.f[fa].m < 0 && B.f[fb].m < 0) vote(&v, fa, fb, 0.001f); } }
       for (size_t i = 0; i < v.cap; i++) if (v.t[i].k && v.t[i].w > 0) { u64 k = v.t[i].k - 1; float s, g = alike(&A, &B, (int)(k >> 32), (int)(u32)k, &d, &s); v.t[i].w = s * (.25f + g) * (.5f + .5f * sized(A.f + (k >> 32), B.f + (u32)k)); } int n = settle(&A, &B, &v, pass ? 2.5f : 4.f, pass ? 1.4f : 1.7f, AM_TEXT); if (say) fprintf(stderr, "texts and numbers: %d\n", n); free(v.t); if (!n) break; } free(la); LB = lb; free(ua); free(ub); }
   for (int pass = 0; pass < 40; pass++) { votes v = { 0 }; vote(&v, 0, 0, 0); by_class(&A, &B, &v); by_calls(&A, &B, &v, &d); by_place(&A, &B, &v, &d); by_rows(&A, &B, &v, &d); if (pass % 3 == 0) by_looks(&A, &B, &v, &d, LB, most, .25f); float t = pass < 6 ? .55f : pass < 14 ? .35f : .22f; int n = settle(&A, &B, &v, t, pass < 6 ? 1.6f : 1.35f, AM_CALL); if (say) fprintf(stderr, "round %d: %d more\n", pass, n); free(v.t); if (!n && pass >= 14) break; }
   /* data: what two paired functions touch, in the same order */
-  { typedef struct { u64 k; int w; } gv; size_t cap = 1 << 16; while (cap < (A.ng + B.ng)) cap *= 2; gv *t = calloc(cap, sizeof *t); for (int a = 0; a < A.n; a++) { int b = A.f[a].m; if (b < 0 || A.f[a].g.n != B.f[b].g.n || A.f[a].g.n > 60) continue; for (u32 i = 0; i < A.f[a].g.n; i++) { u64 k = (u64)A.g[A.f[a].g.at + i] << 32 | B.g[B.f[b].g.at + i]; size_t h = mix(k) & (cap - 1); int c = 0; while (t[h].k && t[h].k != k && c++ < 5000) h = (h + 1) & (cap - 1); if (!t[h].k || t[h].k == k) { t[h].k = k; t[h].w++; } } }
+  { typedef struct { u64 k; int w; } gv; size_t cap = 1 << 16; while (cap < (A.ng + B.ng)) cap *= 2; gv *t = cal(cap, sizeof *t); for (int a = 0; a < A.n; a++) { int b = A.f[a].m; if (b < 0 || A.f[a].g.n != B.f[b].g.n || A.f[a].g.n > 60) continue; for (u32 i = 0; i < A.f[a].g.n; i++) { u64 k = (u64)A.g[A.f[a].g.at + i] << 32 | B.g[B.f[b].g.at + i]; size_t h = mix(k) & (cap - 1); int c = 0; while (t[h].k && t[h].k != k && c++ < 5000) h = (h + 1) & (cap - 1); if (!t[h].k || t[h].k == k) { t[h].k = k; t[h].w++; } } }
     int cv = 0; for (size_t i = 0; i < cap; i++) if (t[i].w > 1) { GROW(o->v, o->nv, cv); o->v[o->nv++] = (am_pair){ t[i].k >> 32, (u32)t[i].k, 1 - 1.f / t[i].w, 0 }; } free(t); }
-  int cf = 0; for (int a = 0; a < A.n; a++) if (A.f[a].m >= 0) { GROW(o->f, o->nf, cf); o->f[o->nf++] = (am_pair){ A.f[a].va, B.f[A.f[a].m].va, A.f[a].sure, A.f[a].how }; } free(d.t); free(LB); r = 0;
+  int cf = 0; for (int a = 0; a < A.n; a++) if (A.f[a].m >= 0) { GROW(o->f, o->nf, cf); o->f[o->nf++] = (am_pair){ A.f[a].va, B.f[A.f[a].m].va, A.f[a].sure, A.f[a].how, A.pe ? (int)sig_of(sig_at, &A, A.f[a].va, 1, 2) : 0 }; }
+  if (A.pe) { u32 pe = r32(A.map + 60); o->size = r32(A.map + pe + 80); o->stamp = r32(A.map + pe + 8); o->entry = r32(A.map + pe + 40); o->base = A.base; for (int i = 0; i < A.ns; i++) { o->s[i].va = (u32)A.s[i].va; o->s[i].n = (u32)A.s[i].n; o->s[i].flags = A.s[i].x ? 0x60000020u : A.s[i].w ? 0xC0000040u : 0x40000040u; } o->ns = A.ns; }
+  o->cosize = B.mn; for (int i = 0; i < 32 && o->nf; i++) { const am_pair *q = o->f + (size_t)i * o->nf / 32; const u8 *c = at(&B, q->b, 8); if (c) { o->c[o->nc].at = (u32)q->b; memcpy(o->c[o->nc++].b, c, 8); } } free(d.t); free(LB); r = 0;
 out: drop(&A); drop(&B); return r;
 }
 void am_free(am_map *m) { free(m->f); free(m->v); memset(m, 0, sizeof *m); }
+/* the form that is stored and shared */
+int am_save(const am_map *m, const char *pcname, const char *file) {
+  gm_head h = { { 'M', 'H', 'G', 'M' }, GM_VER, m->size, m->stamp, m->entry, (u32)m->ns, (u32)m->nf, (u32)m->nv, (u32)m->nc, m->base, m->cosize, "" }; snprintf(h.pc, sizeof h.pc, "%s", pcname); FILE *f = fopen(file, "wb"); if (!f) return -1; fwrite(&h, sizeof h, 1, f);
+  for (int i = 0; i < m->ns; i++) { gm_sec s = { m->s[i].va, m->s[i].n, m->s[i].flags, "" }; memcpy(s.name, s.flags >> 29 & 1 ? ".text" : s.flags >> 31 ? ".data" : ".rdata", 5 + !(s.flags >> 29 & 1 || s.flags >> 31)); fwrite(&s, sizeof s, 1, f); } fwrite(m->c, sizeof *m->c, m->nc, f);
+  for (int i = 0; i < m->nf; i++) { gm_fun x = { (u32)m->f[i].a, (u32)m->f[i].b, (u8)(m->f[i].sure * 100), (u8)m->f[i].how, (uint16_t)m->f[i].sig }; fwrite(&x, sizeof x, 1, f); }
+  gm_var *v = cal(1, (m->nv + 1) * sizeof *v); if (!v) { fclose(f); return -1; } for (int i = 0; i < m->nv; i++) { v[i].a = (u32)m->v[i].a; v[i].b = (u32)m->v[i].b; } qsort(v, m->nv, sizeof *v, cmpgv); int n = 0; for (int i = 0; i < m->nv; i++) if (!n || v[n - 1].a != v[i].a) v[n++] = v[i]; h.nv = (u32)n; fwrite(v, sizeof *v, n, f); free(v); fseek(f, 0, SEEK_SET); fwrite(&h, sizeof h, 1, f); int bad = ferror(f); return fclose(f) || bad ? -1 : 0;
+}
 #ifdef AM_MAIN
-int main(int c, char **v) { char e[200]; am_map m; if (c < 3 || am_run(v[1], v[2], &m, e, sizeof e)) { fprintf(stderr, "no: %s\n", c < 3 ? "automap PC_PROGRAM CONSOLE_PROGRAM" : e); return 1; } fprintf(stderr, "%d and %d functions, %d paired, %d data\n", m.na, m.nb, m.nf, m.nv); for (int i = 0; i < m.nf; i++) printf("f %llx %llx %.2f %d\n", (unsigned long long)m.f[i].a, (unsigned long long)m.f[i].b, m.f[i].sure, m.f[i].how); for (int i = 0; i < m.nv; i++) printf("v %llx %llx %.2f\n", (unsigned long long)m.v[i].a, (unsigned long long)m.v[i].b, m.v[i].sure); return 0; }
+int main(int c, char **v) { char e[200]; am_map m; if (c < 3 || am_run(v[1], v[2], &m, e, sizeof e)) { fprintf(stderr, "no: %s\n", c < 3 ? "automap PC_PROGRAM CONSOLE_PROGRAM [MAP]" : e); return 1; } fprintf(stderr, "%d and %d functions, %d paired, %d data\n", m.na, m.nb, m.nf, m.nv); if (c > 3) { const char *b = strrchr(v[1], '/'); return am_save(&m, b ? b + 1 : v[1], v[3]) != 0; }
+  for (int i = 0; i < m.nf; i++) printf("f %llx %llx %.2f %d %x\n", (unsigned long long)m.f[i].a, (unsigned long long)m.f[i].b, m.f[i].sure, m.f[i].how, m.f[i].sig); for (int i = 0; i < m.nv; i++) printf("v %llx %llx %.2f\n", (unsigned long long)m.v[i].a, (unsigned long long)m.v[i].b, m.v[i].sure); return 0; }
 #endif

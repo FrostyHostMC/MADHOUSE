@@ -5,9 +5,27 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 ## In progress
 
 - ReShade effect files (`.fx`). [Presets already work on a real PS5](docs/TESTED.md). They're rebuilt from the values inside them. Running the effect files themselves is the next step: a [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code, but it isn't in the app yet.
-- Windows plugins in any PS5 game, without a list made by hand for each one. The [mapper](src/ue/map) that matches a PC game's functions to the PS5 version works in tests: of 561 known functions it paired 342 right and 4 wrong, and left the rest alone. The part that runs the plugins comes next.
+- Windows plugins that change the inside of a function, or draw with the PC's graphics (Direct3D menus).
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
+
+## 0.9.26 beta (December 30, 2026)
+
+**Added**
+- A loader for 64-bit Windows plugins, built into the part of MADHOUSE that runs inside a game. It loads the plugin, answers what it asks of Windows (about 600 functions: memory, threads, files, settings files, text, time, keys, the C library, exceptions), and turns every call between the plugin and the game from the Windows way into the console's and back.
+- The mapper is in the app. A PC `.exe` sent to a game's page becomes a map of that game. It also reads what each function takes, so numbers and fractions arrive in the right place.
+- Plugins that search the PC program for a pattern find it: MADHOUSE hands over the pieces they look at.
+- Maps can be saved, shared and fetched.
+- What plugins did, and which buttons their keys got, on the game's page.
+
+**Changed**
+- Plugins that MADHOUSE can load are marked "ready to try" where it used to say they can't run.
+
+**Not working yet**
+- Plugins that change the inside of a function, or draw with Direct3D. MADHOUSE writes down each one it meets.
+- Packed or encrypted PC programs.
+
+Tested on a PC with a test game built twice, for Windows and for another system, and a plugin made for the Windows one: searching, hooks, calls, class functions, variables, callbacks, threads, files and exceptions all worked. Not tested on a PS5, and not with a real game's PC program yet.
 
 ## 0.9.25 beta (December 29, 2026)
 

@@ -20,4 +20,4 @@ The two SQLite builds are 3.49.0 and 3.49.1. A console program with 298,000 func
 
 What it can't do: read a PC program that is packed or encrypted on disk, or find a function the compiler merged into its callers. The console's program has to be decrypted.
 
-Not in the app yet. Next is the part that loads a 64-bit Windows plugin and sends its calls through the map.
+In the app since 0.9.26. `../pe` is the part that loads a 64-bit Windows plugin and sends its calls through the map. Give a third name to write the map in the form the app uses.

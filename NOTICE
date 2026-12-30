@@ -20,3 +20,6 @@ picture effects build on ViceTuner by HSgod and contributors (GPL-3.0), and on
 SweetFX by CeeJay.dk and others (MIT). The phone and PC
 screen uses code from ProsperoSunshine by Darkatek7 and contributors (GPL-3.0)
 and libdatachannel by Paul-Louis Ageneau and contributors (MPL-2.0).
+
+src/ue/pe/except.c and the register code at the end of src/ue/pe/x64.S are based on VIModLoader,
+Copyright (C) 2026 flashierpeak, GPL-3.0, https://github.com/flashierpeak/VIModLoader

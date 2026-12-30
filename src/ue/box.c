@@ -65,6 +65,23 @@ static int dial(void) {
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &in, sizeof in); in_n = 0; return s;
 }
 static void hang(void) { if (fd_ >= 0) close(fd_); fd_ = -1; in_n = 0; pthread_mutex_lock(&L); if (q) q->at = 0; pthread_mutex_unlock(&L); }
+/* a piece of the PC program, asked for on a line of its own: whoever touched it stands still until it's here */
+static int door(const char *hi) {
+  struct sockaddr_in a; memset(&a, 0, sizeof a);
+#ifdef __FreeBSD__
+  a.sin_len = sizeof a;
+#endif
+  a.sin_family = AF_INET; a.sin_port = __builtin_bswap16(6660); a.sin_addr.s_addr = __builtin_bswap32(0x7F000001u); int s = socket(AF_INET, SOCK_STREAM, 0), one = 1; if (s < 0) return -1; struct timeval w = { 5, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &w, sizeof w); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &w, sizeof w);
+#ifdef SO_NOSIGPIPE
+  setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
+  (void)one; char h[2]; size_t g = 0; if (connect(s, (void *)&a, sizeof a) || all(s, hi, strlen(hi))) { close(s); return -1; } while (g < 2) { ssize_t k = recv(s, h + g, 2 - g, 0); if (k <= 0) { close(s); return -1; } g += k; } if (memcmp(h, "OK", 2)) { close(s); return -1; } return s;
+}
+int plat_exe(uint32_t rva, void *to, uint32_t n) {
+  static volatile int busy; static int s = -1, never; while (__sync_lock_test_and_set(&busy, 1)) usleep(100); int r = -1;
+  for (int go = 0; go < 2 && r && !never; go++) { if (s < 0) s = door("PART /pc HTTP/1.0\r\n\r\n"); if (s < 0) { never = go; continue; } uint32_t q[2] = { rva, n }; size_t g = 0; if (!all(s, (char *)q, 8)) while (g < n) { ssize_t k = recv(s, (char *)to + g, n - g, 0); if (k <= 0) break; g += k; } if (g == n) r = 0; else { close(s); s = -1; } }
+  __sync_lock_release(&busy); return r;
+}
 /* a crash may have stopped the game anywhere, even while it held our lock or asked for memory: use neither */
 static const char *volatile nt_; static volatile size_t ntn; static const char *volatile nts;
 void plat_note(const char *s, size_t n, const char *say) { nts = say; ntn = n; __sync_synchronize(); nt_ = s; for (int i = 0; i < 40 && nt_; i++) usleep(50000); }
