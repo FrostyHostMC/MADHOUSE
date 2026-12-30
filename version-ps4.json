@@ -1,9 +1,9 @@
 {
- "version": "0.9.36",
- "sha256": "4b9050fb84229ba56e06a0aff25cd47153a5060b5aa30d568f363aaa9ce42b31",
+ "version": "0.9.37",
+ "sha256": "2a77c4401f5237c1360b3efc9581d0f80df9e00877496e178a8b91e6c82b1352",
  "size": 6686976,
  "notes": [
-  "Lua mods can ask what kind of value a property holds",
-  "Fixes mods that stopped with a GetClass error"
+  "Crash notes say where in the game it happened",
+  "Reports list what MADHOUSE laid over the game"
  ]
 }

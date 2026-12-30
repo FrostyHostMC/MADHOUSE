@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.36_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.37_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,9 +20,12 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.36
+## What's new in 0.9.37
 
-- **UE4SS Lua mods:** scripts that ask what kind of value a property holds (`Property:GetClass()`) now get an answer. Before, they stopped at that line.
+- **Crash notes** say where in the game it happened, even if the rest can't be written.
+- **Save a report** also lists what MADHOUSE has laid over the game, and whether the file loader is in place.
+
+- **UE4SS Lua mods** (0.9.36): scripts that ask what kind of value a property holds (`Property:GetClass()`) now get an answer. Before, they stopped at that line.
 
 ## What was new in 0.9.34 and 0.9.35
 

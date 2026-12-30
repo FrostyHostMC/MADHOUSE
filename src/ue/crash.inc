@@ -11,9 +11,10 @@ static void crashed(int sig,siginfo_t*si,void*uc){
   int mine=G.tid&&pthread_equal(pthread_self(),G.tid); double now=plat_now(); lua_State*L=G.L; const char*src="?"; int line=0;
   cput("\n==== the game crashed (signal %d at %p), on %s\n",sig,si?si->si_addr:0,mine?"the thread scripts run on":"another thread of the game");
   if(mine&&L&&G.busy){cput("a script was running:\n");lua_Debug d;int first=1;for(int i=0;i<24&&lua_getstack(L,i,&d);i++){lua_getinfo(L,"Sl",&d);if(d.currentline<0)continue;cput("  %s:%d\n",d.short_src,d.currentline);if(first&&d.short_src[0]!='['){first=0;src=d.source;line=d.currentline;}}}else cput("no script was running at that moment\n");
-  if(mine&&incall_)cput("it was inside a function of the game (the newest one below)\n"); cput("last functions scripts asked for:\n"); plat_note(cb_,cn_,0);   /* what is safe goes out first; names come from game memory */
+  if(mine&&incall_)cput("it was inside a function of the game (the newest one below)\n"); {int B=cn_;cput("code:");u64*q=(u64*)uc;for(int i=0;i<160&&((i&63)||ok(q+i,512));i++)cwhere(q[i]);cput("\nstack:");u64*sp=(u64*)__builtin_frame_address(0);int c=0;for(int i=0;i<2400&&c<60&&cn_-B<3200;i++){if(!(i&63)&&!ok(sp+i,512))break;int b=cn_;cwhere(sp[i]);c+=cn_>b;}cput("\n");}
+  cput("last functions scripts asked for:\n"); plat_note(cb_,cn_,0);   /* what is safe goes out first; names come from game memory */
   cn_=0; for(unsigned i=0;i<12&&i<crn_;i++){unsigned j=(crn_-1-i)&15;char b[600]="?";if(cr_[j].m)snprintf(b,sizeof b,"%s",cr_[j].m);else if(cr_[j].f){int s=G.safe;G.safe=1;path_of((u8*)cr_[j].f,b,sizeof b);G.safe=s;}cput("  %.3f s before: %s on %p\n",now-cr_[j].t,b,cr_[j].o);}
-  cput("code:");for(int i=0;i<256;i++)cwhere(((u64*)uc)[i]);cput("\nstack:");{u64*sp=(u64*)__builtin_frame_address(0);int c=0;for(int i=0;i<1200&&c<40;i++){if(!(i&63)&&!ok(sp+i,512))break;int b=cn_;cwhere(sp[i]);c+=cn_>b;}}cput("\n====\n");
+  cput("====\n");
   char m[300]="";if(line){const char*p=strstr(src,"Mods/");p=p?p+5:src;snprintf(m,sizeof m,"The game crashed while a script was running: %.150s, line %d. Save a report below and send it.",p,line);}else snprintf(m,sizeof m,"The game crashed. Script mods were on, but none was running at that moment. Save a report below.");
   plat_note(cb_,cn_,m); for(int i=0;i<4;i++)sigaction(SG_[i],&was_[i],0);
 }

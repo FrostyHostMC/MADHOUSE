@@ -100,7 +100,7 @@ What fits: mods that swap or change files. MADHOUSE opens the archives itself an
 | Baldur's Gate 3 | 🟡 | Data mods may fit. Script Extender mods don't |
 | The Witcher 3 | 🟡 | Script and settings mods may fit. Textures don't |
 | Far Cry 6 | 🟡 | FAT/DAT archives open. The mods are often made with PC tools |
-| Marvel's Spider-Man 2 | 🟡 | `.stage`, `.suit` and `.modular` mods. PC textures and models may look wrong. Script mods such as CheatsMenu don't work, they look for the PC version's code |
+| Marvel's Spider-Man 2 | 🟡 | `.stage`, `.suit` and `.modular` mods. With a mod on, the game stopped with APR_FATAL_ERROR_ASYNC on a real PS5 (0.9.31), cause not found yet. PC textures and models may look wrong. Script mods such as CheatsMenu don't work, they look for the PC version's code |
 | 007 First Light | 🟡 | `.rpkg` mods, and Simple Mod Framework mods that only change values. PC textures, models and sounds may be wrong |
 | Hitman (World of Assassination) | 🟡 | `.rpkg` mods. Nothing has been checked with the real game yet |
 | Ratchet & Clank: Rift Apart | 🟡 | `.stage` mods, if its index matches |

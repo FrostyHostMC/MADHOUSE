@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.36"
+#define MH_VERSION "0.9.37"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -338,9 +338,13 @@ static void prep(game *g) {
 }
 /* Everything needed to see what went wrong, in one small zip: logs, choices and versions. No game files, and addresses on the home network are taken out. */
 static void no_ips(char *t, size_t n) { for (size_t i = 0; t && i < n; i++) { if (!isdigit((uint8_t)t[i]) || (i && (isalnum((uint8_t)t[i - 1]) || t[i - 1] == '.'))) continue; size_t k = i; int d = 0; while (k < n && d < 4) { size_t z = k; int v = 0; while (k < n && isdigit((uint8_t)t[k]) && k - z < 4) v = v * 10 + t[k++] - '0'; if (k == z || k - z > 3 || v > 255) break; d++; if (d < 4) { if (k < n && t[k] == '.') k++; else break; } } if (d == 4 && !(k < n && isalnum((uint8_t)t[k])) && strncmp(t + i, "127.0.0.1", 9)) for (size_t z = i; z < k; z++) if (isdigit((uint8_t)t[z])) t[z] = 'x'; } }
+static int rep_cb(const char *full, const char *rel, off_t size, void *u) { (void)full; sb *b = u; if (b->n < 60000) sbf(b, "%.0f %s\n", (double)size, rel); return 0; }
 static int report_make(game *g) {
   char p[P], d[P]; mkdirs(HOME); struct archive *z = archive_write_new(); archive_write_set_format_zip(z); if (archive_write_open_filename(z, HOME "/report.zip.part") != ARCHIVE_OK) { archive_write_free(z); return -1; }
-  sb b = { 0 }; sbf(&b, "MADHOUSE " MH_VERSION "\ngame %s %s\ngame version %s\nengine %s, %d files\n\nmods, first loaded first:\n", g->id, g->name, g->ver, g->engine, g->files); mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) sbf(&b, "%s %s (%d fit, %d try, %d can't) %s\n", ms[i].on ? "on " : "off", ms[i].name, ms[i].nok, ms[i].ntry, ms[i].nno, ms[i].option); free(ms); sm_put(z, "about.txt", b.s, b.n); free(b.s);   /* versions look like addresses, so this one stays as it is */
+  sb b = { 0 }; sbf(&b, "MADHOUSE " MH_VERSION "\ngame %s %s\ngame version %s\nengine %s, %d files\n\nmods, first loaded first:\n", g->id, g->name, g->ver, g->engine, g->files); mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) sbf(&b, "%s %s (%d fit, %d try, %d can't) %s\n", ms[i].on ? "on " : "off", ms[i].name, ms[i].nok, ms[i].ntry, ms[i].nno, ms[i].option); free(ms);
+  { char lay[P] = ""; own_file(g->id, p); char *t = slurp(p, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, g->id, lay)) lay[0] = 0;   /* what lies over the game right now, and the file loader */
+    sbf(&b, "\nfile loader: %s (setting %d)\n", apr_used(g) ? "in place" : "not used", apr_flag(g->id)); if (lay[0]) { sbf(&b, "laid over the game (%s):\n", t ? "by MADHOUSE" : "not by MADHOUSE"); walk(lay, "", 0, rep_cb, &b); } else sbs(&b, "nothing is laid over the game\n"); }
+  sm_put(z, "about.txt", b.s, b.n); free(b.s);   /* versions look like addresses, so this one stays as it is */
   static const char *F[] = { "log.txt", "log-before.txt", "files/keys.txt", "files/stats.txt", "files/display.txt", "studied.txt", "start.txt" }; int nf = sizeof F / sizeof *F; snprintf(d, sizeof d, UEDIR "/%s", g->id); for (int i = 0; i <= nf + 1; i++) { size_t k = 0; if (i > nf) snprintf(p, sizeof p, HOME "/page.txt"); else if (i < nf) snprintf(p, sizeof p, "%.1000s/%s", d, F[i]); else snprintf(p, sizeof p, UEDIR "/start.log"); char *t = slurp(p, 4 << 20, &k); if (t && k) { no_ips(t, k); sm_put(z, base(p), t, k); } free(t); }
   int bad = archive_write_close(z) != ARCHIVE_OK; archive_write_free(z); if (bad || rename(HOME "/report.zip.part", HOME "/report.zip")) return -1; chmod(HOME "/report.zip", 0666); return 0;
 }

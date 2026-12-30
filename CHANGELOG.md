@@ -9,6 +9,12 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.37 beta (December 30, 2026)
+
+- Crash notes: where in the game it happened is written first, so it's there even when the rest fails.
+- Save a report: also lists the files MADHOUSE has laid over the game, and whether the file loader is in place.
+- Known: Marvel's Spider-Man 2 stopped with APR_FATAL_ERROR_ASYNC with a mod on, seen on a real PS5 with 0.9.31. The cause isn't found yet.
+
 ## 0.9.36 beta (December 30, 2026)
 
 - Fixed: UE4SS Lua mods that call `Property:GetClass()` or `Property:GetFullName()` stopped with an error. Both now work as they do in UE4SS. Checked in the test engine, not yet on a console.
