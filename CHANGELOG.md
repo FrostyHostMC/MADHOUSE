@@ -8,6 +8,19 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.25 beta (December 29, 2026)
+
+**Added**
+- Mods for loaders that have a console version. The first is VIModLoader beta 0.35 for GTA VI, downloaded once and checked against a fixed checksum. Plugins, their folders, and `mods`, `plugins`, `scripts` and `packages` folders are sorted by themselves. A switch turns the loader off.
+- Windows plugins are read for the libraries they need, and the reason they can't run names them.
+- Keyboard keys and Xbox buttons in a mod's own text are shown as the PlayStation buttons that do the job.
+- Reset its settings, for script mods.
+
+**Removed**
+- The line about the phone's or PC's storage in Settings.
+
+Tested on a PC, not on a PS5 yet.
+
 ## 0.9.24 beta (December 29, 2026)
 
 **Added**

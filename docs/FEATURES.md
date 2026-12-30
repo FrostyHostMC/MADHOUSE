@@ -28,6 +28,7 @@
 | Lua scripts (UE4SS) | Unreal | ✅ | Several mods run well, in one game so far. One large mod still crashed the game |
 | PS4 games on a PS5, file mods | PS4 games | ⚠️ | New, not confirmed on a console |
 | MADHOUSE on a PS4, file mods | PS4 games | ⚠️ | New, not confirmed on a console |
+| GTA VI plugins (`.asi`, `.dll`, Luau) | GTA VI on PS5 | 🧪 | Run in VIModLoader, which MADHOUSE fetches and starts. Its own page lists the mods that work |
 | The PS5's screen on a phone or PC, with a controller | PS5 | 🧪 | In the browser, no app. Works on a PC with a stand-in for the console |
 | Use it away from home, without an account | PS5 | 🧪 | Private link in Settings. Needs a network that allows direct connections |
 | ReShade presets | Native PS5 games | ✅ | Nearly every preset tried works, in one game so far. MADHOUSE rebuilds the look from the preset's own values |

@@ -423,6 +423,7 @@ static int all_lower(gmap *m, const char *dst) {   /* is everything in this game
   const char *e = strchr(dst, '/'); size_t n = e ? e - dst + 1 : 0; int k = 0; if (!n || n > 199) return 0; static char was[200]; static gmap *wm; static int wn, wr; if (wm == m && wn == m->n && strlen(was) == n && !strncmp(was, dst, n)) return wr; wm = m; wn = m->n; snprintf(was, sizeof was, "%.*s", (int)n, dst); wr = 0;
   for (int i = 0; i < m->n; i++) if (!strncasecmp(m->e[i].path, dst, n)) { k++; if (strcmp(m->e[i].path, m->e[i].low)) return 0; } return wr = k > 0;
 }
+#include "plug.h"
 /* C# script mods: what each DLL is, and which files travel with one. Gives 1 script, 2 skip, 3 can't run, 0 not ours */
 #define CSEXT ".json|.cfg|.ini|.xml|.csv|.txt|.yaml|.yml|.toml|.lang|.png|.jpg|.jpeg"
 static int cs_kind(plan *p, const char *root, item *it, const char *l, int unity, char *dst, size_t dn) {
@@ -430,7 +431,7 @@ static int cs_kind(plan *p, const char *root, item *it, const char *l, int unity
   if (dll) { if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) return 0; int k = dll_kind(f); if (k == DLL_NOT) return 0;
     int other = 0; for (int i = 0; i < p->n; i++) { char q[P]; snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); other |= &p->v[i] != it && !strcmp(ext(q), ".dll") && !dll_loader(base(q)); }
     if (k != DLL_GTA && dll_loader(b) && (unity || other || k != DLL_NATIVE)) { it->why = "Part of the mod loader; MADHOUSE does this job itself"; return 2; }
-    if (k == DLL_NATIVE) { it->why = "Windows machine code. MADHOUSE can't run this kind yet"; return 3; }
+    if (k == DLL_NATIVE) { it->why = pl_why(f); return 3; }
     if (k == DLL_GTA) { it->why = "GTA V script. MADHOUSE can read it, but doesn't know the PS5 version's own functions yet"; return 3; }
     if (k == DLL_GAME) { it->why = "Replaces the PC game's whole code, which the PS5 version doesn't have in this form"; return 3; }
     if (!unity) { it->why = k == DLL_UNITY ? "C# script for a Unity game, and this game isn't one" : "C# program that no script system I know would start"; return 3; } }
@@ -489,17 +490,18 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     if (g->ps5) { int pk = pic_kind(p, root, it, unreal); if (pk) { it->conv = -1; if (pk == 5) { it->st = SKIP; it->why = "Part of ReShade for Windows; MADHOUSE draws the effects itself"; continue; } if (pk < 0) { it->st = NO; continue; } it->scr = pk; it->dst = strdup(pk == 3 ? "files/preset-mod.ini" : "files/cvars.txt"); it->st = TRY; continue; } }
     if (unreal) { char sd[P]; int sk = scr_kind(p, it->src, md->name, sd, sizeof sd);
       if (sk == 2) { it->st = SKIP; it->why = "Part of UE4SS; MADHOUSE has its own script engine"; it->conv = -1; continue; }
-      if (sk == 1) { it->conv = -1; if (in(ext(l), PCCODE)) { it->st = NO; it->why = "Windows program code"; continue; } it->scr = 1; it->dst = strdup(sd); it->st = OK; it->why = "Script, runs in MADHOUSE's own engine"; continue; } }
+      if (sk == 1) { it->conv = -1; if (in(ext(l), PCCODE)) { it->st = NO; char pf[P]; if (in(ext(l), ".dll|.asi") && snprintf(pf, sizeof pf, "%s/%s", root, it->src) < (int)sizeof pf) it->why = pl_why(pf); else it->why = "Windows program code"; continue; } it->scr = 1; it->dst = strdup(sd); it->st = OK; it->why = "Script, runs in MADHOUSE's own engine"; continue; } }
 #ifdef MH_GLACIER
     if (gl_game(m, 0, 0)) {                       /* Glacier: archives get their number when they are placed, and the list is written then too */
       const char *b = base(l), *x = ext(l); if (!strcmp(b, "packagedefinition.txt")) { it->conv = -1; it->st = SKIP; it->why = "MADHOUSE writes the game's own list itself"; continue; }
       if (!strcmp(x, ".rpkg")) { char f[P]; it->conv = -1; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) continue; int c = -1, pa = 0; if (!gl_name(b, &c, &pa)) { glh h; int fd = open(f, O_RDONLY); if (fd >= 0) { if (!gl_head(fd, &h) && h.v2) c = h.chunk; close(fd); } } char *w = why_buf(); int j = gl_judge(f, g->id, w, 220); it->why = w; it->st = j == 0 ? OK : j == 1 ? TRY : NO; if (j < 2 && c < 0) { it->st = NO; it->why = "Its name doesn't say which archive it belongs to"; } if (it->st == NO) continue; char d[80]; snprintf(d, sizeof d, "glacier/%d", c); it->scr = 8; it->dst = strdup(d); continue; }
       if (strstr(b, ".entity.") || strstr(b, ".contract.json") || strstr(b, ".material.json") || strstr(b, ".sfx.wem") || (!strcmp(b, "manifest.json") && it->size > 20)) { it->conv = -1; it->st = strcmp(b, "manifest.json") ? NO : SKIP; it->why = "Made for Simple Mod Framework, which builds the mod on a PC first. Look for a version of this mod with an .rpkg file"; continue; } }
 #endif
+    if (g->ps5 && !x4) { char sd[P]; int lk = lo_kind(g->name, p, root, it, l, md->name, sd, sizeof sd); if (lk) { it->conv = -1; if (lk == 2) { it->st = SKIP; continue; } if (lk == 3) { it->st = NO; continue; } it->scr = 9; it->dst = strdup(sd); it->st = TRY; continue; } }
     if (g->ps5) { char sd[P]; int ck = x4 ? x4_kind(p, root, m, it, l, md->name, sd, sizeof sd) : cs_kind(p, root, it, l, unity, sd, sizeof sd); if (ck) { it->conv = -1; if (ck == 2) { it->st = SKIP; continue; } if (ck == 3) { it->st = NO; continue; } if (it->size > (8 << 20)) { it->st = NO; it->why = "Too big to go into a running game (the limit is 8 MB)"; continue; }
         it->scr = 6; it->dst = strdup(sd); it->st = it->rank == 1 && x4 ? TRY : OK; if (!x4) it->why = strcmp(ext(l), ".dll") ? "Belongs to a C# script" : "C# script, runs in MADHOUSE's own engine"; continue; } }
     if (strstr(l, "binaries/win64/") || strstr(l, "binaries/wingdk/")) { it->why = "Belongs to the Windows version of the game"; it->conv = -1; continue; }
-    if (in(ext(l), PCCODE)) { it->why = "Windows program code"; continue; }
+    if (in(ext(l), PCCODE)) { char pf[P]; if (in(ext(l), ".dll|.asi") && snprintf(pf, sizeof pf, "%s/%s", root, it->src) < (int)sizeof pf) it->why = pl_why(pf); else it->why = "Windows program code"; continue; }
     int best = 0, tie = 0, bi = -1;
     for (int k = m->hb[hashs(base(l2)) % HN]; k >= 0; k = m->e[k].nb) { if (strcmp(base(m->e[k].low), base(l2))) continue; int t = tail(l2, m->e[k].low); if (t > best) { best = t; tie = 0; bi = k; } else if (t == best) tie++; }
     if (best && !tie) hit[i] = bi; else if (best) hit[i] = -2;
@@ -716,6 +718,7 @@ static int apr_fill(const char *id, gmap *m, const char *tree, const char *build
   if (mkparent(d)) return 2; return copyfile(e, d) ? 2 : 0;
 }
 static char apr_said[300], win_said[300];                          /* loaders a mod wants that couldn't be had */
+static slist lo_list;                                             /* files for a loader outside the game */
 static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, slist *scr, sb *cv) {
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
   { char r[P]; snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); if (isdir(r)) { snprintf(why, wn, "Close %s first, then try again", g->name); free(ms); return -1; } }
@@ -747,6 +750,7 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
 #ifdef MH_GLACIER
       if (it->scr == 8) { char gw_[200] = ""; if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; int gr = gl_place(&GLB, m, s, atoi(it->dst + 8), build, gw_, sizeof gw_); if (gr < 0) { bad = 1; break; } if (!gr) { it->st = NO; char *q2 = why_buf(); snprintf(q2, 220, "%s", gw_); it->why = q2; } else ++*files; continue; }
 #endif
+      if (it->scr == 9) { if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; sl_add(&lo_list, s, it->dst); ++*files; continue; }
       if (it->scr == 6) { if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; sl_add(scr, s, it->dst); if (!uny && x4_game(m)) { uny = 1; char u[P]; snprintf(u, sizeof u, UEDIR "/%s", g->id); mkdirs(u); snprintf(u, sizeof u, UEDIR "/%s/gta4", g->id); spit(u, "1", 1); chmod(u, 0666); } if (!uny) { uny = 1; char md_[P] = "Il2CppUserAssemblies.prx"; for (int e = 0; e < m->n; e++) if (strstr(base(m->e[e].low), "il2cpp") && in(ext(m->e[e].low), ".prx|.sprx")) snprintf(md_, sizeof md_, "%s", base(m->e[e].path)); char u[P]; if (tree[0]) { snprintf(u, sizeof u, "%s/Media/Modules", tree); DIR *dd = opendir(u); struct dirent *de; while (dd && (de = readdir(dd))) if (strcasestr(de->d_name, "il2cpp") && in(ext(de->d_name), ".prx|.sprx")) snprintf(md_, sizeof md_, "%s", de->d_name); if (dd) closedir(dd); } snprintf(u, sizeof u, UEDIR "/%s", g->id); mkdirs(u); snprintf(u, sizeof u, UEDIR "/%s/unity", g->id); spit(u, md_, strlen(md_)); chmod(u, 0666); } continue; }
       if (it->scr) { if (!us) { if (!tree[0] && prof_load(g->id, &pr)) bl_tree(&B); us = (scr_study(g->id, tree, build, uw, sizeof uw) && tree[0]) || prof_load(g->id, &pr) ? -1 : 1; } const char *no = us < 0 ? uw : it->scr == 3 ? ((pr.got[GOT_FLIP] || pr.got[GOT_CPUFLIP]) && pr.got[GOT_REG] && pr.got[GOT_ATTR] ? 0 : "This game shows its frames in a way effects can't join yet") : pr.unreal ? 0 : "Unreal's inner workings weren't found in this game";
         if (no) { it->st = NO; char *w = why_buf(); snprintf(w, 220, "%s", no); it->why = w; continue; } if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s) continue; if (it->scr == 4) { char *t = slurp(s, 1 << 18, 0); if (t) cvar_lines(t, cv); free(t); } else sl_add(scr, s, it->dst); continue; }
@@ -781,6 +785,10 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   if (rename(build, bp)) { if (rename(old, bp)) {} snprintf(why, wn, "Couldn't swap the mod layer"); return -1; }
   rmtree(old); return 0;
 }
+static void lo_man(const char *tid, char *o) { snprintf(o, P, HOME "/index/%s.lo", tid); }
+static int lo_commit(const char *tid, char *why, size_t wn) {
+  char man[P]; lo_man(tid, man); if (!lo_list.n && !isfile(man)) return 0; mkdirs(HOME "/index"); if (scr_sync_at(ROOTFS "/data", man, &lo_list, 0)) { snprintf(why, wn, "Couldn't copy the mod's files"); return -1; } return 0;
+}
 static int apply(game *g, char *why, size_t wn, int *files, int *clash) {
-  slist l = { 0 }; sb cv = { 0 }; int r = apply_layer(g, why, wn, files, clash, &l, &cv); if (!r) r = scr_commit(g->id, &l, cv.n ? cv.s : 0, why, wn); if (!r) port_undo(g->id, g->path); sl_free(&l); free(cv.s); return r;
+  slist l = { 0 }; sb cv = { 0 }; sl_free(&lo_list); memset(&lo_list, 0, sizeof lo_list); int r = apply_layer(g, why, wn, files, clash, &l, &cv); if (!r) r = scr_commit(g->id, &l, cv.n ? cv.s : 0, why, wn); if (!r) r = lo_commit(g->id, why, wn); if (!r) port_undo(g->id, g->path); sl_free(&l); free(cv.s); return r;
 }

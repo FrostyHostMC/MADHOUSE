@@ -1,8 +1,6 @@
 // ---- this phone or PC: what it is, the PS5's screen on it, and reaching the PS5 from outside
 var TV=/PlayStation/i.test(navigator.userAgent),DEV=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/Android/.test(navigator.userAgent)?/Mobile/.test(navigator.userAgent)?'Phone':'Tablet':'PC',DN=/^i/.test(DEV)||DEV==='PC'?DEV:DEV.toLowerCase(),CAST=!TV&&!!window.RTCPeerConnection;
 function gb(n){return n>=1000?(n/1000).toFixed(2)+' TB':(n<10?n.toFixed(1):Math.round(n))+' GB'}
-var DS='Mods aren\'t stored on it, so this '+DN+' needs no free space for them. Browsers don\'t show web pages how much it has.';
-if(!TV&&navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){if(e.quota>1e8)DS='This browser may use up to about '+gb((e.quota-(e.usage||0))/1e9)+' here. Mods aren\'t stored on it, they go to the PS5.'},function(){});
 var FI=null,FT=0;function farget(){clearTimeout(FT);rq('GET','/far','',function(t){try{FI=JSON.parse(t)}catch(e){FI=null}var x=$('farb');if(x&&FI)fardraw(x)});FT=setTimeout(function(){if($('farb')&&!document.hidden)farget()},4000)}
 function farsw(v){rq('POST','/far?v='+v,'',function(){setTimeout(farget,300)},function(t){say(t||'That didn\'t work',1)})}
 function copy(t){var a=el('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);var k=0;try{k=document.execCommand('copy')}catch(e){}a.remove();say(k?'Link copied. Keep it to yourself: whoever has it can use your PS5.':'Couldn\'t copy it. Hold your finger on the link instead.',!k)}

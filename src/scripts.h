@@ -80,18 +80,19 @@ __attribute__((unused)) static int nx_write(void) {
   int r = spit(f, b.n ? b.s : "", b.n); free(head.s); free(rest.s); free(b.s); return r;
 }
 /* Keep the game's script folder equal to `want`, but never touch a file a mod or the player has changed */
-static int scr_sync(const char *tid, slist *want) {
-  char dir[P], man[P], d[P]; snprintf(dir, sizeof dir, UEDIR "/%s", tid); snprintf(man, sizeof man, "%s/installed.txt", dir); if (!want->n && !isfile(man)) return 0;
-  if (mkdirs(dir)) return -1; snprintf(d, sizeof d, "%s/files", dir); mkdirs(d); chmod(dir, 0777); chmod(d, 0777); sb b = { 0 }; int bad = 0; char *t = slurp(man, 4 << 20, 0);
+static int scr_sync_at(const char *dir, const char *man, slist *want, int game) {
+  char d[P]; if (!want->n && !isfile(man)) return 0;
+  if (mkdirs(dir)) return -1; if (game) { snprintf(d, sizeof d, "%s/files", dir); mkdirs(d); chmod(dir, 0777); chmod(d, 0777); } sb b = { 0 }; int bad = 0; char *t = slurp(man, 4 << 20, 0);
   char *keep = calloc(want->n + 1, 1); if (!keep) { free(t); return -1; }
   for (char *s = t, *e; s && *s; s = e) { e = strchr(s, '\n'); if (!e) break; *e++ = 0; long long mt, sz; int at = 0; if (sscanf(s, "%lld %lld %n", &mt, &sz, &at) != 2 || !at) continue; struct stat st; snprintf(d, sizeof d, "%s/%s", dir, s + at);
     int w = -1; for (int i = 0; i < want->n; i++) if (!strcmp(want->v[i].dst, s + at)) w = i; if (stat(d, &st)) continue; int mine = st.st_mtime == mt && st.st_size == sz;
-    if (!mine) { if (w >= 0) keep[w] = 1; sbf(&b, "%lld %lld %s\n", mt, sz, s + at); } else if (w < 0) unlink(d); }
+    if (!mine) { if (w >= 0) keep[w] = 1; sbf(&b, "%lld %lld %s\n", mt, sz, s + at); } else if (w < 0) { unlink(d); if (!game) for (char *q; (q = strrchr(d, '/')) && strlen(dir) < (size_t)(q - d); ) { *q = 0; if (strchr(d + strlen(dir) + 1, '/') == 0 || rmdir(d)) break; } } }
   free(t);
   for (int i = 0; i < want->n && !bad; i++) { if (keep[i]) continue; struct stat st; snprintf(d, sizeof d, "%s/%s", dir, want->v[i].dst); if (mkparent(d) || copyfile(want->v[i].src, d) || stat(d, &st)) { bad = 1; break; } chmod(d, 0666);
     for (char *q = d + strlen(dir) + 1; (q = strchr(q, '/')); q++) { *q = 0; chmod(d, 0777); *q = '/'; } sbf(&b, "%lld %lld %s\n", (long long)st.st_mtime, (long long)st.st_size, want->v[i].dst); }
   free(keep); if (b.n) bad |= spit(man, b.s, b.n) != 0; else unlink(man); free(b.s); return bad ? -1 : 0;
 }
+static int scr_sync(const char *tid, slist *want) { char dir[P], man[P]; snprintf(dir, sizeof dir, UEDIR "/%s", tid); snprintf(man, sizeof man, "%s/installed.txt", dir); return scr_sync_at(dir, man, want, 1); }
 /* Study the program the game will really run: a patched one in the mod layer wins over the original */
 static int scr_study(const char *tid, const char *tree, const char *layer, char *why, size_t wn) {
   char e[P], f[P], st[P], now[64]; struct stat s; snprintf(e, sizeof e, "%s/eboot.bin", layer); if (!isfile(e)) snprintf(e, sizeof e, "%s/eboot.bin", tree); if (!*tree || stat(e, &s)) { snprintf(why, wn, "I can't open this game's files yet. Start the game, press the PS button, set this again, then close the game and start it once more"); return -1; }

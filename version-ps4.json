@@ -1,11 +1,11 @@
 {
- "version": "0.9.24",
- "sha256": "b836a22011f63451895fc363ba451f79980208b0fe800976744ed528b60e212b",
- "size": 5850880,
+ "version": "0.9.25",
+ "sha256": "0c58ada31f8e2bd620be9cdfc16da0251be4f169c121698d2ab1f1d81b64cfa2",
+ "size": 5883872,
  "notes": [
-  "Play your PS5 on your phone or PC, right inside MADHOUSE.",
-  "Use it away from home with a private link, free and without an account. Tailscale is removed.",
-  "Mods sent from a phone always go to the game you picked, and uploads carry on after a dropped connection.",
-  "Settings shows the PS5's free and total storage."
+  "GTA VI mods: MADHOUSE sorts the files, gets VIModLoader and starts it for you.",
+  "Windows plugins now say which loader they need.",
+  "A mod's own text shows PlayStation buttons instead of PC keys.",
+  "Reset a script mod's settings without removing it."
  ]
 }

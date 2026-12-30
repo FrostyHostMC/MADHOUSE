@@ -89,6 +89,16 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 
+## GTA VI mods
+
+1. Close the game. Add the mod's zip as you downloaded it.
+2. MADHOUSE gets VIModLoader and starts it. Wait for its message on the PS5.
+3. Open the game. A message says which mods are in.
+
+Some mods need a second one. SuperGTA and VI Emotes need [VISE](https://github.com/letilav0/VISE/releases): add that zip too. The buttons for each mod are on [VIModLoader's page](https://github.com/flashierpeak/VIModLoader#readme). It supports game versions 01.002.001 and 01.003.001.
+
+It's a beta by another author. The game can crash and the console can restart, so save first and don't go online with mods.
+
 ## Play on your phone or PC
 
 Open `http://` and your PS5's address with `:6660` on the phone or PC, pick a game and press **Play on this iPhone** (the name fits your device). Hold the phone sideways for the bigger picture.

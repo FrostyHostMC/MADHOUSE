@@ -103,7 +103,7 @@ local function screen() return 1280, 720 end
 local function rgba(c) return c >> 16 & 255, c >> 8 & 255, c & 255, c >> 24 & 255 end
 local function ntext(x, y, s, c, size) local w, h = screen(); size = size and size > 0 and size or 16; local r, g, b, a = rgba(c or 0xFFFFFFFF); local k = size / h
   call("SET_TEXT_FONT", "v", "i", 0); call("SET_TEXT_SCALE", "v", "ff", k * 9, k * 14); call("SET_TEXT_COLOUR", "v", "iiii", r, g, b, a); call("SET_TEXT_PROPORTIONAL", "v", "b", true); call("SET_TEXT_EDGE", "v", "biiii", false, 0, 0, 0, 0); call("SET_TEXT_DROPSHADOW", "v", "biiii", true, 0, 0, 0, a); call("SET_TEXT_WRAP", "v", "ff", 0.0, 1.0)
-  call("DISPLAY_TEXT_WITH_LITERAL_STRING", "v", "ffss", x / w, y / h, "STRING", tostring(s)) end
+  call("DISPLAY_TEXT_WITH_LITERAL_STRING", "v", "ffss", x / w, y / h, "STRING", reg["mh.words"](mine(cur).name, tostring(s))) end
 local XB = { [1] = 1, [2] = 2, [4] = 4, [8] = 8, [0x10] = 16384, [0x20] = 32768, [0x40] = 4096, [0x80] = 8192, [0x100] = 256, [0x200] = 512, [0x1000] = 16, [0x2000] = 32, [0x4000] = 64, [0x8000] = 128 }
 local function luaenv(mod, dir)
   local E = {}; E._G = E; local nothing = function() end; local no = function() return false end

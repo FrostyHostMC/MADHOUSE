@@ -308,6 +308,31 @@ local function assign(mod, id)
   if not chosen[key] then for _, s in ipairs(slots) do if not used[s] then used[s] = true; chosen[key] = s; break end end end
   return chosen[key] and parse(chosen[key])
 end
+-- What a mod writes on the screen names a PC's keys or an Xbox pad. The player holds a PlayStation one, so the text says what to press here.
+local alias = { INSERT = "INS", DELETE = "DEL", ENTER = "RETURN", ESC = "ESCAPE", PAGEUP = "PAGE_UP", PGUP = "PAGE_UP", PAGEDOWN = "PAGE_DOWN", PGDN = "PAGE_DOWN", CTRL = "CONTROL", SPACEBAR = "SPACE", NUMPAD0 = "NUM_ZERO", NUMPAD1 = "NUM_ONE", NUMPAD2 = "NUM_TWO", NUMPAD3 = "NUM_THREE", NUMPAD4 = "NUM_FOUR", NUMPAD5 = "NUM_FIVE", NUMPAD6 = "NUM_SIX", NUMPAD7 = "NUM_SEVEN", NUMPAD8 = "NUM_EIGHT", NUMPAD9 = "NUM_NINE" }
+local xbox = { LB = "L1", RB = "R1", LT = "L2", RT = "R2", LS = "L3", RS = "R3" }
+local xface = { A = "Cross", B = "Circle", X = "Square", Y = "Triangle" }
+local says = { press = true, hold = true, tap = true, hit = true, pressing = true, holding = true }
+local function told(c) return (c:gsub("Touch", "Touchpad"):gsub("%+", " + ")) end
+local function words(mod, s)
+  if #s > 600 or not s:find("%a") then return s end
+  local pad_ = s:find("%f[%w][LR][BT]%f[%W]") or s:find("[Cc]ontroller") or s:find("[Gg]amepad")
+  local function one(v, gap, o, k, c)
+    if not says[v:lower()] then return end
+    local parts, pad = {}, true; for p in k:gmatch("[^+]+") do parts[#parts + 1] = p; if not xbox[p] then pad = false end end
+    if #parts == 0 or #parts > 3 then return end
+    if pad then for i, p in ipairs(parts) do parts[i] = xbox[p] end; return v .. gap .. o .. table.concat(parts, " + ") .. c end
+    local last = parts[#parts]; if last ~= last:upper() and not alias[last:upper()] and not (o ~= "" and c ~= "") then return end
+    if not pad_ and #last == 1 and (last == "A" or last == "I") and o == "" and s:find(gap .. last .. " +%l", 1) then return end       -- "press a button"
+    for i, p in ipairs(parts) do p = p:upper(); parts[i] = alias[p] or p end
+    if #parts > 1 then local n = table.remove(parts); table.sort(parts); parts[#parts + 1] = n end
+    local id = table.concat(parts, "+"); local got = chosen[mod .. "|" .. id] or chosen["*|" .. id]
+    if got and got ~= "off" and parse(got) then return v .. gap .. o .. told(got) .. c end
+    if #parts == 1 and xface[id] and pad_ then return v .. gap .. o .. xface[id] .. c end
+  end
+  local tail = "([%[%(<'\"]?)([%w_]+[%w_%+]*)([%]%)>'\"]?)"; s = s:gsub("(%a+)( +the +)" .. tail, one); return (s:gsub("(%a+)( +)" .. tail, one))
+end
+reg["mh.words"] = words
 -- A mod that listens to all four arrows is driving a menu: those keys go straight to the d-pad.
 local function settle()
   dirty = false; local menu = {}
@@ -330,6 +355,7 @@ function RegisterKeyBind(key, a, b)
   binds[#binds + 1] = { mod = modof(), id = table.concat(names, "+"), f = f }; dirty = true
 end
 RegisterKeyBindAsync = RegisterKeyBind
+if FText then local real = FText; FText = function(s, ...) if rawtype(s) == "string" then local ok, t = pcall(words, modof(), s); if ok then s = t end end; return real(s, ...) end end
 function IsKeyBindRegistered(key, mods)
   local n = keyname[key]; for _, b in ipairs(binds) do if b.id == n or b.id:match("%+" .. (n or "?") .. "$") then return true end end; return false
 end
