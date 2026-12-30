@@ -59,6 +59,15 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 - `ins.h` reads the game's index, checks every number in it against the game's files, and writes a new index with the mod's files in an archive of their own. The new archive is marked so that the console opens it at the start.
 - The formats were learned from [Overstrike](https://github.com/Tkachov/Overstrike) by Tkachov. The code is new. Tests compare the result with Overstrike's own installer.
 
+## Glacier games (007 First Light, Hitman)
+
+- `glacier.h` gives each `.rpkg` mod the next free patch number and writes the game's list of archives to match.
+- `glent.h` builds simple entity patches. It takes the scene out of the player's own archive, changes the value where it stands, and writes a patch archive with the result. A value several objects share is copied first. The layout is 007 First Light's.
+
+## Plugins that study an Unreal game
+
+`ue/pe/unreal.c` stands in for the PC program. For plugins that read the classes' default objects, those objects get a table of functions that leads through the stand-in to the game's own. A plugin can then tell a function by the text it uses. A hook written into such a table is translated between the PC's and the console's way of calling.
+
 ## App sounds
 
 `sound.h` mixes the sounds and sends them to the PS5's main output. The output stays open, playing silence, while the page is on the screen, and closes before a game starts. A page that opens or comes back gets a new one. A page open on another device plays its own.
@@ -68,7 +77,7 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 - `side.h` collects every `/data/<name>` folder the port's program mentions. `win.h` looks there for the biggest `.exe` with `.dll` files beside it, and treats that folder as the game. Nothing is stored per game.
 - Mod files are placed in the real folder, not in a layer. The list of placed files is written first, and each original is moved to `.madhouse/keep` inside the game's folder. Taking mods off works from that list, so an interrupted copy can be undone too.
 - `winmod.h` decides where a file goes and which loader is missing. It downloads [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and the [script hooks](https://github.com/Tomasak/gta4_scripthookdotnet) when a mod needs them. None of them is included in MADHOUSE.
-- `imgv3.h` reads and writes RAGE IMG version 3. The key for locked archives is looked up in the player's own copy of the game. A rewrite without changes gives the same bytes.
+- `imgv3.h` reads and writes RAGE IMG version 3 and RPF3, the sound archives, which know their files by hash only. The key for locked archives is looked up in the player's own copy of the game. A rewrite without changes gives the same bytes.
 
 ## Picture and frame rate (native PS5 games, locked until you unlock them)
 

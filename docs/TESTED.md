@@ -3,6 +3,7 @@
 [Back to the front page](../README.md)
 
 - [On a real PS5](#on-a-real-ps5)
+- [Mods from Nexus](#mods-from-nexus)
 - [Checked on a PC](#checked-on-a-pc)
 - [Still waiting for a first try](#still-waiting-for-a-first-try)
 
@@ -36,6 +37,25 @@
 | Buttons picked in MADHOUSE work in a script mod | ✅ | 0.9.0 |
 | Updating from inside the app | ✅ | 0.9.2 to 0.9.3. Failed in 0.9.0, because the console's DNS blocked GitHub |
 | App sounds | ⏳ | Silent up to 0.9.10. Distorted in 0.9.11. Rebuilt in 0.9.12 |
+
+## Mods from Nexus
+
+The mods' own files, as downloaded, added to MADHOUSE 0.9.35 on the test setup. 🧪 goes in and passes, **not tried on a PS5 yet** · ⚠️ only partly · ❌ doesn't work, and why.
+
+| Game | Mod | Result | Notes |
+|---|---|---|---|
+| Clive Barker's Hellraiser: Revival | No Intro 0.3 | 🧪 | `.pak` `.ucas` `.utoc` |
+| Clive Barker's Hellraiser: Revival | Female Cultist Revealed | 🧪 | `.pak` `.ucas` `.utoc` |
+| Clive Barker's Hellraiser: Revival | Ketamine Menu 0.4.15 | 🧪 | One `.dll`. In a small stand-in game it starts, finds the engine and sets its hooks |
+| Clive Barker's Hellraiser: Revival | Fullscreen Cutscenes 16x9 0.2.2 | ⚠️ | `.addon64`. In a small stand-in game it gets ready and its drawing hook runs. The part for video cutscenes should work. The part for cutscenes the game draws itself probably won't, it looks for PC code |
+| 007 First Light | [Skip Intro](https://github.com/atampy25/fl-skip-intro) 1.2.0 | 🧪 | Built on the console from your own game. Checked on made-up files in the game's format, not on the real ones |
+| 007 First Light | Gore 1.0.4 | ❌ | Made for one exact PC version, and draws with PC graphics. It installs, but won't do anything |
+| Marvel's Spider-Man 2 | CheatsMenu 1.0.1 with ModSettings 1.0.6 | ❌ | Both look for the PC version's code, which is different on PS5 |
+| GTA IV, PC version through Wine | Character Switch 1.0.2 | 🧪 | Placed with its script hooks. Whether it runs depends on the port |
+| GTA IV, PC version through Wine | Dismemberment IV 1.1 | 🧪 | The same |
+| GTA IV, PC version through Wine | PRGS 3.1 | 🧪 | Its sounds go into the game's `.rpf`. Turning it off gives back the same bytes |
+| GTA IV, made from the Xbox 360 game | Character Switch, Dismemberment IV | ❌ | They change the PC program, which this port doesn't have |
+| GTA IV, made from the Xbox 360 game | PRGS | ❌ | PC sound files. This port stores its sounds another way |
 
 ## Checked on a PC
 
@@ -112,4 +132,4 @@ Not every game in this list is on the PS5. They're here because they show what t
 
 ## Still waiting for a first try
 
-These pass on the test setup, which is a PC with stand-in games: C# scripts for Unity games, GTA IV scripts, Skyrim plugins, mods inside packed game files, merging, OpenIV and FOMOD installers, mod updates, and Save a report. A result for any of them is very welcome.
+These pass on the test setup, which is a PC with stand-in games: C# scripts for Unity games, GTA IV scripts, Skyrim plugins, mods inside packed game files, merging, OpenIV and FOMOD installers, mod updates, Save a report, Blueprint mods, split screen, DualShock 4 controllers (MADDS4), PS4 games on extended storage, and using MADHOUSE away from home. A result for any of them is very welcome.

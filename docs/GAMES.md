@@ -15,11 +15,12 @@ ReShade presets can be tried with any native PS5 game here, whatever its colour.
 
 ## Unreal games
 
-What fits: Lua scripts (UE4SS), `.pak` `.ucas` `.utoc` mods, graphics tweaks. Scripts and mods that only change numbers are the best first try. New models and textures are often built only for PC. Blueprint mods (LogicMods) and UE4SS mods written in C++ don't run.
+What fits: Lua scripts (UE4SS), `.pak` `.ucas` `.utoc` mods, graphics tweaks. Scripts and mods that only change numbers are the best first try. New models and textures are often built only for PC. Blueprint mods (LogicMods) and Windows plugins (`.dll`, `.asi`) can run too, not confirmed on a console yet. UE4SS mods written in C++ don't run.
 
 | Game | | Good first mod |
 |---|---|---|
 | Mafia: The Old Country | ✅ | A ReShade preset, then a Lua script |
+| Clive Barker's Hellraiser: Revival | 🟡 | A small `.pak`, such as an intro skip. [Mods checked so far](TESTED.md#mods-from-nexus) |
 | Stellar Blade | 🟢 | A Lua script. Outfits are 🟡 |
 | Hogwarts Legacy | 🟢 | A small Lua script |
 | Clair Obscur: Expedition 33 | 🟢 | A gameplay `.pak` that changes numbers |
@@ -99,7 +100,9 @@ What fits: mods that swap or change files. MADHOUSE opens the archives itself an
 | Baldur's Gate 3 | 🟡 | Data mods may fit. Script Extender mods don't |
 | The Witcher 3 | 🟡 | Script and settings mods may fit. Textures don't |
 | Far Cry 6 | 🟡 | FAT/DAT archives open. The mods are often made with PC tools |
-| Marvel's Spider-Man 2 | 🟡 | `.stage`, `.suit` and `.modular` mods. PC textures and models may look wrong |
+| Marvel's Spider-Man 2 | 🟡 | `.stage`, `.suit` and `.modular` mods. PC textures and models may look wrong. Script mods such as CheatsMenu don't work, they look for the PC version's code |
+| 007 First Light | 🟡 | `.rpkg` mods, and Simple Mod Framework mods that only change values. PC textures, models and sounds may be wrong |
+| Hitman (World of Assassination) | 🟡 | `.rpkg` mods. Nothing has been checked with the real game yet |
 | Ratchet & Clank: Rift Apart | 🟡 | `.stage` mods, if its index matches |
 | Farming Simulator 25 | 🟡 | The official mods in the game are the easier way |
 
@@ -113,13 +116,13 @@ What fits: mods that swap or change files. MADHOUSE opens the archives itself an
 | Elden Ring, Nightreign | Mods are loaded by a Windows program, and the game is online |
 | God of War Ragnarök, The Last of Us, Horizon, Ghost of Tsushima, Death Stranding | PC mods change the PC version's own packed files |
 | GTA V | Scripts are recognised, but the PS5 version's own functions aren't known yet |
-| GTA VI | There is no PC version, so there are no PC mods |
 | Assassin's Creed, Red Dead Redemption, DOOM: The Dark Ages, Metro | Their archives aren't supported |
 | Gran Turismo 7, Forza Horizon 5, Helldivers 2, EA Sports, Call of Duty | Online games. Leave them alone |
 
-## Ports made by fans
+## Ports and loaders made by fans
 
-| Port | | What fits |
+| Game | | What fits |
 |---|---|---|
-| GTA IV, made from the Xbox 360 game | 🟡 | `.net.dll` and Lua scripts, and data files such as `handling.dat`. ScriptHook `.asi` plugins run in the translator. Plugins that change the PC program don't work |
-| GTA IV and other Windows games through Wine | 🟡 | `.asi`, `.dll`, scripts and loose files, if the port can run them |
+| GTA VI | 🟡 | Plugins and Luau scripts made for VIModLoader. MADHOUSE fetches and starts it |
+| GTA IV, made from the Xbox 360 game | 🟡 | `.net.dll` and Lua scripts, and data files such as `handling.dat`. ScriptHook `.asi` plugins run in the translator. Plugins that change the PC program, and PC sound mods, don't work |
+| GTA IV and other Windows games through Wine | 🟡 | `.asi`, `.dll`, scripts, loose files, and mods inside `.img` and `.rpf` files, if the port can run them |

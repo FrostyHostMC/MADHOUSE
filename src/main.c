@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.34"
+#define MH_VERSION "0.9.35"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -201,7 +201,7 @@ static int reapply(game *g, const char *okmsg) {
   char why[200]; int f, c; if (apply(g, why, sizeof why, &f, &c)) { done(1, "%s", why); return -1; }
   forget_resume(g->id); where_is(g); made(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
   if (f && lo_list.n) { char lw[400]; int lr = lo_need(g, lw, sizeof lw); if (*lw) { done(lr != 0, "%s %s", okmsg ? okmsg : "Done.", lw); return 0; } done(0, "%s Open the game as usual, its mod loader is running.", okmsg ? okmsg : "Done."); return 0; }
-  if (*made_no) { done(1, "%s", made_no); return 0; }
+  if (*made_no && (!okmsg || strstr(okmsg, made_who))) { done(1, "%s", made_no); return 0; }     /* another mod's trouble stays with that mod */
   if (f && *apr_said) { done(1, "%s %s", okmsg ? okmsg : "Done.", apr_said); return 0; }
   if (g->ps5 && pc_plugins(g->id)) pc_fetch(g);
   char wr[P]; int win = win_get(g->id, wr); if (win && f && *win_said) { done(1, "%s The files are in, but these can't start yet. Missing: %s. Switch the mod off and on to try again.", okmsg ? okmsg : "Done.", win_said); return 0; }

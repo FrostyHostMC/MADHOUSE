@@ -14,6 +14,10 @@
 | Controller buttons for a mod's keys | ✅ | Confirmed with a script mod's menu. Per game and per mod |
 | What each key does | 🧪 | Read from the mod's own files and its web page. Tested on a PC |
 | Uninstall and Back to original | 🧪 | |
+| Matching a mod to its game | 🧪 | Read from the mod itself. A mod sent to the wrong game goes to the right one |
+| PS4 games on extended storage are found | 🧪 | |
+| Start with the console, through nexHEN | 🧪 | |
+| Mods with several options | 🧪 | Starts with the one that fits the game best. You can pick another |
 | Merging mods, OpenIV packages, FOMOD installers | 🧪 | |
 | Nexus Mods and GameBanana search, mod updates | 🧪 | |
 | Updating MADHOUSE from inside the app | ✅ | From 0.9.2 on, also where the DNS blocks GitHub |
@@ -26,7 +30,8 @@
 | Mod | Games | Status | Notes |
 |---|---|---|---|
 | `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
-| `.rpkg` | 007 First Light, Hitman | 🧪 | Several mods at once. Simple plans in Simple Mod Framework's source form (`.entity.patch.json` that sets values) are built on the console from the game's own files. Bigger ones still need the PC tool |
+| `.rpkg` | 007 First Light, Hitman | 🧪 | Several mods at once. PC textures, models and sounds may be wrong |
+| Simple Mod Framework source mods (`.entity.patch.json`) | 007 First Light | 🧪 | Built on the console from your own game, if the mod only changes values. Others still need the PC tool. Checked on made-up files in the game's format |
 | Mod menus that are one `.dll` | Unreal | 🧪 | |
 | ReShade add-ons (`.addon64`) | Unreal games on PS5 | 🧪 | Those that only use ReShade to get started, with the same limits as other Windows plugins. Not those that draw through ReShade |
 | Split screen | Unreal | 🧪 | An experiment. Some games won't take a second player |
@@ -49,6 +54,8 @@
 | ScriptHook plugins (`.asi`, native `.dll`) | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's translator, whatever the plugin is. Plugins that only change the PC program can't |
 | `.stage`, `.suit`, `.modular` | Marvel's Spider-Man 2 | 🧪 | Give the same index and bytes as the PC installer in tests |
 | ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
+| Plugins that need one exact PC version | Any | ❌ | They use fixed places in the PC program, or its Direct3D graphics |
+| UE4SS mods written in C++ | Unreal | ❌ | Lua and Blueprint ones run |
 | `.asi`, `.dll` and loose files | Windows games run through Wine on the PS5 | 🧪 | Placed in the game's own folder. The mod loader and script hook are added for you |
 | .NET scripts (`.cs`, `.net.dll`) | Windows games run through Wine on the PS5 | 🧪 | Placed with their script hook. The port must have .NET for them to start, and that isn't confirmed |
 | Windows plugins (`.dll`, `.asi`) and their menus | PS5 games | 🧪 | Unreal games need nothing more. Others need a map of the game first. See the [guide](GUIDE.md#windows-plugins) |

@@ -1,11 +1,9 @@
 {
- "version": "0.9.34",
- "sha256": "9dbe015b92299f5d23e699d54950bb768cd94ba692be24569e71346d12bc583e",
+ "version": "0.9.35",
+ "sha256": "aa7e063364c77290120ad02a908cf8a2ed2daa72b737b297220a8b1cb56ee058",
  "size": 6686976,
  "notes": [
-  "ReShade add-ons that only use ReShade to start now run",
-  "007 First Light: simple Simple Mod Framework mods are built on the console",
-  "PC version of GTA IV: sound mods go into the game's sound archives",
-  "Mods with options start with the one that fits your game best"
+  "Fixed: a mod that couldn't be built showed its message while adding another mod",
+  "GitHub now lists mods by name, with what works and what doesn't"
  ]
 }

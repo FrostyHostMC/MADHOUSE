@@ -9,6 +9,11 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.35 beta (December 30, 2026)
+
+- Fixed: when one mod couldn't be built, its message also came up while adding another mod.
+- Docs: a list of mods by name with what works and what doesn't, 007 First Light, Hitman, Hellraiser and GTA VI on the games page, and outdated lines about Blueprint mods corrected.
+
 ## 0.9.34 beta (December 30, 2026)
 
 Tested on a PC only, not on a PS5 yet.
