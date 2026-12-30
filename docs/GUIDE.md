@@ -89,14 +89,28 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 
+## Play on your phone or PC
+
+Open `http://` and your PS5's address with `:6660` on the phone or PC, pick a game and press **Play on this iPhone** (the name fits your device). Hold the phone sideways for the bigger picture.
+
+- The first time, the PS5 may ask who is using the new controller. Pick your user with the buttons on the phone.
+- Touch the controller on the screen, or connect a Bluetooth controller to the phone or PC. The buttons on the glass then disappear.
+- No sound? Tap the picture once. Browsers wait for that.
+- **Clear**, **Smooth** and **Save data** change the picture quality.
+- **Close** ends the picture, not the game. It goes on running on the PS5.
+- Remote Play, Share Play or a broadcast can hold the PS5's picture. Close them first.
+
 ## Use it away from home
 
-1. Make a free account at [tailscale.com](https://tailscale.com) and put the Tailscale app on your phone or PC.
-2. In MADHOUSE, open **Settings** and switch on **Play and mod from anywhere**. The first time, it downloads about 25 MB.
-3. Scan the code with your phone and log in to the same account.
-4. Settings then shows an address that starts with `100.`. Open it with `:6660` at the end, from any of your devices, anywhere.
+1. On your phone or PC, at home, open MADHOUSE and go to **Settings**. Switch on **Use it away from home**.
+2. Press **Open my link**. On the PS5's own screen there is a code to scan instead.
+3. Add the page to your Home Screen or bookmarks. It works at home and away.
 
-To send a mod from your phone, share the file to Tailscale and pick the PS5. It then shows up under **Add a file**. For Remote Play, add the PS5 by the same address in a client that takes one. Tailscale can't wake a PS5 from rest mode. Games on the PS5 don't go through it.
+Free, no account, nothing to install. The PS5 has to be on, with MADHOUSE running. It can't be woken from rest mode.
+
+**Keep the link to yourself.** Whoever has it can use your PS5 through MADHOUSE. **Make a new link** turns the old one off on every device.
+
+If it says your networks don't let the two connect: switch between Wi-Fi and mobile data, or turn on UPnP in your router. MADHOUSE then asks the router for the one port it needs (UDP 47660). A few networks block direct connections completely, and there is no server in between that could help out.
 
 ## PS4
 

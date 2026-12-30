@@ -131,6 +131,7 @@ static int spit(const char *p, const void *d, size_t n) {   /* whole file or not
   int bad = fwrite(d, 1, n, f) != n; bad |= fclose(f) != 0;
   if (bad || rename(t, p)) { unlink(t); return -1; } return 0;
 }
+static double sizegb(const char *p) { struct statfs s; return statfs(p, &s) ? -1 : (double)s.f_blocks * (double)s.f_bsize / 1e9; }
 static double freegb(const char *p) { struct statfs s; return statfs(p, &s) ? -1 : (double)s.f_bavail * (double)s.f_bsize / 1e9; }
 
 /* ---- tiny JSON tree ---- */

@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.23_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.24_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,11 +20,15 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.23
+## What's new in 0.9.24
 
-- **Play and mod from anywhere, with Tailscale.** Switch it on in **Settings**, scan the code with your phone and log in. Then you can open MADHOUSE from outside your home, send mods to the PS5 from your phone, and use Remote Play away from home. No ports to open on your router. It's off until you turn it on, and only your own devices can connect.
+- **Play your PS5 on your phone or PC, inside MADHOUSE.** Open a game and press **Play on this iPhone** (or phone, tablet, PC). The game starts on the PS5 and its picture and sound show up right there, with a controller on the screen. A Bluetooth controller works too. Close it and keep playing on the TV: it's the same running game.
+- **Use it away from home, free and without an account.** Switch it on in **Settings** and open the private link it gives you. The same MADHOUSE then opens anywhere: add mods, start games, play. The connection goes straight between your device and your PS5, and it's encrypted.
+- **Tailscale is gone.** MADHOUSE has its own way now. If an older version had switched it on, it's stopped and its file is removed.
+- **Mods added from a phone no longer get mixed up.** Every file goes to the game you picked it for, even if you open another game while it sends. If the connection drops, it tries again. A mod that turns out to be for another of your games is put there by itself.
+- **Storage** in Settings shows the PS5's free and total space, and what the browser on your phone or PC tells about its own.
 
-It runs [ps5-tailscale](https://github.com/holdmysocks/ps5-tailscale) by holdmysocks, which MADHOUSE downloads and starts for you. MADHOUSE's part is tested on a PC, not on a PS5 yet.
+**Tested on a PC so far, not confirmed on a PS5.** The PS5 has to be on, with MADHOUSE running. Some mobile networks block direct connections. [How to use it](docs/GUIDE.md#play-on-your-phone-or-pc)
 
 ## What was new in 0.9.22
 
@@ -130,6 +134,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 
 - Your game files are never edited. Mods go in a separate layer that ShadowMount+ puts over the game.
 - Anyone on your home network can open the MADHOUSE page while it runs.
+- Whoever has your private link can use your PS5 through MADHOUSE. Don't post it. **Make a new link** in Settings turns the old one off.
 - Searching for mods sends the game's name and your search words to that mod site. MADHOUSE collects nothing.
 - Don't use mods online. You could get banned.
 - MADHOUSE doesn't include games or mods. Use it with games you own.
@@ -137,7 +142,8 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 
 ## Credits
 
-- **holdmysocks** for [ps5-tailscale](https://github.com/holdmysocks/ps5-tailscale) (GPL-3.0), which MADHOUSE downloads when you switch Tailscale on
+- **Darkatek7** and contributors for [ProsperoSunshine](https://github.com/Darkatek7/ProsperoSunshine) (GPL-3.0). MADHOUSE uses its code to read the PS5's picture and sound and to add a controller
+- **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh), which passes the first two notes on when you're away
 - **quer3q** for [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng) (GPL-3.0), which MADHOUSE downloads for games that need it
 - **ps4-payload-dev** for the [PS4 SDK](https://github.com/ps4-payload-dev/sdk), and **jocover**, **SiSTR0** and GoldHEN for the [afr plugin](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
 - **drakmor** for [ShadowMount+](https://github.com/drakmor/ShadowMountPlus) and [ampr_emu](https://github.com/drakmor/ampr_emu)
@@ -158,4 +164,4 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 
 © 2026 StoneByte. Licensed under [GPL-3.0](LICENSE): you may share and change MADHOUSE if you keep the [notice](NOTICE), share your source under the same license, and give a changed version its own name. Licenses for the parts by others are in [`licenses`](licenses).
 
-Not connected to Sony, Tailscale, Nexus Mods, GameBanana or any game studio.
+Not connected to Sony, Nexus Mods, GameBanana or any game studio.

@@ -8,6 +8,25 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.24 beta (December 29, 2026)
+
+**Added**
+- The PS5's screen on a phone or PC, in the browser: H.264 at up to 1080p60, sound, a controller on the screen, Bluetooth controllers, touchpad and vibration. Three quality levels. No app to install.
+- Use it away from home, without an account: a private link with a key that only the player has. Off until it's switched on.
+- MADHOUSE Link (`src/link`), a second program inside `madhouse.elf` that holds these connections. It starts when it's needed.
+- A mod that fits none of the game's files but belongs to another installed game goes to that game.
+- PS5 storage (free and total) and this device's browser storage in Settings.
+
+**Fixed**
+- Files sent from a phone could land in another game when the page changed while they were sending.
+- A dropped connection ended an upload. It's tried again now, up to five times a file.
+- Messages said a mod "can't run here" when it only didn't fit the chosen game.
+
+**Removed**
+- Tailscale. A copy that MADHOUSE had switched on is stopped, and the downloaded file is deleted. Its login data in `/data/tailscale` isn't touched.
+
+Not in the PS4 version. Tested on a PC, not on a PS5 yet.
+
 ## 0.9.23 beta (December 29, 2026)
 
 **Added**

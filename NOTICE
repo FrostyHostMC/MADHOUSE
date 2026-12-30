@@ -17,4 +17,6 @@ Additional terms under section 7 of the GPL, version 3:
 Parts made by others keep their own copyright and license. They are listed under
 Credits in README.md, in docs/TECHNICAL.md and in the licenses folder. The
 picture effects build on ViceTuner by HSgod and contributors (GPL-3.0), and on
-SweetFX by CeeJay.dk and others (MIT).
+SweetFX by CeeJay.dk and others (MIT). The phone and PC
+screen uses code from ProsperoSunshine by Darkatek7 and contributors (GPL-3.0)
+and libdatachannel by Paul-Louis Ageneau and contributors (MPL-2.0).

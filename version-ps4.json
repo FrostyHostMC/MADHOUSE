@@ -1,9 +1,11 @@
 {
- "version": "0.9.23",
- "sha256": "0b2a0a967613dde29877212f87c6abdc0ccd60a69e5529bb8e3f231b1e5862e8",
- "size": 4753152,
+ "version": "0.9.24",
+ "sha256": "b836a22011f63451895fc363ba451f79980208b0fe800976744ed528b60e212b",
+ "size": 5850880,
  "notes": [
-  "Play and mod from anywhere: Tailscale, switched on in Settings",
-  "Mods sent from your phone with Tailscale show up under Add a file"
+  "Play your PS5 on your phone or PC, right inside MADHOUSE.",
+  "Use it away from home with a private link, free and without an account. Tailscale is removed.",
+  "Mods sent from a phone always go to the game you picked, and uploads carry on after a dropped connection.",
+  "Settings shows the PS5's free and total storage."
  ]
 }

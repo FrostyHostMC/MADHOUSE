@@ -21,8 +21,9 @@ static int n2_rng(void *u, unsigned char *o, size_t n) { (void)u; return getrand
 static int n2_rng(void *u, unsigned char *o, size_t n) { (void)u; arc4random_buf(o, n); return 0; }
 #endif
 static int n2_wait(int fd, int w, int ms) { struct pollfd p = { fd, w ? POLLOUT : POLLIN, 0 }; int r; do r = poll(&p, 1, ms); while (r < 0 && errno == EINTR); return r > 0 ? 0 : -1; }
+static int n2_quiet = -1;   /* the one connection that may stay silent for long */
 static int n2_tx(void *u, const unsigned char *b, size_t n) { int fd = *(int *)u; for (;;) { ssize_t k = send(fd, b, n, 0); if (k >= 0) return (int)k; if (errno == EINTR) continue; if ((errno != EAGAIN && errno != EWOULDBLOCK) || n2_wait(fd, 1, 20000)) return -1; } }
-static int n2_rx(void *u, unsigned char *b, size_t n) { int fd = *(int *)u; for (;;) { ssize_t k = recv(fd, b, n, 0); if (k >= 0) return (int)k; if (errno == EINTR) continue; if ((errno != EAGAIN && errno != EWOULDBLOCK) || n2_wait(fd, 0, 30000)) return -1; } }
+static int n2_rx(void *u, unsigned char *b, size_t n) { int fd = *(int *)u; for (;;) { ssize_t k = recv(fd, b, n, 0); if (k >= 0) return (int)k; if (errno == EINTR) continue; if ((errno != EAGAIN && errno != EWOULDBLOCK) || n2_wait(fd, 0, n2_quiet == fd ? 90000 : 30000)) return -1; } }
 static void n2_close(n2 *t) { if (!t) return; if (t->fd >= 0) { mbedtls_ssl_close_notify(&t->s); close(t->fd); } mbedtls_ssl_free(&t->s); mbedtls_ssl_config_free(&t->c); mbedtls_x509_crt_free(&t->ca); free(t); }
 static n2 *n2_open(const char *ip4, const char *host, char *err, size_t en) {
   n2 *t = calloc(1, sizeof *t); if (!t) return 0; t->fd = -1; mbedtls_ssl_init(&t->s); mbedtls_ssl_config_init(&t->c); mbedtls_x509_crt_init(&t->ca);
@@ -48,7 +49,7 @@ static int n2_line(n2 *t, char *o, int cap) { int n = 0; for (;;) { char c; if (
 /* one request; body goes to sink. Gives the status, or -1. to: where it was sent on to */
 typedef int (*n2_sink)(void *u, const char *d, int n, double all);
 static int n2_ask(const char *ip4, const char *host, const char *path, const char *post, const char *more, char *to, size_t tn, n2_sink sink, void *u, char *err, size_t en) {
-  *err = 0; n2 *t = n2_open(ip4, host, err, en); if (!t) return -1; sb q = { 0 }; int st = -1, ch = 0; double len = -1; char l[4096]; if (to) *to = 0;
+  *err = 0; n2 *t = n2_open(ip4, host, err, en); if (!t) return -1; if (strstr(path, "-c/json")) n2_quiet = t->fd; else if (n2_quiet == t->fd) n2_quiet = -1; sb q = { 0 }; int st = -1, ch = 0; double len = -1; char l[4096]; if (to) *to = 0;
   sbf(&q, "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: MADHOUSE/" MH_VERSION "\r\nAccept: */*\r\nConnection: close\r\n%s", post ? "POST" : "GET", path, host, more ? more : ""); if (post) sbf(&q, "Content-Type: application/json\r\nContent-Length: %zu\r\n", strlen(post)); sbs(&q, "\r\n"); if (post) sbs(&q, post);
   int bad = n2_write(t, q.s, q.n); free(q.s); if (bad || n2_line(t, l, sizeof l) < 0 || sscanf(l, "HTTP/%*s %d", &st) != 1) { snprintf(err, en, "the site didn't answer"); n2_close(t); return -1; }
   while (n2_line(t, l, sizeof l) > 0) { if (!strncasecmp(l, "Content-Length:", 15)) len = atof(l + 15); else if (!strncasecmp(l, "Transfer-Encoding:", 18) && strcasestr(l, "chunked")) ch = 1; else if (!strncasecmp(l, "Location:", 9) && to) { char *v = l + 9; while (*v == ' ') v++; snprintf(to, tn, "%s", v); } }
