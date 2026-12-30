@@ -8,6 +8,21 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.20 beta (December 29, 2026)
+
+New:
+
+- ReShade effects that need the pixels around a pixel: LumaSharpen, UnsharpMask, HighPassSharp, AdaptiveSharpen, CAS, FilmicSharpen, FineSharp, FXAA, SMAA, Deband, SurfaceBlur, GaussianBlur, Clarity, TiltShift, chromatic aberration, Bumpmapping, FakeHDR and seven blooms. A preset can use up to 14 steps.
+- Effects in games that show their frames from the CPU (`sceVideoOutSubmitFlip`).
+- If a game leaves no memory for the copies these effects need, the colour effects still run.
+
+Fixed:
+
+- A mod that is on with nothing usable in it now shows as a problem.
+- PC sound banks and script source that belongs to an `.asi` say why they can't run in GTA IV built from the Xbox 360 version.
+
+Still missing: effects that need depth (MXAO, SSDO, depth of field), and MotionBlur. Not tested on a PS5 yet.
+
 ## 0.9.19 beta (December 29, 2026)
 
 **Added**

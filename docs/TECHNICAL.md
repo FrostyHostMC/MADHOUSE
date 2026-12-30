@@ -72,11 +72,11 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 
 - `ue/uefind.c` also finds the game's import slots for a few Sony graphics calls by their system names. Works for any engine that imports them. Only native PS5 games are listed: the ID must start with PPSA and the program must be stamped for PS5, so PS4 games, homebrew and apps stay out wherever they are stored.
 - `ue/gfx.c` runs inside the game and listens to those calls. It sets the flip rate, asks for 120 Hz, and adds one compute pass to the game's own command list just before each frame is shown. Pictures that are compressed or in an unknown format are left alone.
-- `ue/fx.c` reads ReShade presets. Supported: Curves, DPX, Technicolor, Technicolor2, Vibrance, LiftGammaGain, Levels, Tint, Tonemap, Monochrome, ColorMatrix, FilmicPass, Lightroom (an own version), FilmGrain, Vignette, Border. Effects that need neighbouring pixels, depth or textures are not supported.
+- `ue/fx.c` reads ReShade presets. Supported: Curves, DPX, Technicolor, Technicolor2, Vibrance, LiftGammaGain, Levels, Tint, Tonemap, Monochrome, ColorMatrix, FilmicPass, Lightroom (an own version), FilmGrain, Vignette, Border, and with neighbouring pixels: LumaSharpen, UnsharpMask, HighPassSharp, AdaptiveSharpen, CAS, FilmicSharpen, FineSharp, FXAA, SMAA, Deband, SurfaceBlur, GaussianBlur, Clarity, TiltShift, chromatic aberration, Bumpmapping, FakeHDR and seven blooms. These are own versions written to look like the originals, so small differences are normal. They run in several compute passes over copies of the frame. Games that flip from the CPU get a command list of their own just before the flip. Effects that need depth or their own textures are not supported.
 - `ue/gpu` holds the shader. `make gpu` rebuilds `ue/gfx_shader.h` with clang and LLVM 18.
 - Unreal settings and `Engine.ini` tweaks are applied as console variables by `ue/prelude.lua` and read back.
 
-Credits: the compute-pass approach and working register values come from ViceTuner by HSgod and contributors (GPL-3.0, github.com/HSgod/ViceTuner). Effect maths comes from SweetFX by CeeJay.dk and others (MIT, github.com/CeeJayDK/SweetFX).
+Credits: sending a list of our own follows KongaTime's Prospero Win (LGPL-2.1+). SimpleBloom's look is by its author (CC BY-SA) and Bumpmapping's by its authors (GPL-2.0+). The compute-pass approach and working register values come from ViceTuner by HSgod and contributors (GPL-3.0, github.com/HSgod/ViceTuner). Effect maths comes from SweetFX by CeeJay.dk and others (MIT, github.com/CeeJayDK/SweetFX).
 
 ## Covers
 

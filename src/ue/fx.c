@@ -73,20 +73,72 @@ static const struct{const char*t,*sec;int k;struct{const char*n;int c;}s[16];flo
  {"Monochrome","Monochrome.fx",F_MONO,{{"Monochrome_preset",1},{"Monochrome_conversion_values",3},{"Monochrome_color_saturation",1}},{0,.21f,.72f,.07f,0}},
  {"ColorMatrix","ColorMatrix.fx",F_MATRIX,{{"ColorMatrix_Red",3},{"ColorMatrix_Green",3},{"ColorMatrix_Blue",3},{"Strength",1}},{.817f,.183f,0,.333f,.667f,0,0,.125f,.875f,1}},
 };
+/* ---- effects that need the pixels around a pixel: name, file, what it does, settings and their usual values ---- */
+static const struct{const char*t,*sec;int op;const char*s[6];float d[7];}NX[]={
+ {"LumaSharpen","LumaSharpen.fx",NB_LUMA,{"sharp_strength","sharp_clamp","pattern","offset_bias"},{.65f,.035f,1,1}},
+ {"UnsharpMask","UnsharpMask.fx",NB_UNSHARP,{"Strength","BrightClamp","DarkClamp","BlurRadius","BlurOffset"},{.3f,.04f,.04f,1,1}},
+ {"HighPassSharp","HighPassSharpen.fx",NB_UNSHARP,{"HighPassSharpStrength","HighPassLightIntensity","HighPassDarkIntensity","HighPassSharpRadius","HighPassSharpOffset"},{.4f,1,1,1,1}},
+ {"AdaptiveSharpen","AdaptiveSharpen.fx",NB_CAS,{"curve_height"},{1,1}},
+ {"ContrastAdaptiveSharpen","CAS.fx",NB_CAS,{"Sharpening","Contrast"},{1,0}}, {"CAS","CAS.fx",NB_CAS,{"Sharpening","Contrast"},{1,0}},
+ {"FilmicAnamorphSharpen","FilmicAnamorphSharpen.fx",NB_CAS,{"Strength"},{60,1}}, {"FilmicSharpen","FilmicSharpen.fx",NB_CAS,{"Strength"},{100,1}},
+ {"Mode1","FineSharp.fx",NB_CAS,{"sstr"},{2,1}}, {"Mode2","FineSharp.fx",NB_CAS,{"sstr"},{2,1}}, {"Mode3","FineSharp.fx",NB_CAS,{"sstr"},{2,1}},
+ {"Smart_Sharp","Smart_Sharp.fx",NB_CAS,{"Sharpness"},{.625f,1}}, {"DELC_Sharpen","DELC_Sharpen.fx",NB_CAS,{"Sharpening"},{1,0}}, {"SharpenFSR","FSR.fx",NB_CAS,{"Sharpness"},{1,1}},
+ {"CA","ChromaticAberration.fx",NB_CA,{"Shift","Strength"},{2.5f,-.5f,.5f}},
+ {"FXAA","FXAA.fx",NB_FXAA,{"Subpix","EdgeThreshold","EdgeThresholdMin"},{.25f,.125f,0}},
+ {"SMAA","SMAA.fx",NB_FXAA,{"-","EdgeDetectionThreshold"},{.1f,.1f,.02f}}, {"CMAA","CMAA.fx",NB_FXAA,{"-"},{.1f,.12f,.02f}}, {"CMAA2","CMAA2.fx",NB_FXAA,{"-"},{.1f,.12f,.02f}},
+ {"SurfaceBlur","SurfaceBlur.fx",NB_SURF,{"BlurRadius","BlurOffset","BlurEdge","BlurStrength"},{1,1,.5f,1}},
+ {"BUMPMAPPING","Bumpmapping.fx",NB_EMBOSS,{"RANGE","EMBOSS","CONTRAST"},{1,1,.2f}},
+ {"Deband","Deband.fx",NB_DEBAND,{"range","t1"},{16,.007f}},
+ {"HDR","FakeHDR.fx",NB_HDR,{"HDRPower","radius1","radius2"},{1.3f,.793f,.87f}}, {"FakeHDR","FakeHDR.fx",NB_HDR,{"HDRPower","radius1","radius2"},{1.3f,.793f,.87f}},
+ {"SimpleBloom","SimpleBloom.fx",NB_SBLOOM,{"Blend","BlurMultiplier"},{0,.8f,1.23f}},
+ {"GaussianBloom","GaussianBloom.fx",NB_GBLOOM,{"GaussianBloomStrength","GaussianBloomSaturation","GaussianBloomRadius","GaussianBloomOffset","Threshold","Exposure"},{.3f,.5f,2,2,.8f,3.5f}},
+ {"MagicBloom","MagicBloom.fx",NB_GBLOOM,{"fBloom_Intensity"},{.4f,1,9,1,.55f,1.2f}}, {"BloomAndLensFlares","Bloom.fx",NB_GBLOOM,{"fBloomAmount","fBloomSaturation","-","-","fBloomThreshold"},{.8f,.8f,9,1,.8f,1}},
+ {"NeoBloom","NeoBloom.fx",NB_GBLOOM,{"uIntensity","uSaturation"},{.5f,1,9,1,.6f,1.2f}}, {"Bloom","qUINT_bloom.fx",NB_GBLOOM,{"BLOOM_INTENSITY"},{1.2f,1.2f,9,1,.6f,.8f}}, {"prod80_02_Bloom","PD80_02_Bloom.fx",NB_GBLOOM,{"BloomMix","BloomSaturation","-","-","BloomLimit"},{.5f,1,9,1,.33f,.7f}},
+ {"GaussianBlur","GaussianBlur.fx",NB_BLUR,{"GaussianBlurStrength","GaussianBlurRadius","GaussianBlurOffset"},{.3f,1,1}},
+ {"Clarity","Clarity.fx",NB_CLARITY,{"ClarityStrength","ClarityDarkIntensity","ClarityLightIntensity","ClarityRadius","ClarityOffset"},{.4f,.4f,0,3,2}},
+ {"TiltShift","TiltShift.fx",NB_TILT,{"Axis","Offset","BlurCurve","BlurMultiplier"},{0,.05f,1,6}},
+};
+static fx_cb*next(fx_plan*pl,int op,int src,int dst){ if(pl->np>=FX_PASSES)return 0; fx_cb*c=&pl->p[pl->np++]; memset(c,0,sizeof*c);c->op=op;c->src=src;c->dst=dst;c->mix=1;c->ls=1;return c; }
+/* 1: added, 0: no room left */
+static int around(fx_plan*pl,const char*ini,int k){
+  float a[7]; memcpy(a,NX[k].d,sizeof a); int two=NX[k].op==NB_CA||NX[k].op==NB_SBLOOM; for(int j=0,o=0;j<6&&NX[k].s[j];j++){int n=two&&!j?2:1;vals(ini,NX[k].sec,NX[k].s[j],a+o,n);o+=n;} for(int j=0;j<7;j++)if(!(fabsf(a[j])<1e4f))a[j]=NX[k].d[j];
+  int op=NX[k].op,low=op==NB_UNSHARP||op==NB_SBLOOM||op==NB_GBLOOM||op==NB_BLUR||op==NB_CLARITY||op==NB_TILT; int first=pl->np==1&&pl->p[0].dst==FB_IMG; if(pl->np+(low?3:1)>FX_PASSES)return 0;
+  fx_cb*l=&pl->p[pl->np-1]; if(first||l->dst==FB_IMG)l->dst=l->src==FB_A?FB_B:FB_A; int cur=l->dst; float sg=0,q[8]={0}; int ls=4,h=LO_GH,v=LO_GV; static const float SG[5]={1,3,6,9,12};
+#define RAD(x) SG[(int)(x)<0?0:(int)(x)>4?4:(int)(x)]
+  switch(op){
+  case NB_LUMA:memcpy(q,a,16);if(!(q[1]>0))q[1]=1e-3f;break;
+  case NB_UNSHARP:q[0]=a[0];q[1]=fabsf(a[1]);q[2]=fabsf(a[2]);sg=RAD(a[3])*(.4f+.6f*a[4]);ls=2;break;
+  case NB_CAS:{float x=a[0];const char*t=NX[k].t; if(!strncasecmp(t,"Filmic",6))x/=100; else if(!strncasecmp(t,"Mode",4))x/=4; else if(!strcasecmp(t,"AdaptiveSharpen"))x*=.75f; q[0]=x<0?0:x>1.5f?1.5f:x; q[1]=a[1];q[2]=!strcasecmp(t,"AdaptiveSharpen")||!strncasecmp(t,"Mode",4)?.012f:0;break;}
+  case NB_CA:memcpy(q,a,12);break;
+  case NB_FXAA:q[0]=a[0];q[1]=a[1]<.03f?.03f:a[1];q[2]=a[2]<.01f?.01f:a[2]>.1f?.1f:a[2];break;
+  case NB_SURF:q[0]=a[0];q[1]=a[1];q[2]=fmaxf(a[2],1e-3f);q[3]=sat(a[3]);break;
+  case NB_EMBOSS:memcpy(q,a,12);break; case NB_DEBAND:q[0]=fminf(fmaxf(a[0],1),64);q[1]=fminf(fmaxf(a[1],.001f),.05f);break; case NB_HDR:memcpy(q,a,12);break;
+  case NB_SBLOOM:q[0]=sat(a[0]);q[1]=a[1];sg=a[2];h=LO_SBH;v=LO_SBV;break;
+  case NB_GBLOOM:q[0]=sat(a[0]);q[1]=a[1];sg=RAD(a[2])*fmaxf(a[3],1)*2;if(a[2]>4)sg=a[2]*4;break;
+  case NB_BLUR:q[0]=sat(a[0]);sg=RAD(a[1])*fmaxf(a[2],.05f);ls=2;break;
+  case NB_CLARITY:q[0]=sat(a[0]);q[1]=1-sat(a[1]);q[2]=1-sat(a[2]);sg=RAD(a[3])*fmaxf(a[4],1)*2;break;
+  case NB_TILT:{float r=a[0]*.0174532925f;q[0]=sinf(r);q[1]=cosf(r);q[2]=a[1];q[3]=fmaxf(a[2],.1f);sg=fmaxf(a[3],.1f)*3;break;}
+  }
+  if(low){ fx_cb*x=next(pl,h,cur,FB_C),*y=next(pl,v,FB_C,FB_D); x->ls=y->ls=ls; if(h==LO_SBH){x->q[0]=sg;y->q[0]=sg/ls;}
+    else { x->q[0]=y->q[0]=sg/ls; if(op==NB_GBLOOM){ float t[3]={1,1,1}; x->q[1]=!strcasecmp(NX[k].t,"GaussianBloom")?1:2;x->q[2]=x->q[1]==1?fmaxf(a[4],.05f):sat(a[4]);x->q[3]=a[5]; vals(ini,NX[k].sec,"BloomTint",t,3);memcpy(x->q+4,t,12);} } }
+  fx_cb*m=next(pl,op,cur,FB_IMG); m->ls=ls; memcpy(m->q,q,sizeof m->q); pl->big=1; return 1;
+}
+static fx_stage*stage(fx_plan*pl){ fx_cb*c=&pl->p[pl->np-1]; if(c->n>=FX_STAGES)return 0; return &c->s[c->n++]; }
 int fx_parse(const char*ini,fx_plan*pl,uint16_t*lut){
-  memset(pl,0,sizeof*pl); pl->cb.mix=1; const char*t=0; for(const char*l=ini;l&&*l&&*l!='[';l=strchr(l,'\n'),l=l?l+1:0) if(!strncasecmp(l,"Techniques=",11))t=l+11; if(!t)return 0;
-  cfx run[12];int nr=0,nl=0,full=0; fx_cb*c=&pl->cb;
-#define FLUSH() do{ if(nr){ if(c->n<FX_STAGES&&nl<FX_LUTS){ if(lut)bake(run,nr,lut+(size_t)nl*(FX_LUT_BYTES/2)); c->s[c->n].type=ST_LUT;c->s[c->n++].lut=nl++; } else full=1; nr=0; } }while(0)
+  memset(pl,0,sizeof*pl); pl->cb.mix=1; next(pl,NB_NONE,FB_IMG,FB_IMG); const char*t=0; for(const char*l=ini;l&&*l&&*l!='[';l=strchr(l,'\n'),l=l?l+1:0) if(!strncasecmp(l,"Techniques=",11))t=l+11; if(!t)return 0;
+  cfx run[12];int nr=0,nl=0,full=0;
+#define FLUSH() do{ if(nr){ fx_stage*s_=nl<FX_LUTS?stage(pl):0; if(s_){ if(lut)bake(run,nr,lut+(size_t)nl*(FX_LUT_BYTES/2)); s_->type=ST_LUT;s_->lut=nl++; } else full=1; nr=0; } }while(0)
   while(*t&&*t!='\n'&&*t!='\r'){ char n[64],f[64]="";int k=0;while(*t&&*t!=','&&*t!='\n'&&*t!='\r'){if(k<63)n[k++]=*t;t++;}n[k]=0;if(*t==',')t++; char*at=strchr(n,'@');if(at){*at=0;snprintf(f,sizeof f,"%s",at+1);} if(!*n)continue;
     int done=0; for(size_t i=0;i<sizeof CF/sizeof*CF&&!done;i++) if(!strcasecmp(n,CF[i].t)&&(!*f||!strcasecmp(f,CF[i].sec))){ if(nr==12)FLUSH(); cfx*q=&run[nr++];q->k=CF[i].k;memset(q->a,0,sizeof q->a);memcpy(q->a,CF[i].d,sizeof CF[i].d);int o=0;for(int j=0;j<16&&CF[i].s[j].n;j++){vals(ini,CF[i].sec,CF[i].s[j].n,q->a+o,CF[i].s[j].c);o+=CF[i].s[j].c;} done=1;}
     if(!done&&!strcasecmp(n,"Lightroom")){ if(nr==12)FLUSH(); cfx*q=&run[nr++];q->k=F_LIGHT;memset(q->a,0,sizeof q->a);q->a[1]=255; static const char*W[]={"BLACK_LEVEL","WHITE_LEVEL","EXPOSURE","GAMMA","BLACKS_CURVE","SHADOWS_CURVE","MIDTONES_CURVE","HIGHLIGHTS_CURVE","WHITES_CURVE","CONTRAST","SATURATION","VIBRANCE","TEMPERATURE","TINT"},*C_[]={"RED","ORANGE","YELLOW","GREEN","AQUA","BLUE","MAGENTA"},*T_[]={"HUESHIFT","EXPOSURE","SATURATION"}; char key[80];const char*sc=*f?f:"qUINT_lightroom.fx";
       for(int i=0;i<14;i++){snprintf(key,sizeof key,"LIGHTROOM_GLOBAL_%s",W[i]);vals(ini,sc,key,q->a+i,1);} for(int j=0;j<3;j++)for(int i=0;i<7;i++){snprintf(key,sizeof key,"LIGHTROOM_%s_%s",C_[i],T_[j]);vals(ini,sc,key,q->a+14+7*j+i,1);} done=1; }
-    if(!done){ static const char*AA[]={"FXAA","SMAA","Deband","TAA","CMAA","CMAA2",0}; int skip=0;for(int i=0;AA[i];i++)skip|=!strcasecmp(n,AA[i]); if(skip){pl->nskip++;continue;} }   /* the console's games smooth their edges themselves */
+    if(!done)for(size_t i=0;i<sizeof NX/sizeof*NX;i++)if(!strcasecmp(n,NX[i].t)&&(!*f||!strcasecmp(f,NX[i].sec))){ FLUSH(); done=1; if(!around(pl,ini,(int)i))full=1; break; }
+    if(!done){ static const char*AA[]={"TAA","HQ4X","LaunchpadTAA",0}; int skip=0;for(int i=0;AA[i];i++)skip|=!strcasecmp(n,AA[i]); if(skip){pl->nskip++;continue;} }   /* only smooth edges, which other steps or the game do */
     int ty=!strcasecmp(n,"FilmGrain")?ST_GRAIN:!strcasecmp(n,"Vignette")?ST_VIGNETTE:!strcasecmp(n,"Border")?ST_BORDER:0;
-    if(!done&&ty){ FLUSH(); if(c->n<FX_STAGES){ fx_stage*s=&c->s[c->n++];float*p=s->p;s->type=ty;done=1;
+    if(!done&&ty){ FLUSH(); fx_stage*s=stage(pl); if(s){ float*p=s->p;s->type=ty;done=1;
       if(ty==ST_GRAIN){p[0]=.5f;p[1]=.4f;p[2]=.5f;p[3]=6;vals(ini,"FilmGrain.fx","Intensity",p,1);vals(ini,"FilmGrain.fx","Variance",p+1,1);vals(ini,"FilmGrain.fx","Mean",p+2,1);vals(ini,"FilmGrain.fx","SignalToNoiseRatio",p+3,1);}
       else if(ty==ST_VIGNETTE){p[1]=1;p[2]=2;p[3]=-1;p[4]=2;p[5]=p[6]=.5f;static const char*K[]={"Type","Ratio","Radius","Amount","Slope"};for(int i=0;i<5;i++)vals(ini,"Vignette.fx",K[i],p+i,1);vals(ini,"Vignette.fx","Center",p+5,2);if(fabsf(p[2])<1e-3f)p[2]=1e-3f;}
       else {p[2]=2.35f;vals(ini,"Border.fx","border_width",p,2);vals(ini,"Border.fx","border_ratio",p+2,1);vals(ini,"Border.fx","border_color",p+3,3);if(p[2]<.1f)p[2]=.1f;} } else full=1; }
     if(done&&pl->nname<12)snprintf(pl->name[pl->nname++],24,"%.23s",n); else if(!done){size_t z=strlen(pl->miss);snprintf(pl->miss+z,sizeof pl->miss-z,"%s%.30s",pl->nmiss?", ":"",n);pl->nmiss++;} }
-  FLUSH(); if(full)pl->nmiss++; return pl->nname;
+  FLUSH(); if(full)pl->nmiss++; for(int i=0;i<pl->np;i++)for(unsigned j=0;j<pl->p[i].n&&pl->cb.n<FX_STAGES;j++)pl->cb.s[pl->cb.n++]=pl->p[i].s[j]; return pl->nname;
 }

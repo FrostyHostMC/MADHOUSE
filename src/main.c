@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.19"
+#define MH_VERSION "0.9.20"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -186,7 +186,7 @@ static int reapply(game *g, const char *okmsg) {
   forget_resume(g->id); where_is(g); made(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
   if (f && *apr_said) { done(1, "%s %s", okmsg ? okmsg : "Done.", apr_said); return 0; }
   char wr[P]; int win = win_get(g->id, wr); if (win && f && *win_said) { done(1, "%s The files are in, but these can't start yet. Missing: %s. Switch the mod off and on to try again.", okmsg ? okmsg : "Done.", win_said); return 0; }
-  if (okmsg) { char a[80] = "", b[120] = ""; if (f) snprintf(a, sizeof a, win ? " %d file%s in the game's folder." : " %d file%s over the game.", f, win ? (f == 1 ? " is" : "s are") : f == 1 ? " is layered" : "s are layered"); if (c) snprintf(b, sizeof b, " %d of them %s in two mods, so the lower mod in the list won.", c, c == 1 ? "was" : "were"); char d[150] = ""; int nh = isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini"); if (scr_on(g->id)) { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", g->id); snprintf(d, sizeof d, "%s", !nh ? " It needs nexHEN: load it before you start the game." : isfile(lf) ? " Scripts start with the game. Play once, then look under Buttons." : " It starts with the game. See the Picture tab."); } else if (!f && strstr(okmsg, " is on.")) snprintf(d, sizeof d, " Nothing in it could be used, though."); done(0, "%s%s%s%s", okmsg, a, b, d); } return 0;
+  if (okmsg) { char a[80] = "", b[120] = ""; if (f) snprintf(a, sizeof a, win ? " %d file%s in the game's folder." : " %d file%s over the game.", f, win ? (f == 1 ? " is" : "s are") : f == 1 ? " is layered" : "s are layered"); if (c) snprintf(b, sizeof b, " %d of them %s in two mods, so the lower mod in the list won.", c, c == 1 ? "was" : "were"); char d[150] = ""; int nh = isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini"); if (scr_on(g->id)) { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", g->id); snprintf(d, sizeof d, "%s", !nh ? " It needs nexHEN: load it before you start the game." : isfile(lf) ? " Scripts start with the game. Play once, then look under Buttons." : " It starts with the game. See the Picture tab."); } else if (!f && strstr(okmsg, " is on.")) snprintf(d, sizeof d, " Nothing in it could be used, though."); int none = !f && strstr(d, "Nothing in it"); done(none, "%s%s%s%s", okmsg, a, b, none ? " But nothing in it can run in this game. Open it to see why." : d); } return 0;
 }
 /* What a game's mods were last put together for: MADHOUSE's version, the game's version and its program file */
 static void made_for(const game *g, char *o, size_t n) { char tree[P], f[P]; struct stat s; memset(&s, 0, sizeof s); find_tree(g, tree); snprintf(f, sizeof f, "%s/eboot.bin", tree); if (!*tree || stat(f, &s)) s.st_size = 0; snprintf(o, n, MH_VERSION " %s %lld %lld", g->ver, (long long)s.st_size, s.st_size ? (long long)s.st_mtime : 0); }

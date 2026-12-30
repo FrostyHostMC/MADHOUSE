@@ -12,19 +12,23 @@
 #include <unistd.h>
 typedef int (*reg_t)(int,int,int,const uint64_t*,int,const void*,int,void*); typedef void (*attr_t)(void*,uint64_t,uint32_t,uint32_t,uint32_t,uint64_t,uint32_t,uint64_t);
 typedef uint32_t*(*flip_t)(void*,uint32_t,int,uint32_t,int64_t); typedef int (*rate_t)(int,int); typedef int (*cpuflip_t)(int,int,int,int64_t); typedef int (*unreg_t)(int,int); typedef uint32_t*(*nop_t)(void*,uint32_t); typedef int (*out_t)(int,int,void*,int,int);
-typedef struct { uint64_t va; uint64_t fmt; uint16_t w,h; uint8_t set,ok; } gbuf;
+typedef struct { uint64_t va; uint64_t fmt; uint16_t w,h; uint8_t set,ok,lin; } gbuf;
 static struct {
   uint8_t *base; uint64_t orig[GOT_N]; nop_t nop; out_t can,conf;
-  gbuf b[16]; struct{const void*at;uint64_t fmt;uint32_t w,h,dcc;}a[8]; int na;
-  uint8_t *mem; int fx,bank; fx_cb cb[2]; uint32_t seq,frames,done,passes; double swapped;
+  gbuf b[16]; struct{const void*at;uint64_t fmt;uint32_t w,h,dcc,tile;}a[8]; int na;
+  uint8_t *mem,*volatile big; uint32_t bw,bh; int fx,bank,bigno,cpuno; int(*submit)(void*); fx_plan pl[2]; uint32_t seq,frames,done,passes; double swapped;
   int fps,hz120,hz; int handle,game_rate,force,unreal; const char *why;
 } X={.game_rate=-1,.handle=-1,.force=-1,.hz=60,.why="Waiting for the game's first frame"};
+/* our graphics memory: labels, colour tables, constants per frame, command lists, the program */
+#define MEM (6u<<20)
 #define LABEL(i) (X.mem+0x2000+(i)*64)
-#define DESC(i) (X.mem+0x4000+(i)*0x400)
-#define LUTS(k) (X.mem+FX_LUT_AT+(size_t)(k)*0x120000)
-_Static_assert(FX_LUTS*FX_LUT_BYTES<=0x120000&&sizeof(fx_cb)+FX_CB<=0x400&&sizeof fx_shader<=0x2000,"layout");
+#define LUTS(k) (X.mem+FX_LUT_AT+(size_t)(k)*FX_BANK)
+#define DESC(i) (X.mem+0x4A0000+(i)*0x4000)
+#define CMDS(i) (X.mem+0x4D0000+(i)*0x1000)
+#define PROG (X.mem+0x4E0000)
+_Static_assert(FX_LUTS*FX_LUT_BYTES<=FX_BANK&&FX_LUT_AT+2*FX_BANK<=0x4A0000&&sizeof(fx_cb)+FX_CB<=0x400&&FX_PASSES*0x400<=0x4000&&FX_PM4_DW*4<=0x1000&&sizeof fx_shader<=0x20000,"layout");
 
-int fx_pm4(uint32_t*d,uint64_t sh,uint64_t desc,uint64_t label,uint32_t seq,uint32_t w,uint32_t h){
+int fx_pm4(uint32_t*d,uint64_t sh,uint64_t desc,uint64_t label,uint32_t seq,const uint32_t(*wh)[2],int n){
   uint32_t*p=d;
 #define E(x) (*p++=(uint32_t)(x))
   /* everything drawn so far is finished and written out, and the command reader waits for that */
@@ -35,27 +39,45 @@ int fx_pm4(uint32_t*d,uint64_t sh,uint64_t desc,uint64_t label,uint32_t seq,uint
   E(0xC0027602);E(0x212);E(FX_RSRC1);E(FX_RSRC2);
   E(0xC0017602);E(0x228);E(0);
   E(0xC0037602);E(0x207);E(8);E(8);E(1);
-  E(0xC0047602);E(0x240);E(0);E(0);E(desc);E(desc>>32);
-  E(0xC0031502);E((w+7)/8);E((h+7)/8);E(1);E(5);
+  for(int i=0;i<n;i++){ uint64_t q=desc+(uint64_t)i*0x400;
+    if(i){ E(0xC0004600);E(0x407); E(0xC0065800);E(0);E(0xFFFFFFFF);E(0xFFFFFF);E(0);E(0);E(10);E(0xC3A0); }   /* one pass is done before the next reads what it made */
+    E(0xC0047602);E(0x240);E(0);E(0);E(q);E(q>>32);
+    E(0xC0031502);E((wh[i][0]+7)/8);E((wh[i][1]+7)/8);E(1);E(5); }
   /* the picture is finished and in memory before the flip that follows */
   E(0xC0064900);E(0x0620E528);E(0x23010000);E(label+4);E((label+4)>>32);E(seq);E(0);E(0);
   E(0xC0053C00);E(0x13);E(label+4);E((label+4)>>32);E(seq);E(0xFFFFFFFF);E(10);
 #undef E
   return (int)(p-d);
 }
+/* fills in this frame's constants and writes the commands. 0: nothing to do now */
+static int prepare(gbuf*g,uint32_t*pm,uint32_t seq,int*hdr){
+  int s=seq&7,k=__atomic_load_n(&X.bank,__ATOMIC_ACQUIRE); uint8_t*d=DESC(s); uint32_t t[8]={0}; static uint32_t wh[FX_PASSES][2];
+  static int late; if(X.passes>=8&&*(volatile uint32_t*)(LABEL(s)+4)!=seq-8){if(++late>600){late=0;X.passes=0;}X.why="The console's graphics chip is behind, skipping a frame";return 0;} late=0;   /* that slot is still in use */
+  int hdr10=(g->fmt>>56)==0x81; uint64_t v=g->va>>8; t[0]=(uint32_t)v; t[1]=(uint32_t)(v>>32)|(hdr10?50u:56u)<<20|((g->w-1u)&3u)<<30; t[2]=(g->w-1u)>>2|(g->h-1u)<<14; t[3]=g->lin?0x90000FAC:0x91B00FAC; t[5]=0x00700000;
+  const fx_plan*pl=&X.pl[k]; uint8_t*big=X.big; int all=pl->big&&big&&X.bw>=g->w&&X.bh>=g->h,n=all?pl->np:1; if(!all&&!pl->cb.n)return 0; uint64_t l=(uint64_t)LUTS(k),full=(uint64_t)g->w*g->h*4,at[5]={0,(uint64_t)big,(uint64_t)big+((full+0xFFFF)&~0xFFFFull),0,0}; at[3]=at[2]+((full+0xFFFF)&~0xFFFFull); at[4]=at[3]+((full/4+0x1FFFF)&~0xFFFFull);
+  *hdr=(uint16_t)(g->fmt>>32)==0x0704; uint32_t lw=0,lh=0;
+  for(int i=0;i<n;i++){ fx_cb c=all?pl->p[i]:pl->cb; uint32_t w=g->w,h=g->h,sw=w,sh=h; if(c.op>=LO_SBH){w=(w+c.ls-1)/c.ls;h=(h+c.ls-1)/c.ls;} if(c.src==FB_C){sw=lw;sh=lh;} if(c.dst==FB_C||c.dst==FB_D){lw=w;lh=h;}
+    c.w=w;c.h=h;c.iw=1.f/w;c.ih=1.f/h;c.sw=sw;c.sh=sh;c.lw=lw;c.lh=lh;c.mix=pl->cb.mix;c.time=(float)(X.frames%3600)*16.667f;c.lut_lo=(uint32_t)l;c.lut_hi=(uint32_t)(l>>32);
+    c.src_lo=(uint32_t)at[c.src];c.src_hi=(uint32_t)(at[c.src]>>32);c.dst_lo=(uint32_t)at[c.dst];c.dst_hi=(uint32_t)(at[c.dst]>>32);c.low_lo=(uint32_t)at[4];c.low_hi=(uint32_t)(at[4]>>32);
+    c.flags=(*hdr?FXF_HDR:0)|((uint32_t)g->fmt==0?FXF_BGR:0); wh[i][0]=w;wh[i][1]=h; memcpy(d+i*0x400,t,32); memcpy(d+i*0x400+FX_CB,&c,sizeof c); }
+  return fx_pm4(pm,(uint64_t)PROG,(uint64_t)d,(uint64_t)LABEL(s),seq,wh,n);
+}
+static void ran(int hdr){ X.passes++; X.why=X.pl[X.bank].big&&!X.big?X.bigno?"Running colours only: this game left no memory for sharpening, bloom and blur":"Running":hdr?"Running (HDR, colours are close but not exact)":"Running"; }
+static gbuf*screen(int idx){ if(idx<0||idx>15)return 0; if(!X.b[idx].va){if(!X.passes)X.why="The game's screen was already set up when I started. Close the game and start it again";return 0;} return X.b[idx].ok?&X.b[idx]:0; }
 static void inject(void*dcb,int idx){
-  if(idx<0||idx>15)return; if(!X.b[idx].va){if(!X.passes)X.why="The game's screen was already set up when I started. Close the game and start it again";return;} gbuf*g=&X.b[idx]; if(!g->ok)return;
-  uint32_t pm[FX_PM4_DW]; uint32_t seq=X.seq+1; int s=seq&7,k=__atomic_load_n(&X.bank,__ATOMIC_ACQUIRE); uint8_t*d=DESC(s); uint32_t t[8]={0};
-  static int late; if(X.passes>=8&&*(volatile uint32_t*)(LABEL(s)+4)!=seq-8){if(++late>600){late=0;X.passes=0;}X.why="The console's graphics chip is behind, skipping a frame";return;} late=0;   /* that slot is still in use */
-  int hdr10=(g->fmt>>56)==0x81; uint64_t v=g->va>>8; t[0]=(uint32_t)v; t[1]=(uint32_t)(v>>32)|(hdr10?50u:56u)<<20|((g->w-1u)&3u)<<30; t[2]=(g->w-1u)>>2|(g->h-1u)<<14; t[3]=0x91B00FAC; t[5]=0x00700000;
-  fx_cb c=X.cb[k]; c.w=g->w;c.h=g->h;c.iw=1.f/g->w;c.ih=1.f/g->h;c.time=(float)(X.frames%3600)*16.667f; uint64_t l=(uint64_t)LUTS(k);c.lut_lo=(uint32_t)l;c.lut_hi=(uint32_t)(l>>32);
-  c.flags=((uint16_t)(g->fmt>>32)==0x0704?FXF_HDR:0)|((uint32_t)g->fmt==0?FXF_BGR:0);
-  int n=fx_pm4(pm,(uint64_t)X.mem,(uint64_t)d,(uint64_t)LABEL(s),seq,g->w,g->h);
+  gbuf*g=screen(idx); if(!g)return; static uint32_t pm[FX_PM4_DW]; uint32_t seq=X.seq+1; int hdr=0,n=prepare(g,pm,seq,&hdr); if(!n)return;
   /* ask the game's own library for the room, then check it gave exactly that */
   uint32_t*p=X.nop(dcb,(uint32_t)n+2); if(!p){X.why="The game's command list had no room";return;}
   uint32_t*end=*(uint32_t**)((uint8_t*)dcb+0x10); long room=end-p; if(room<n||room>n+16){X.why="This game builds its frames in a way I don't know";X.fx=-1;return;}
-  memcpy(d,t,32); memcpy(d+FX_CB,&c,sizeof c); __asm__ volatile("sfence":::"memory");
-  memcpy(p,pm,(size_t)n*4); for(long i=n;i<room;i++)p[i]=0x80000000u; X.seq=seq; X.passes++; X.why=c.flags&FXF_HDR?"Running (HDR, colours are close but not exact)":"Running";
+  __asm__ volatile("sfence":::"memory"); memcpy(p,pm,(size_t)n*4); for(long i=n;i<room;i++)p[i]=0x80000000u; X.seq=seq; ran(hdr);
+}
+/* Games that hand over finished frames from the CPU have no list to join. Theirs is a small list of our own, sent and
+ * waited for just before the frame is shown. The way to send one is from KongaTime's Prospero Win (LGPL-2.1+). */
+static void inject_cpu(int idx){
+  if(X.cpuno)return; if(!X.submit){X.submit=(int(*)(void*))plat_sym("libSceAgcDriver.sprx","sceAgcDriverSubmitDcb");if(!X.submit){X.cpuno=1;X.why="This game draws without Sony's graphics library, so effects can't join";return;}}
+  gbuf*g=screen(idx); if(!g)return; uint32_t seq=X.seq+1,*pm=(uint32_t*)CMDS(seq&7); static uint32_t tmp[FX_PM4_DW]; int hdr=0,n=prepare(g,tmp,seq,&hdr); if(!n)return;
+  memcpy(pm,tmp,(size_t)n*4); __asm__ volatile("sfence;mfence":::"memory"); struct{uint32_t*at;uint32_t n,z;uint32_t r[4];}q={pm,(uint32_t)n,0,{0}}; if(X.submit(&q)){X.cpuno=1;X.why="The system didn't take the effects for this game";return;} X.seq=seq;
+  double t=plat_now(); volatile uint32_t*l=(uint32_t*)(LABEL(seq&7)+4); while(*l!=seq&&plat_now()-t<.25)usleep(50); if(*l!=seq){X.cpuno=1;X.why="Effects took too long in this game, so I turned them off";eng_log("effects: no answer from the graphics chip");return;} ran(hdr);
 }
 static void apply_rate(void){
   if(X.handle<0||!X.orig[GOT_RATE])return; int r=X.force,own=X.game_rate<0?-1:X.hz==120?(X.game_rate+1)*2-1:X.game_rate;
@@ -65,17 +87,17 @@ static void apply_rate(void){
 }
 static void seen(int h,int idx){ if(h>=0&&X.handle<0)X.handle=h; if(idx>=0)X.frames++; }
 static uint32_t*on_flip(void*dcb,uint32_t h,int idx,uint32_t mode,int64_t arg){ seen((int)h,idx); if(X.fx>0&&idx>=0)inject(dcb,idx); return ((flip_t)X.orig[GOT_FLIP])(dcb,h,idx,mode,arg); }
-static int on_cpuflip(int h,int idx,int mode,int64_t arg){ seen(h,idx); if(X.fx>0&&!X.passes)X.why="This game shows its frames in a way effects can't join yet"; return ((cpuflip_t)X.orig[GOT_CPUFLIP])(h,idx,mode,arg); }
+static int on_cpuflip(int h,int idx,int mode,int64_t arg){ seen(h,idx); if(X.fx>0&&idx>=0)inject_cpu(idx); return ((cpuflip_t)X.orig[GOT_CPUFLIP])(h,idx,mode,arg); }
 static int on_rate(int h,int r){ X.handle=h; X.game_rate=r; X.force=-1; if(X.fps||X.hz==120){apply_rate();return 0;} return ((rate_t)X.orig[GOT_RATE])(h,r); }
 static void on_attr(void*at,uint64_t fmt,uint32_t tile,uint32_t w,uint32_t h,uint64_t opt,uint32_t dcc,uint64_t clr){
-  int i=0;for(;i<X.na;i++)if(X.a[i].at==at)break; if(i==X.na){if(X.na<8)X.na++;else i=0;} X.a[i].at=at;X.a[i].fmt=fmt;X.a[i].w=w;X.a[i].h=h;X.a[i].dcc=dcc; ((attr_t)X.orig[GOT_ATTR])(at,fmt,tile,w,h,opt,dcc,clr);
+  int i=0;for(;i<X.na;i++)if(X.a[i].at==at)break; if(i==X.na){if(X.na<8)X.na++;else i=0;} X.a[i].at=at;X.a[i].fmt=fmt;X.a[i].w=w;X.a[i].h=h;X.a[i].dcc=dcc;X.a[i].tile=tile; ((attr_t)X.orig[GOT_ATTR])(at,fmt,tile,w,h,opt,dcc,clr);
 }
 static int on_unreg(int h,int set){ for(int i=0;i<16;i++)if(X.b[i].set==set)X.b[i].va=0; return ((unreg_t)X.orig[GOT_UNREG])(h,set); }
 static int on_reg(int h,int set,int start,const uint64_t*b,int n,const void*at,int cat,void*opt){
   X.handle=h; if(X.hz120&&X.hz==60&&X.can&&X.conf){ uint64_t o[8]={0}; if(X.can(h,15,o,0,0)>0&&X.conf(h,15,o,0,0)>=0){X.hz=120;eng_log("120 Hz is on");} else {X.hz120=0;eng_log("120 Hz isn't available on this screen");} }
   int r=((reg_t)X.orig[GOT_REG])(h,set,start,b,n,at,cat,opt); if(r<0||!b||start<0||n<0||start+n>16)return r;
-  uint64_t fmt=0;uint32_t w=0,hh=0,dcc=0; for(int i=0;i<X.na;i++)if(X.a[i].at==at){fmt=X.a[i].fmt;w=X.a[i].w;hh=X.a[i].h;dcc=X.a[i].dcc;}
-  for(int i=0;i<n;i++){ gbuf g={b[i*4],fmt,(uint16_t)w,(uint16_t)hh,(uint8_t)set,0}; uint8_t f=fmt>>56; const char*no=0;
+  uint64_t fmt=0;uint32_t w=0,hh=0,dcc=0,lin=0; for(int i=0;i<X.na;i++)if(X.a[i].at==at){fmt=X.a[i].fmt;w=X.a[i].w;hh=X.a[i].h;dcc=X.a[i].dcc;lin=X.a[i].tile==1;}
+  for(int i=0;i<n;i++){ gbuf g={b[i*4],fmt,(uint16_t)w,(uint16_t)hh,(uint8_t)set,0,(uint8_t)lin}; uint8_t f=fmt>>56; const char*no=0;
     if(!w)no="The screen buffers were set up before I could look"; else if(f!=0x80&&f!=0x81)no="This game's picture format isn't supported"; else if(w<640||w>3840||hh<360||hh>2160)no="This game's picture size isn't supported"; else if(b[i*4+1]||dcc)no="This game's picture is compressed, which effects can't handle yet"; else if(g.va&255||!g.va)no="Unexpected picture address";
     if(no)X.why=no; else g.ok=1; X.b[start+i]=g; }
   eng_log("screen: %ux%u, format %llx, %d buffers, %s",w,hh,(unsigned long long)fmt,n,X.b[start].ok?"effects can run":X.why); apply_rate(); return r;
@@ -87,15 +109,19 @@ static void settings(void){
   if(fps<-1||fps>240)fps=0; X.hz120=hz; X.fps=fps; if(X.handle>=0){X.force=X.fps||X.hz==120?-1:X.force;if(!X.fps&&X.game_rate>=0)X.force=-1;}
   if(!fx||X.fx<0){if(X.fx>0){X.fx=0;X.why="Off";}else if(!X.fx)X.why="Off";return;}
   char*p=whole("files/preset.ini"); if(!p){X.fx=0;X.why="No preset chosen";return;}
-  if(!X.nop||!X.orig[GOT_FLIP]||!X.orig[GOT_REG]||!X.orig[GOT_ATTR]){X.why="This game shows its frames in a way effects can't join yet";free(p);return;}
-  if(!X.mem){X.mem=plat_gpumem(4<<20,2<<20);if(!X.mem){X.why="The game left no graphics memory free";free(p);return;}memset(X.mem,0,0x10000);memcpy(X.mem,fx_shader,sizeof fx_shader);}
+  if((!(X.nop&&X.orig[GOT_FLIP])&&!X.orig[GOT_CPUFLIP])||!X.orig[GOT_REG]||!X.orig[GOT_ATTR]){X.why="This game shows its frames in a way effects can't join yet";free(p);return;}
+  if(!X.mem){X.mem=plat_gpumem(MEM,2<<20);if(!X.mem){X.why="The game left no graphics memory free";free(p);return;}memset(X.mem,0,0x10000);memcpy(PROG,fx_shader,sizeof fx_shader);}
   while(plat_now()-X.swapped<0.5)usleep(50000);
-  int k=!X.bank; static fx_plan pl; int n=fx_parse(p,&pl,(uint16_t*)LUTS(k)); free(p); if(!n||!pl.cb.n){X.fx=0;X.why="None of this preset's effects are supported yet";return;}
-  pl.cb.mix=(st<0?0:st>100?100:st)/100.f; X.cb[k]=pl.cb; __asm__ volatile("sfence":::"memory"); __atomic_store_n(&X.bank,k,__ATOMIC_RELEASE); X.swapped=plat_now(); if(X.fx!=1){X.fx=1;if(!strcmp(X.why,"Off")||!strncmp(X.why,"No ",3))X.why="Starting";}
+  int k=!X.bank; static fx_plan pl; int n=fx_parse(p,&pl,(uint16_t*)LUTS(k)); free(p); if(!n){X.fx=0;X.why="None of this preset's effects are supported yet";return;}
+  pl.cb.mix=(st<0?0:st>100?100:st)/100.f; X.pl[k]=pl; __asm__ volatile("sfence":::"memory"); __atomic_store_n(&X.bank,k,__ATOMIC_RELEASE); X.swapped=plat_now(); if(X.fx!=1){X.fx=1;if(!strcmp(X.why,"Off")||!strncmp(X.why,"No ",3))X.why="Starting";}
   eng_log("effects: %d ready%s%s",n,pl.nmiss?", not supported: ":"",pl.miss);
 }
+/* the full-size copies: only when a preset needs them, and only once the picture size is known */
+static void room(void){ if(X.fx<=0||!X.pl[X.bank].big||X.big||X.bigno||(!X.passes&&X.pl[X.bank].cb.n))return; uint32_t w=0,h=0; for(int i=0;i<16;i++)if(X.b[i].ok){if(X.b[i].w>w)w=X.b[i].w;if(X.b[i].h>h)h=X.b[i].h;} if(!w)return;
+  size_t f=((size_t)w*h*4+0xFFFF)&~(size_t)0xFFFF,l=((size_t)w*h+0x3FFFF)&~(size_t)0xFFFF,n=(f*2+l*2+0x3FFFFF)&~(size_t)0x1FFFFF; void*p=plat_gpumem(n,2<<20); if(!p){X.bigno=1;eng_log("effects: no %d MB for the ones that look around, colours only",(int)(n>>20));if(!X.passes)X.why="This game left no memory for these effects";return;}
+  X.bw=w;X.bh=h;__atomic_store_n(&X.big,p,__ATOMIC_RELEASE);eng_log("effects: %d MB for sharpening, bloom and blur, %d passes",(int)(n>>20),X.pl[X.bank].np); }
 static void*watcher(void*x){
-  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();} { static int was; if(was!=eng_lifted){was=eng_lifted;apply_rate();} }
+  (void)x;long m1=-2,m2=-2;uint32_t last=X.frames;double t=plat_now(); for(;;){ usleep(500000); long a=plat_mtime("files/display.txt"),b=plat_mtime("files/preset.ini"); if(a!=m1||b!=m2){m1=a;m2=b;settings();apply_rate();} room(); { static int was; if(was!=eng_lifted){was=eng_lifted;apply_rate();} }
     double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; char s[400];int k=snprintf(s,sizeof s,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes); plat_put("files/stats.txt",s,k<(int)sizeof s?k:(int)sizeof s-1); last=f;t=n;} } return 0;
 }
 void gfx_start(uint8_t*base,const ue_profile*p){
