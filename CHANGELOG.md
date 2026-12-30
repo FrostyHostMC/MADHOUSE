@@ -8,6 +8,15 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.19 beta (December 29, 2026)
+
+**Added**
+- Marvel's Spider-Man 2 still stopped with APR_FATAL_ERROR_ASYNC in 0.9.18. The likely reason: the PS5's own fast loader can't read files that are layered over a game. MADHOUSE can now use the open source stand-in for it, `libSceAmpr.sprx` ([ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng), [ampr_emu](https://github.com/drakmor/ampr_emu)). It isn't included. Add it like a mod, or MADHOUSE finds the copy ShadowMount+ or Kraken Mount already has.
+- The game's own fakelib files go along, and a game that brings its own `libSceAmpr.sprx` keeps it.
+- If the loader is missing, MADHOUSE says so when you turn a mod on.
+
+Tested on a PC, not on a PS5 yet.
+
 ## 0.9.18 beta (December 29, 2026)
 
 **Fixed**

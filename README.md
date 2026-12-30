@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.18_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.19_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,11 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.18
+## What's new in 0.9.19
+
+- **Marvel's Spider-Man 2 still crashed with mods on.** The PS5's own fast loader most likely can't read mod files. An open source stand-in, `libSceAmpr.sprx` from [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng/releases), should. Read the game's files again with your mods off, add that file to MADHOUSE like a mod, then turn your mods on.
+
+## What was new in 0.9.18
 
 - **Marvel's Spider-Man 2:** a fix for the crash (CE-108255-1) with mods on. After updating, turn your Spider-Man 2 mods off and on once.
 

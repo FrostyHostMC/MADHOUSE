@@ -226,7 +226,7 @@ static int learn(game *g) {
   char root[P]; int mounted = tree_open(g, root);
   int rc = -1;
   if (root[0]) { char app[P]; find_app(g, app); int win = 0; if (app[0]) { side_learn(g->id, app); win_learn(g->id); if ((win = win_get(g->id, root))) strcpy(app, root); else { strcpy(root, app); side_view(g->id, root); } } else if (!(win = win_get(g->id, app))) strcpy(app, root);
-    ixc c = { map_new(), g->name, 0 }; wix wx = { ix_file, &c, app }; win_jr[0] = 0; walk(app, "", 0, win ? win_ix : ix_file, win ? (void *)&wx : &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); if (win) strcpy(c.m->engine, "Windows"); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { int k = ins_toc(c.m); char a[P], q[P]; snprintf(q, sizeof q, HOME "/index/%s.toc", g->id); if (k >= 0) { snprintf(a, sizeof a, "%s/" WKEEP "/keep/%.500s", root, c.m->e[k].path); if (!isfile(a)) snprintf(a, sizeof a, "%s/%.500s", root, c.m->e[k].path); copyfile(a, q); } else unlink(q); } { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+    ixc c = { map_new(), g->name, 0 }; wix wx = { ix_file, &c, app }; win_jr[0] = 0; walk(app, "", 0, win ? win_ix : ix_file, win ? (void *)&wx : &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); if (win) strcpy(c.m->engine, "Windows"); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); { int k = ins_toc(c.m); char a[P], q[P]; snprintf(q, sizeof q, HOME "/index/%s.toc", g->id); if (k >= 0) { snprintf(a, sizeof a, "%s/" WKEEP "/keep/%.500s", root, c.m->e[k].path); if (!isfile(a)) snprintf(a, sizeof a, "%s/%.500s", root, c.m->e[k].path); copyfile(a, q); snprintf(q, sizeof q, HOME "/index/%s.lib", g->id); rmtree(q); mkdirs(q); for (int i = 0; i < c.m->n; i++) if (!strncmp(c.m->e[i].low, "fakelib/", 8)) { char f1[P], f2[P]; snprintf(f1, sizeof f1, "%s/%.500s", root, c.m->e[i].path); snprintf(f2, sizeof f2, "%s/%.500s", q, c.m->e[i].path + 8); if (!mkparent(f2)) copyfile(f1, f2); } } else unlink(q); } { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
   tree_close(g, mounted); return rc;
 }
 
@@ -645,7 +645,24 @@ typedef struct { const char *root; const char *out; double total, now; int err; 
 static int put(const char *src, const char *dst) { if (mkparent(dst)) return -1; unlink(dst); return link(src, dst) && copyfile(src, dst) ? -1 : 0; }
 static int base_cb(const char *full, const char *rel, off_t size, void *u) { (void)size; cpc *c = u; char d[P]; if (snprintf(d, sizeof d, "%s/%s", c->out, rel) >= (int)sizeof d || put(full, d)) c->err = 1; return c->err; }
 static int cnt_cb(const char *f, const char *r, off_t s, void *u) { (void)f; (void)r; (void)s; ++*(int *)u; return 0; }
-static char win_said[300];                          /* loaders a mod wants that couldn't be had */
+/* The PS5's own fast loader (libSceAmpr) can't read files that lie over a game: the game stops with APR_FATAL_ERROR_ASYNC. An
+ * open source stand-in for it can (drakmor/ampr_emu, quer3q/ampr-emu-ng). MADHOUSE doesn't come with it: when the game has none
+ * of its own, a copy the player has is used. Some ShadowMount+ versions take only the layer's fakelib, so the game's own
+ * go along. 0: fine, 1: none found, 2: the game's own libraries are needed first */
+#define APR_LIB "libSceAmpr.sprx"
+static int apr_ok(const char *f) { uint8_t h[4] = { 0 }; struct stat st; int d = open(f, O_RDONLY); if (d < 0) return 0; int ok = read(d, h, 4) == 4 && !fstat(d, &st) && st.st_size > 20000 && (rd32(h) == 0x1D3D154F || rd32(h) == 0xEEF51454); close(d); return ok; }
+static int apr_find(char *o) {
+  static const char *D[] = { HOME, ROOTFS "/data/shadowmount/emus", ROOTFS "/data/shadowmount/fakelib", ROOTFS "/data/krakenmount/ampr", 0 };
+  for (int i = 0; D[i]; i++) { snprintf(o, P, "%s/" APR_LIB, D[i]); if (apr_ok(o)) return 1; } return 0;
+}
+static int apr_fill(const char *id, gmap *m, const char *tree, const char *build) {
+  char s[P], d[P], e[P]; for (int i = 0; i < m->n; i++) if (!strcmp(m->e[i].low, "fakelib/libsceampr.sprx") || !strcmp(m->e[i].low, "fakelib2/libsceampr.sprx")) return 0;
+  snprintf(d, sizeof d, "%s/fakelib2", build); if (isdir(d)) return 0; snprintf(d, sizeof d, "%s/fakelib/" APR_LIB, build); if (isfile(d)) return 0; if (!apr_find(e)) return 1;
+  for (int i = 0; i < m->n; i++) { if (strncmp(m->e[i].low, "fakelib/", 8)) continue; char q[P]; if (snprintf(q, sizeof q, "%s/%s", build, m->e[i].path) >= (int)sizeof q || isfile(q)) continue;
+    snprintf(s, sizeof s, "%s/%.600s", tree, m->e[i].path); if (!tree[0] || !isfile(s)) snprintf(s, sizeof s, HOME "/index/%s.lib/%.600s", id, m->e[i].path + 8); if (!isfile(s) || mkparent(q) || copyfile(s, q)) { snprintf(q, sizeof q, "%s/fakelib", build); rmtree(q); return 2; } }
+  if (mkparent(d)) return 2; return copyfile(e, d) ? 2 : 0;
+}
+static char apr_said[300], win_said[300];                          /* loaders a mod wants that couldn't be had */
 static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, slist *scr, sb *cv) {
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
   { char r[P]; snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); if (isdir(r)) { snprintf(why, wn, "Close %s first, then try again", g->name); free(ms); return -1; } }
@@ -683,8 +700,8 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   if (plug.n && !bad) for (int e = 0; e < m->n; e++) if (!strcmp(ext(m->e[e].low), ".ccc")) {   /* Skyrim.ccc / Fallout4.ccc lists plugins to load */
     char o[P], d[P]; snprintf(d, sizeof d, "%s/%s", build, m->e[e].path); snprintf(o, sizeof o, "%s/%s", isfile(d) ? build : tree, m->e[e].path); size_t n = 0; char *t = slurp(o, 1 << 20, &n); if (!t) continue;
     sb b = { 0 }; sbn(&b, t, n); if (n && t[n - 1] != '\n') sbs(&b, "\r\n"); for (char *s = plug.s, *q; (q = strchr(s, '\n')); s = q + 1) sbf(&b, "%.*s\r\n", (int)(q - s), s); mkparent(d); if (spit(d, b.s, b.n)) bad = 1; free(b.s); free(t); break; }
-  if (!bad && ins_save(&I)) bad = 1; ins_end(&I);
-  free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); char aw_[200] = ""; if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
+  int inn = I.nv; if (!bad && ins_save(&I)) bad = 1; ins_end(&I);
+  free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); char aw_[200] = ""; if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; apr_said[0] = 0; if (!bad && !win && inn) { int ar = apr_fill(g->id, m, tree, build); if (ar) snprintf(apr_said, sizeof apr_said, "%s", ar == 1 ? "But this game will probably crash: its loader can't read mod files. Get libSceAmpr.sprx from github.com/quer3q/ampr-emu-ng (Releases), add it here like a mod, then switch the mod off and on." : "But one step is missing: turn the mods off, read the game's files again, then turn them on."); } int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
   if (lists) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
   if (!bad && !strcmp(g->src, "pkg")) { int n = 0; walk(build, "", 0, cnt_cb, &n); if (n > 250) { rmtree(build); snprintf(why, wn, "%d files is too many for an installed package (limit 250). A game in folder form has no limit", n); return -1; } }
   if (!win && !bad && side_fill(g->id, build)) bad = 1;

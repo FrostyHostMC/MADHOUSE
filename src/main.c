@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.18"
+#define MH_VERSION "0.9.19"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -184,6 +184,7 @@ static void made(const game *g);
 static int reapply(game *g, const char *okmsg) {
   char why[200]; int f, c; if (apply(g, why, sizeof why, &f, &c)) { done(1, "%s", why); return -1; }
   forget_resume(g->id); where_is(g); made(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
+  if (f && *apr_said) { done(1, "%s %s", okmsg ? okmsg : "Done.", apr_said); return 0; }
   char wr[P]; int win = win_get(g->id, wr); if (win && f && *win_said) { done(1, "%s The files are in, but these can't start yet. Missing: %s. Switch the mod off and on to try again.", okmsg ? okmsg : "Done.", win_said); return 0; }
   if (okmsg) { char a[80] = "", b[120] = ""; if (f) snprintf(a, sizeof a, win ? " %d file%s in the game's folder." : " %d file%s over the game.", f, win ? (f == 1 ? " is" : "s are") : f == 1 ? " is layered" : "s are layered"); if (c) snprintf(b, sizeof b, " %d of them %s in two mods, so the lower mod in the list won.", c, c == 1 ? "was" : "were"); char d[150] = ""; int nh = isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini"); if (scr_on(g->id)) { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", g->id); snprintf(d, sizeof d, "%s", !nh ? " It needs nexHEN: load it before you start the game." : isfile(lf) ? " Scripts start with the game. Play once, then look under Buttons." : " It starts with the game. See the Picture tab."); } else if (!f && strstr(okmsg, " is on.")) snprintf(d, sizeof d, " Nothing in it could be used, though."); done(0, "%s%s%s%s", okmsg, a, b, d); } return 0;
 }
@@ -320,6 +321,8 @@ static void run_job(jobt *j) {
     mod *ms; int n = mods_of(g.id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on;
     if (on && strcmp(g.src, "folder")) { free(ms); done(1, "Turn the mods off first, so I read the original files."); return; }
     if (learn(&g)) done(1, "I can't see inside %s right now. Start the game and I'll read it by myself.", g.name); else { getgame(g.id, &g); snprintf(p, sizeof p, HOME "/index/%s.ver", g.id); spit(p, g.ver, strlen(g.ver)); for (int i = 0; i < n; i++) { replan(&g, &ms[i]); mod_save(g.id, &ms[i]); } restudy(&g); done(0, "Read %s: %d files, %s engine.", g.name, g.files, g.engine); } free(ms);
+  } else if (!strcmp(j->act, "file") && !strcasecmp(base(j->name), APR_LIB)) {   /* the loader stand-in: not a mod */
+    char d[P]; snprintf(d, sizeof d, HOME "/" APR_LIB); int ok = apr_ok(j->a) && !copyfile(j->a, d); if (j->mid[0] == 't') unlink(j->a); done(!ok, ok ? "Loader added. Switch your mods off and on once, and games that need it will use it." : "That isn't a libSceAmpr.sprx a PS5 can use.");
   } else if (!strcmp(j->act, "file")) {            /* a = path, mid[0] = 't' when it's a temporary upload */
     if (learn_now(&g)) { park(&g, j->a, j->name, ""); return; } if (!add_mod(&g, j->a, j->name, "", &m, 0) && !took_over(&g, &m)) newmsg(&m, &g); if (j->mid[0] == 't') unlink(j->a);
   } else if (!strcmp(j->act, "waiting")) { unpark(&g);
