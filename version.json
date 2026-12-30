@@ -1,9 +1,15 @@
 {
- "version": "0.9.31",
- "sha256": "31c98b9f7b40bd3c14142f0bacd0222f8b57f01f29031873e30deb917834019d",
- "size": 6539448,
+ "version": "0.9.32",
+ "sha256": "3cfe65984e73395db6d91cc82f75ce0c2a73c0292216fbfb2b45541d6c8f9d85",
+ "size": 6605016,
  "notes": [
-  "Many more Windows plugins can start: the C++ library they need comes along",
-  "Over 200 more Windows functions, and fixes for plugins that crashed"
+  "PS4 games on an extended storage drive show up.",
+  "MADHOUSE knows which game a mod is for: the inbox only shows what belongs to a game, and mods sent to the wrong game go to the right one.",
+  "Mods for 007 First Light and other Glacier games.",
+  "Mod menus that are one file, such as winmm.dll, are no longer refused.",
+  "Away from home uses four message services at once, so a blocked one doesn't matter.",
+  "Start with the console, through nexHEN. Switch it on in Settings.",
+  "Split screen for Unreal games, as an experiment. It has its own tab.",
+  "Tested on a PC only, not on a PS5 yet."
  ]
 }

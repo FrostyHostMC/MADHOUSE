@@ -25,6 +25,10 @@
 | Mod | Games | Status | Notes |
 |---|---|---|---|
 | `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
+| `.rpkg` | 007 First Light, Hitman | 🧪 | Several mods at once. Simple Mod Framework source mods (`.entity.patch.json`) can't be used |
+| Mod menus that are one `.dll` | Unreal | 🧪 | |
+| ReShade add-ons (`.addon64`) | All | ❌ | Windows programs made for ReShade itself |
+| Split screen | Unreal | 🧪 | An experiment. Some games won't take a second player |
 | Lua scripts (UE4SS) | Unreal | ✅ | Several mods run well, in one game so far. One large mod still crashed the game |
 | Blueprint mods (`LogicMods`) | Unreal | 🧪 | MADHOUSE starts them in every level |
 | PS4 games on a PS5, file mods | PS4 games | ⚠️ | New, not confirmed on a console |

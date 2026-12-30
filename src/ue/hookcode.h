@@ -7,7 +7,7 @@
 typedef struct { int len, rip, rel, relsz, modrm, op, map, rex, vex, stop; } hk_ins;   /* offsets inside the instruction; rip: where its nearby address sits */
 static int hk_dec(const uint8_t *p, hk_ins *x) {
   memset(x, 0, sizeof *x); x->rex = x->modrm = x->vex = -1; int i = 0, o16 = 0, w = 0, im = 0, mr = 0, map = 0;
-  for (; i < 6; i++) { uint8_t b = p[i]; if (b == 0x66) o16 = 1; else if (!(b == 0xF2 || b == 0xF3 || b == 0x2E || b == 0x36 || b == 0x3E || b == 0x26 || b == 0x64 || b == 0x65 || b == 0xF0)) break; }
+  for (; i < 12; i++) { uint8_t b = p[i]; if (b == 0x66) o16 = 1; else if (!(b == 0xF2 || b == 0xF3 || b == 0x2E || b == 0x36 || b == 0x3E || b == 0x26 || b == 0x64 || b == 0x65 || b == 0xF0)) break; }
   if ((p[i] & 0xF0) == 0x40) { x->rex = i; w = p[i] >> 3 & 1; i++; }
   if (p[i] == 0xC5) { x->vex = i; map = 1; i += 2; } else if (p[i] == 0xC4) { x->vex = i; map = p[i + 1] & 31; i += 3; if (map < 1 || map > 3) return -1; }
   int op = p[i++]; if (x->vex < 0 && op == 0x0F) { map = 1; op = p[i++]; if (op == 0x38) { map = 2; op = p[i++]; } else if (op == 0x3A) { map = 3; op = p[i++]; } }

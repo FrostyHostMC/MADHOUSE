@@ -464,7 +464,7 @@ reg["mh.onframe"] = function()
   if fr then for _, h in ipairs(fr) do local x = frames[h]; if x then if x.k then x.n = x.k else frames[h] = nil end; if guarded(x.f) == true then frames[h] = nil end end end end
   buttons()
   if reg["mh.each"] then reg["mh.each"](); return end
-  guarded(reg.setvars)
+  guarded(reg.setvars); guarded(reg.split)
   if (#onmap > 0 or #onstate > 0) and t > checkw then checkw = t + 0.25
     local v = reg.view; if not (v and v:IsValid()) then v = FindFirstOf("GameViewportClient"); reg.view = v end
     local w = v:IsValid() and v.World; if w and w:IsValid() then local a = w:GetAddress()
@@ -503,6 +503,44 @@ local function setvars()
   local cap, cur = want["t.maxfps"]; if cap and not cap.back then cur = readvar(k, "t.MaxFPS") end; mh.lifted(cur ~= nil and same(cur, cap.v))
 end
 reg.setvars = setvars
+
+-- split screen: Unreal itself knows how to run a second player and share the picture. This asks it to, and gives the second player a body ---
+local sp = { next = 0, made = 0, body = 0 }
+local function say(k, s) if sp[k] ~= s then sp[k] = s; mh.log("split screen: " .. s); if k ~= "s" then mh.notify("Split screen: " .. s) end end end
+local function alive(o) return o ~= nil and rawtype(o) ~= "number" and o.IsValid and o:IsValid() end
+local function try(f, ...) local ok, r = pcall(f, ...); if ok then return r end; return nil, r end
+local function cls(o) local c = o:GetClass(); return alive(c) and c or nil end
+-- another character that is already there and shares its parent class with the first player's: a companion, a second hero
+local function other(p1)
+  local c1 = cls(p1); if not c1 then return end; local up = try(function() return c1:GetSuperStruct() end); if not alive(up) then return end
+  local un = up:GetFName():ToString(); if un == "Character" or un == "Pawn" or un == "Actor" then return end
+  local best; for _, o in ipairs(FindAllOf(un) or {}) do local c = cls(o)
+    if o:GetAddress() ~= p1:GetAddress() and c and c:GetAddress() ~= c1:GetAddress() and not o:GetFullName():find("Default__", 1, true) and alive(o:GetWorld()) then best = best or o end end
+  return best
+end
+local function splitscreen()
+  local t = now(); if t < sp.next then return end; sp.next = t + 1
+  local how, who = (settext or ""):match("%f[%w]split (%a+) (%a+)"); if not how and not sp.on then return end
+  local w = H.GetWorld(); if not alive(w) then return end; local gs = lib("GameplayStatics"); if not alive(gs) then return end
+  local two = try(function() return gs:GetPlayerController(w, 1) end)
+  if not how then sp.on = nil; if alive(two) then try(function() gs:RemovePlayer(two, true) end) end; sp.made, sp.body, sp.given = 0, 0, nil; mh.log("split screen: off"); return end
+  local p1 = H.GetPlayer(); if not alive(p1) then return end; sp.on = how
+  if sp.how ~= how then sp.how = how; local m = H.GetGameMapsSettings(); if alive(m) then try(function() m.bUseSplitscreen = true end); try(function() m.TwoPlayerSplitscreenLayout = how == "side" and 1 or 0 end) end; try(function() gs:SetForceDisableSplitscreen(w, false) end)
+    local v = H.GetGameViewportClient(); if alive(v) then try(function() v.MaxSplitscreenPlayers = 4 end) end end
+  if not alive(two) then
+    if sp.made >= 5 then return say("said", "this game doesn't take a second player") end; sp.made = sp.made + 1; sp.given = nil; sp.body = 0
+    local r, e = try(function() return gs:CreatePlayer(w, 1, true) end); if not alive(r) then say("s", "no second player yet" .. (e and " (" .. tostring(e) .. ")" or "")); return end
+    say("s", "the second player is in"); two = r
+  end
+  local b = two.Pawn; local kind = alive(b) and cls(b) and cls(b):GetFName():ToString() or ""
+  if alive(b) and not kind:find("Spectator") then sp.body = 0; if sp.given ~= b:GetAddress() then sp.given = b:GetAddress(); try(function() two:SetViewTargetWithBlend(b, 0, 0, 0, false) end); say("ok", "player 2 is " .. kind) end; return end
+  if sp.body >= 5 then return say("said", "the game gives player 2 no character") end; sp.body = sp.body + 1
+  local body = who == "other" and other(p1) or nil
+  if body then local c = body.Controller; if alive(c) then try(function() c:UnPossess() end) end
+  else local at = p1:K2_GetActorLocation(); local rot = p1:K2_GetActorRotation(); body = try(function() return w:SpawnActor(cls(p1), { X = at.X + 120, Y = at.Y + 60, Z = at.Z + 30 }, { Pitch = 0, Yaw = rot.Yaw, Roll = 0 }) end) end
+  if alive(body) then try(function() two:Possess(body) end) else say("s", "no body for player 2 (try " .. sp.body .. ")") end
+end
+reg.split = splitscreen
 
 -- UEHelpers, for mods that don't bring their own copy --------------------------------
 reg.helpers = H

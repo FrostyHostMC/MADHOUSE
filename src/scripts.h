@@ -59,7 +59,8 @@ static int pic_kind(plan *p, const char *root, item *it, int unreal) {   /* 3: p
     char *h = strcasestr(q, "Techniques="); if (h && (h == q || h[-1] == '\n')) { fx_plan pl; int n = fx_parse(h, &pl, 0); char *w = why_buf(); r = 3; if (n) snprintf(w, 220, "ReShade preset: %d effect%s ready%s%.120s", n, n == 1 ? "" : "s", pl.nmiss ? ", not supported yet: " : "", pl.miss); else { snprintf(w, 220, pl.nmiss ? "ReShade preset, but none of its effects are supported yet: %.120s" : "This preset turns no effects on that I can run%s", pl.miss); r = -3; } it->why = w; }
     else if (unreal && in(base(l), "engine.ini|consolevariables.ini|defaultengine.ini")) { int n = cvar_lines(q, 0); char *w = why_buf(); if (n) { snprintf(w, 220, "Graphics tweaks: %d setting%s, applied while the game runs", n, n == 1 ? "" : "s"); it->why = w; r = 4; } }
     free(t); return r; }
-  if (in(x, ".fx|.fxh|.addon|.addon64") || strstr(l, "reshade-shaders/") || in(base(l), "reshade.ini|reshade64.dll|reshade32.dll")) return 5;
+  if (in(x, ".addon|.addon64|.addon32")) return 6;
+  if (in(x, ".fx|.fxh") || strstr(l, "reshade-shaders/") || in(base(l), "reshade.ini|reshade64.dll|reshade32.dll")) return 5;
   if (in(base(l), "dxgi.dll|d3d11.dll|d3d12.dll|d3d9.dll|opengl32.dll")) for (int i = 0; i < p->n; i++) if (strcasestr(p->v[i].src, "reshade") || !strcasecmp(ext(p->v[i].src), ".fx")) return 5;
   return 0;
 }
@@ -114,7 +115,7 @@ static const struct { const char *k, *v, *cv; } SETS[] = {   /* what each choice
   { "shadows", "low", "cvar sg.ShadowQuality=1\n" }, { "light", "low", "cvar sg.GlobalIlluminationQuality=1\ncvar sg.ReflectionQuality=1\n" }, { "effects", "low", "cvar sg.EffectsQuality=1\n" }, { "fog", "off", "cvar r.VolumetricFog=0\n" },
   { "blur", "off", "cvar r.MotionBlurQuality=0\n" }, { "dof", "off", "cvar r.DepthOfFieldQuality=0\n" }, { "fringe", "off", "cvar r.SceneColorFringeQuality=0\n" }, { "grain", "off", "cvar r.FilmGrain=0\n" },
   { "sharpen", "1", "cvar r.Tonemapper.Sharpen=0.5\n" }, { "sharpen", "2", "cvar r.Tonemapper.Sharpen=1.0\n" }, { "sharpen", "3", "cvar r.Tonemapper.Sharpen=1.8\n" } };
-static const struct { const char *k, *ok; } DK[] = { { "fps", "30|40|60|120|-1" }, { "counter", "1" }, { "hz120", "1" }, { "fx", "1|0" }, { "look", "mod|vivid|film|warm|cool|noir|bars" }, { "strength", "25|50|75" }, { "res", "50|60|67|75|85|100" }, { "shadows", "low" }, { "light", "low" }, { "effects", "low" }, { "fog", "off" }, { "blur", "off" }, { "dof", "off" }, { "fringe", "off" }, { "grain", "off" }, { "sharpen", "1|2|3" } };
+static const struct { const char *k, *ok; } DK[] = { { "fps", "30|40|60|120|-1" }, { "counter", "1" }, { "hz120", "1" }, { "fx", "1|0" }, { "look", "mod|vivid|film|warm|cool|noir|bars" }, { "strength", "25|50|75" }, { "res", "50|60|67|75|85|100" }, { "shadows", "low" }, { "light", "low" }, { "effects", "low" }, { "fog", "off" }, { "blur", "off" }, { "dof", "off" }, { "fringe", "off" }, { "grain", "off" }, { "sharpen", "1|2|3" }, { "split", "side|top" }, { "second", "other" } };
 #define NDK (int)(sizeof DK / sizeof *DK)
 typedef struct { char v[NDK][16]; } disp;
 static int dk(const char *k) { for (int i = 0; i < NDK; i++) if (!strcmp(DK[i].k, k)) return i; return -1; }
@@ -132,7 +133,7 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
 #define DV(k) d.v[dk(k)]
   int lua = isfile(FN("lua")), cv = isfile(FN("files/cvars.txt")), modp = isfile(FN("files/preset-mod.ini")); const char *look = DV("look"); if (!*look && modp) look = "mod"; if (!strcmp(look, "mod") && !modp) look = "";
   int fx = *look && strcmp(DV("fx"), "0"), fps = atoi(DV("fps")), hz = atoi(DV("hz120")); sb b = { 0 }; if (fps) sbf(&b, "fps %d\n", fps); if (hz) sbs(&b, "hz120 1\n"); if (fps && *DV("counter")) sbs(&b, "counter 1\n"); if (fx) sbf(&b, "fx 1\nstrength %s\n", *DV("strength") ? DV("strength") : "100"); size_t plain = b.n;
-  if (ue) { if (fps) { int iv = (hz ? 120 : 60) / (fps > 0 ? fps : 120); sbf(&b, "cvar t.MaxFPS=%d\ncvar rhi.SyncInterval=%d\n", fps > 0 ? fps : 0, iv < 1 ? 1 : iv); } if (*DV("res")) sbf(&b, "cvar r.DynamicRes.OperationMode=0\ncvar r.ScreenPercentage=%s\n", DV("res")); for (size_t i = 0; i < sizeof SETS / sizeof *SETS; i++) if (!strcmp(DV(SETS[i].k), SETS[i].v)) sbs(&b, SETS[i].cv); }
+  if (ue) { if (fps) { int iv = (hz ? 120 : 60) / (fps > 0 ? fps : 120); sbf(&b, "cvar t.MaxFPS=%d\ncvar rhi.SyncInterval=%d\n", fps > 0 ? fps : 0, iv < 1 ? 1 : iv); } if (*DV("res")) sbf(&b, "cvar r.DynamicRes.OperationMode=0\ncvar r.ScreenPercentage=%s\n", DV("res")); for (size_t i = 0; i < sizeof SETS / sizeof *SETS; i++) if (!strcmp(DV(SETS[i].k), SETS[i].v)) sbs(&b, SETS[i].cv); if (*DV("split")) sbf(&b, "split %s %s\n", DV("split"), *DV("second") ? DV("second") : "copy"); }
   int x4 = isfile(FN("gta4")) && lua, uni = (isfile(FN("unity")) || x4) && lua; int cvd = b.n > plain, on = uni || isfile(FN("pc")) || (known && (lua || cv || b.n)), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
   mkdirs(FN("files")); chmod(dir, 0777); chmod(f, 0777);
   if (fx) { snprintf(g, sizeof g, "%s/files/preset.ini", dir); const char *t = 0; char *own = 0; if (!strcmp(look, "mod")) t = own = slurp(FN("files/preset-mod.ini"), 1 << 18, 0); else for (size_t i = 0; i < sizeof LOOK / sizeof *LOOK; i++) if (!strcmp(LOOK[i].id, look)) t = LOOK[i].ini;

@@ -147,3 +147,19 @@ For `.asi` and 64-bit `.dll` mods in PS5 games. New in 0.9.26 and not confirmed 
 5. If the plugin has a menu, hold a finger on the touchpad and press the button the **Keys** tab shows for its key (often Insert, F1 or Home). In the menu, your finger on the touchpad moves the pointer, and pressing the touchpad clicks.
 
 The PC version and the PS5 version should be close to each other. If the game updates, make the map again. With **Save map** you can share it: it holds places only. Maps for others go in [maps](../maps).
+
+## Keep MADHOUSE running
+
+Once started, MADHOUSE runs until the PS5 turns off or restarts. Leaving its page or nexHEN's menu doesn't stop it: if `http://<your PS5's address>:6660` opens, it's running. Pressing it again in nexHEN's payload list stops it.
+
+To start it by itself, open **Settings** in MADHOUSE and switch on **Start with the console**. Switch it on in one autoloader only.
+
+## Split screen
+
+An experiment, for games built on Unreal Engine.
+
+1. Save your game. Connect a second controller and sign in a second user on it.
+2. Open the game in MADHOUSE, go to **Split screen** and choose side by side or one above the other.
+3. Start the game and load a save. Player 2 joins once you're playing.
+
+The tab says what happened last time if player 2 didn't join.

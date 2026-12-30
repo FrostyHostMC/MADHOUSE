@@ -2,7 +2,8 @@
 /* Playing and modding from a phone or PC, at home and away, without an account.
  * MADHOUSE Link (link/) runs beside MADHOUSE as its own program and holds the direct, encrypted connections. At home the page asks
  * for one itself. Away from home, the player's link carries a secret key; the phone and the PS5 use it to pass each other two
- * encrypted notes (how to reach each other) through ntfy.sh, a free public message service that can't read them. After that nothing
+ * encrypted notes (how to reach each other) through free public message services that can't read them. Several are used at once, since
+ * networks and ad blockers block one or another: any that works on both sides is enough. After that nothing
  * goes through anyone else. Without the key nobody can ask this console for anything. */
 #pragma once
 #include <mbedtls/gcm.h>
@@ -12,7 +13,9 @@
 #define FAR_ON HOME "/far.on"
 #define FAR_KEY HOME "/far.key"
 #define FAR_PAGE "https://frostyhostmc.github.io/MADHOUSE/go/#"
-#define FAR_RELAY "ntfy.sh"
+static const char *const FAR_RELAY[] = { "ntfy.sh", "ntfy.envs.net", "ntfy.adminforge.de", "ntfy.hostux.net" };
+#define FAR_NR 4
+static volatile int far_on_[FAR_NR]; static int far_any(void) { for (int i = 0; i < FAR_NR; i++) if (far_on_[i]) return 1; return 0; }
 static pthread_mutex_t FAL = PTHREAD_MUTEX_INITIALIZER, FAS = PTHREAD_MUTEX_INITIALIZER; static char far_err[200]; static volatile int far_ok, far_busy, far_gen; static volatile time_t far_seen;
 static void far_say(const char *f, ...) { va_list a; va_start(a, f); pthread_mutex_lock(&FAL); vsnprintf(far_err, sizeof far_err, f, a); pthread_mutex_unlock(&FAL); va_end(a); }
 /* a request to the helper on this console; the answer's body, or 0 */
@@ -47,31 +50,34 @@ static char *far_open(const uint8_t *k, const char *b64) {
 static char *far_seal(const uint8_t *k, const char *t) {
   size_t n = strlen(t), z = 0; uint8_t *d = malloc(n + 28); char *o = malloc((n + 28) * 4 / 3 + 8); mbedtls_gcm_context g; mbedtls_gcm_init(&g); int bad = !d || !o || n2_rng(0, d, 12) || mbedtls_gcm_setkey(&g, MBEDTLS_CIPHER_ID_AES, k, 256) || mbedtls_gcm_crypt_and_tag(&g, MBEDTLS_GCM_ENCRYPT, n, d, 12, (const uint8_t *)"mh1p", 4, (const uint8_t *)t, d + 12, 16, d + 12 + n) || mbedtls_base64_encode((uint8_t *)o, (n + 28) * 4 / 3 + 8, &z, d, n + 28); mbedtls_gcm_free(&g); free(d); if (bad) { free(o); return 0; } o[z] = 0; return o;
 }
-typedef struct { char room[33]; uint8_t k[32]; char *msg; } far_note;
+typedef struct { char room[33]; uint8_t k[32]; char *msg; int via; } far_note;
+/* the same note comes through several services: the first one counts */
+static int far_twice(const char *id) { static char was[16][40]; static int at; int r = 0; pthread_mutex_lock(&FAL); for (int i = 0; i < 16; i++) r |= !strcmp(was[i], id); if (!r) snprintf(was[at++ & 15], 40, "%s", id); pthread_mutex_unlock(&FAL); return r; }
 static int far_drop(void *u, const char *d, int n, double all) { (void)u; (void)d; (void)n; (void)all; return 0; }
 static void *far_reply(void *u) {   /* a phone with the key asks for a connection */
   far_note *f = u; char *t = far_open(f->k, f->msg), a[16], err[200], p[80]; J *j = t ? jparse(t) : 0; const char *sdp = js(j, "s"), *id = js(j, "i"); int c = 0;
-  if (*sdp && *id && strlen(id) < 40 && !lk_need()) { far_seen = time(0); char *an = lk_ask("POST", "/offer", sdp, strlen(sdp), &c); if (an && c == 200) { sb b = { 0 }; sbs(&b, "{\"i\":"); sbj(&b, id); sbs(&b, ",\"s\":"); sbj(&b, an); sbs(&b, "}"); sbn(&b, "", 1); char *w = far_seal(f->k, b.s); snprintf(p, sizeof p, "/%s-p?cache=no&firebase=no", f->room); for (int i = 0, st = 0; w && i < 3 && st != 200; i++) { if (n2_find(FAR_RELAY, a)) break; st = n2_ask(a, FAR_RELAY, p, w, 0, 0, 0, far_drop, 0, err, sizeof err); if (st != 200) sleep(1); } free(w); free(b.s); } free(an); }
+  if (*sdp && *id && strlen(id) < 40 && !far_twice(id) && !lk_need()) { far_seen = time(0); char *an = lk_ask("POST", "/offer", sdp, strlen(sdp), &c); if (an && c == 200) { sb b = { 0 }; sbs(&b, "{\"i\":"); sbj(&b, id); sbs(&b, ",\"s\":"); sbj(&b, an); sbs(&b, "}"); sbn(&b, "", 1); char *w = far_seal(f->k, b.s); snprintf(p, sizeof p, "/%s-p?cache=no&firebase=no", f->room); for (int i = 0, st = 0, n = 0; w && i < FAR_NR * 2 && n < 2; i++) { int v = (f->via + i) % FAR_NR; if (n2_find(FAR_RELAY[v], a)) continue; st = n2_ask(a, FAR_RELAY[v], p, w, 0, 0, 0, far_drop, 0, err, sizeof err); n += st == 200; } free(w); free(b.s); } free(an); }
   jfree(j); free(t); free(f->msg); free(f); return 0;
 }
-typedef struct { sb line; char room[33]; uint8_t k[32]; int gen; time_t from; int n; } far_in;
+typedef struct { sb line; char room[33]; uint8_t k[32]; int gen, via; time_t from; int n; } far_in;
 static int far_sink(void *u, const char *d, int n, double all) {
-  (void)all; far_in *f = u; far_ok = 1; if (!running || f->gen != far_gen || !isfile(FAR_ON)) return -1;
+  (void)all; far_in *f = u; far_on_[f->via] = 1; far_ok = 1; if (!running || f->gen != far_gen || !isfile(FAR_ON)) return -1;
   for (int i = 0; i < n; i++) { if (d[i] != '\n') { if (f->line.n < 9000) sbn(&f->line, d + i, 1); continue; } sbn(&f->line, "", 1); J *j = jparse(f->line.s); const char *m = js(j, "message"); f->line.n = 0;
-    if (!strcmp(js(j, "event"), "message") && *m) { if (time(0) - f->from > 60) { f->from = time(0); f->n = 0; } if (f->n++ < 20) { char *o = far_open(f->k, m); if (o) { free(o); far_note *w = calloc(1, sizeof *w); strcpy(w->room, f->room); memcpy(w->k, f->k, 32); w->msg = strdup(m); pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 20); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); if (pthread_create(&t, &a, far_reply, w)) { free(w->msg); free(w); } } } } jfree(j); }
+    if (!strcmp(js(j, "event"), "message") && *m) { if (time(0) - f->from > 60) { f->from = time(0); f->n = 0; } if (f->n++ < 20) { char *o = far_open(f->k, m); if (o) { free(o); far_note *w = calloc(1, sizeof *w); strcpy(w->room, f->room); memcpy(w->k, f->k, 32); w->msg = strdup(m); w->via = f->via; pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 20); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); if (pthread_create(&t, &a, far_reply, w)) { free(w->msg); free(w); } } } } jfree(j); }
   return 0;
 }
 static void *far_loop(void *u) {
-  (void)u; int wait = 5; while (running) { char key[24], a[16], err[200] = "", p[80]; if (!isfile(FAR_ON) || !far_key(key)) { far_ok = 0; wait = 5; sleep(1); continue; } if (lk_need()) { sleep(20); continue; }
-    far_in f; memset(&f, 0, sizeof f); f.gen = far_gen; far_names(key, f.room, f.k); snprintf(p, sizeof p, "/%s-c/json", f.room); time_t t0 = time(0); if (n2_find(FAR_RELAY, a)) far_say("No internet, or the network blocks " FAR_RELAY "."); else { far_say(""); int st = n2_ask(a, FAR_RELAY, p, 0, 0, 0, 0, far_sink, &f, err, sizeof err); if (!far_ok && isfile(FAR_ON)) far_say("Can't reach " FAR_RELAY " (%s).", *err ? err : st == 429 ? "too many tries, it will work again later" : "it refused"); }
-    free(f.line.s); int was = far_ok; far_ok = 0; if (was && time(0) - t0 > 30) wait = 2; for (int i = 0; i < wait && running && f.gen == far_gen; i++) sleep(1); wait = wait * 2 > 120 ? 120 : wait * 2; }
+  int v = (int)(intptr_t)u, wait = 5; while (running) { char key[24], a[16], err[200] = "", p[80]; if (!isfile(FAR_ON) || !far_key(key)) { far_on_[v] = 0; far_ok = far_any(); wait = 5; sleep(1); continue; } if (lk_need()) { sleep(20); continue; }
+    far_in f; memset(&f, 0, sizeof f); f.gen = far_gen; f.via = v; far_names(key, f.room, f.k); snprintf(p, sizeof p, "/%s-c/json", f.room); time_t t0 = time(0); int st = -1, no = n2_find(FAR_RELAY[v], a); if (!no) st = n2_ask(a, FAR_RELAY[v], p, 0, 0, 0, 0, far_sink, &f, err, sizeof err);
+    free(f.line.s); int was = far_on_[v]; far_on_[v] = 0; far_ok = far_any(); if (!far_ok && isfile(FAR_ON) && !was) { if (no) far_say("No internet, or this network blocks the services the two devices find each other through."); else far_say("Can't reach %s (%s).", FAR_RELAY[v], *err ? err : st == 429 ? "too many tries, it will work again later" : "it refused"); } else if (far_ok) far_say("");
+    if (was && time(0) - t0 > 30) wait = 2; for (int i = 0; i < wait && running && f.gen == far_gen; i++) sleep(1); wait = wait * 2 > 120 ? 120 : wait * 2; }
   return 0;
 }
 static void far_go(void) {
 #ifdef MOCK
   if (getenv("NET2")) { sscanf(getenv("NET2"), "%d %d", &n2_port, &n2_dnsport); n2_doh[0][0] = n2_doh[1][0] = "127.0.0.1"; }
 #endif
-  pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 20); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); pthread_create(&t, &a, far_loop, 0); }
+  pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 20); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); for (int i = 0; i < FAR_NR; i++) pthread_create(&t, &a, far_loop, (void *)(intptr_t)i); }
 static void *far_later(void *u) { (void)u; lk_need(); lk_set(); far_busy = 0; return 0; }
 static int far_set(const char *v) { char k[24]; if (!strcmp(v, "new")) return far_newkey(); if (*v == '1') { if (!far_key(k) && far_newkey()) return -1; if (spit(FAR_ON, "1", 1)) return -1; } else { unlink(FAR_ON); far_gen++; } far_busy = 1; pthread_t t; if (pthread_create(&t, 0, far_later, 0)) far_busy = 0; else pthread_detach(t); return 0; }
 static void far_json(sb *b) {

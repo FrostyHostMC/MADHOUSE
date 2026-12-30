@@ -24,18 +24,29 @@ static char *why_buf(void);
 /* why a plugin can't run here, in words */
 static const char *pl_why(const char *file) {
   char im[160]; int b = pl_imports(file, im, sizeof im); char *w = why_buf(); if (!b) return "Windows program code";
-  if (*im) snprintf(w, 220, "Windows plugin made for %.110s, which this game doesn't have on a console", im); else snprintf(w, 220, "Windows plugin that changes the PC game's own program. The console version has another program, so it finds nothing to change"); return w;
+  if (*im) snprintf(w, 220, "This one needs another mod first: %.110s. Add that mod too. If it's the PC mod loader itself, this mod can't run on a console yet", im); else snprintf(w, 220, "Windows plugin that changes the PC game's own program. The console version has another program, so it finds nothing to change"); return w;
 }
 /* ---- plugins MADHOUSE runs itself ---- */
 #define PCPROXY "dinput8.dll|dinput.dll|dsound.dll|winmm.dll|version.dll|xinput1_3.dll|xinput1_4.dll|xinput9_1_0.dll|d3d9.dll|d3d10.dll|d3d11.dll|d3d12.dll|dxgi.dll|dwmapi.dll|winhttp.dll|wininet.dll|bink2w64.dll|ue4ss.dll|scripthookv.dll|asiloader.dll|ultimate-asi-loader.dll"
 static __thread const char *pc_map_of;                 /* set by whoever plans: whether this game has its map */
+static __thread char pc_tid[16]; typedef struct { const char *want; int hit; } sib_t;
+static int sib_cb(const char *full, const char *rel, off_t z, void *u) { (void)full; (void)z; sib_t *s = u; s->hit |= !strcasecmp(base(rel), s->want); return s->hit; }
+/* the library comes with another mod of the same game */
+static int sib_has(const char *lib) { char d[P]; sib_t s = { lib, 0 }; if (!*pc_tid) return 0; snprintf(d, sizeof d, HOME "/mods/%s", pc_tid); walk(d, "", 0, sib_cb, &s); return s.hit; }
 static int pc_can(const plan *p, const char *root, const item *it, char *miss, size_t mn) {   /* 64-bit, and everything it can't start without is Windows or in the mod */
   char f[P], im[300], *sv; *miss = 0; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f || dll_kind(f) != DLL_NATIVE || pl_imports(f, im, sizeof im) != 64) return 0;
-  for (char *l = strtok_r(im, ", ", &sv); l; l = strtok_r(0, ", ", &sv)) { int have = 0; for (int i = 0; i < p->n && !have; i++) have = !strcasecmp(base(p->v[i].src), l); if (!have) { snprintf(miss, mn, "%.80s", l); return -1; } } return 1;
+  for (char *l = strtok_r(im, ", ", &sv); l; l = strtok_r(0, ", ", &sv)) { int have = 0; for (int i = 0; i < p->n && !have; i++) have = !strcasecmp(base(p->v[i].src), l); if (!have && !sib_has(l)) { snprintf(miss, mn, "%.80s", l); return -1; } } return 1;
 }
 /* some mods are one file named like a Windows library, so the game picks it up by itself. A loader uses the same trick, but says what it is */
 static int pc_has(const char *d, size_t n, const void *w, size_t k) { const char *e = d + n; for (const char *p = d; (size_t)(e - p) >= k && (p = memchr(p, *(const char *)w, (size_t)(e - p) - k + 1)); p++) if (!memcmp(p, w, k)) return 1; return 0; }
-static int pc_loader(const char *root, const item *it) { char f[P]; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) return 1; size_t n = 0; char *d = slurp(f, 16 << 20, &n); if (!d) return 1; static const char *L[] = { "ASI Loader", "ASILoader", "UE4SS", "ReShade", "MelonLoader", "BepInEx", "doorstop", "ScriptHook", "Special K" }; int r = 0; for (size_t i = 0; i < sizeof L / sizeof *L && !r; i++) { r = pc_has(d, n, L[i], strlen(L[i])) != 0; uint8_t w[64]; size_t k = strlen(L[i]); for (size_t j = 0; j < k; j++) { w[j * 2] = (uint8_t)L[i][j]; w[j * 2 + 1] = 0; } if (!r) r = pc_has(d, n, w, k * 2) != 0; } free(d); return r; }
+static int pc_loader(const char *root, const item *it) {
+  char f[P]; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) return 1; if (!strncasecmp(base(it->src), "ue4ss", 5)) return 1; size_t n = 0; char *d = slurp(f, 16 << 20, &n); if (!d) return 1; int r = 0;
+  static const char *L[] = { "ReShade", "Special K", "ASI Loader", "ASI-Loader", "ASILoader", "UE4SS", "MelonLoader", "BepInEx", "doorstop", "ScriptHook" }; static const char V[] = "VS_VERSION_INFO"; uint8_t v[32]; for (int k = 0; k < 15; k++) { v[k * 2] = (uint8_t)V[k]; v[k * 2 + 1] = 0; }
+  const char *info = 0; for (const char *q = d; (size_t)(d + n - q) > 30 && (q = memchr(q, 'V', (size_t)(d + n - q) - 30)); q++) if (!memcmp(q, v, 30)) { info = q; break; }
+  size_t in_ = info ? (size_t)(d + n - info) : 0; if (in_ > 3000) in_ = 3000;   /* 1: its own name plate */
+  int menu = pc_has(d, n, "Dear ImGui", 10) || pc_has(d, n, "ProcessEvent", 12) || pc_has(d, n, "GObjects", 8);   /* 2: a menu or a mod of its own only names the others to get along with them */
+  for (size_t i = 0; i < sizeof L / sizeof *L && !r; i++) { uint8_t w[64]; size_t k = strlen(L[i]); for (size_t c = 0; c < k; c++) { w[c * 2] = (uint8_t)L[i][c]; w[c * 2 + 1] = 0; } if (info) r = pc_has(info, in_, w, k * 2); if (!r && !menu && i > 1) r = pc_has(d, n, L[i], k) || pc_has(d, n, w, k * 2); }
+  free(d); return r; }
 static int pc_kind(const plan *p, const char *root, item *it, const char *l, const char *mod, char *dst, size_t dn) {   /* as lo_kind: 1 goes in, 2 skip, 0 not ours */
   static __thread char was[P]; static __thread int wn, any, nd; static __thread char dirs[8][200]; const char *b = base(l), *x = ext(l); char ms[90]; if (strstr(l, "bepinex/") || strstr(l, "melonloader/")) return 0;
   if (strcmp(was, root) || wn != p->n) { snprintf(was, sizeof was, "%s", root); wn = p->n; any = nd = 0; for (int alone = 0; alone < 2 && !any; alone++) for (int i = 0; i < p->n; i++) { char q[P]; snprintf(q, sizeof q, "%s", PTH(&p->v[i])); lower(q); if (!in(ext(q), ".asi|.dll") || strstr(q, "ue4ss/") || (!in(base(q), PCPROXY)) == alone || (alone && pc_loader(root, &p->v[i])) || pc_can(p, root, &p->v[i], ms, sizeof ms) != 1) continue; any = 1 + alone; char *s = strrchr(q, '/'); if (s) s[1] = 0; else *q = 0; int k = 0; while (k < nd && strcmp(dirs[k], q)) k++; if (k == nd && nd < 8 && strlen(q) < 200) strcpy(dirs[nd++], q); } }
@@ -47,7 +58,7 @@ static int pc_kind(const plan *p, const char *root, item *it, const char *l, con
 /* ---- loaders with a console version ---- */
 typedef struct { const char *name, *game, *marks[4], *dir, *tools, *url, *sha; int port; } plo;
 static const plo LO[] = { { "VIModLoader", "Grand Theft Auto VI", { "ViceHook.dll", "vise_core.dll", "vise_plugin_init", 0 }, "GTAVI-MODS", "vicehook.dll|vise_core.dll|xinput1_4.dll|xinput1_3.dll|xinput9_1_0.dll|dinput8.dll|winmm.dll|version.dll",
-  "https://github.com/flashierpeak/VIModLoader/raw/300134061f0e054611b6d58ae956bed90958c225/release/VImodloader-beta-0.35.elf", "109bceaea5ec764fa9100afa64ea76562937f2bf2061e9a7a59815a15a640e8d", 7441 } };
+  "https://github.com/flashierpeak/VIModLoader/raw/23623798fdab48d4b7dc3a564473821aab257734/release/VImodloader-beta-0.36.elf", "ddf057bb7f48d49d3444daa68f3492b673565fd86933444975a87b6e5fb100a7", 7441 } };
 static const plo *lo_game(const char *name) { for (size_t i = 0; i < sizeof LO / sizeof *LO; i++) { const char *q = strcasestr(name, LO[i].game); if (q && !isalnum((uint8_t)q[strlen(LO[i].game)])) return LO + i; } return 0; }
 static void lo_offp(const plo *l, char *o) { snprintf(o, P, HOME "/index/%s.off", l->name); }
 static int lo_off(const plo *l) { char p[P]; lo_offp(l, p); return isfile(p); }

@@ -9,6 +9,25 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.32 beta (December 30, 2026)
+
+Tested on a PC only, not on a PS5 yet.
+
+- Fixed: PS4 games installed on extended storage were missing.
+- Fixed: nexHEN showed MADHOUSE as stopped after it had restarted itself.
+- Fixed: single-file mod menus were refused as ReShade.
+- Fixed: logs and settings a Windows plugin keeps open were never saved.
+- Fixed: calls after long padding in newer plugins weren't translated.
+- Mods are matched to the game they're made for, in the inbox and when added.
+- Glacier games (007 First Light, Hitman): `.rpkg` mods.
+- Plugins can use a library that comes with another mod.
+- Plugins that swap Unreal's function pointers or walk its class tables work.
+- Away from home: four message services at once.
+- Start with the console, through nexHEN.
+- Split screen for Unreal games, as an experiment.
+- VIModLoader 0.36.
+- Still broken: ReShade add-ons, Simple Mod Framework source mods, GTA IV plugins that only change the PC program.
+
 ## 0.9.31 beta (December 30, 2026)
 
 - Windows plugins get the C++ library they need by themselves. Tested on a PC only, not on a PS5 yet.

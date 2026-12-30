@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.31_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.32_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,22 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.31
+## What's new in 0.9.32
+
+- **PS4 games on an extended storage drive show up.** The console keeps their details in another folder than for internal games, and MADHOUSE never looked there. If the details are missing altogether, it reads them from the game's own package.
+- **MADHOUSE knows which game a mod is for.** It reads that from the mod itself. Files waiting in the inbox or on USB only show at the game they belong to, and a mod sent to the wrong game goes to the right one.
+- **Mods for 007 First Light and other Glacier games** (`.rpkg`). Mods that want the same slot no longer clash: each gets its own number, and the game's list is updated to match.
+- **Windows mod menus that are one file** (such as `winmm.dll`) are no longer mistaken for ReShade. They find Unreal's object list, names and event function by themselves now.
+- **Mods that need another mod** wait for it and switch on when you add it.
+- **Away from home** uses four message services at once instead of one, so a blocked one doesn't matter.
+- **Start with the console:** a switch in Settings for nexHEN. nexHEN also keeps showing MADHOUSE as running after an update.
+- **Split screen (experiment):** a new tab for Unreal games. It asks the game's engine for a second player: a copy of the main character, or the other one if the game has one. Some games won't take a second player.
+- **VIModLoader 0.36** for GTA VI. After updating, restart the PS5 once.
+- When a mod can't be used, the reason is clearer.
+
+**Tested on a PC only, not on a PS5 yet.** ReShade add-ons (`.addon64`) and mods in Simple Mod Framework's source form still can't be used.
+
+## What was new in 0.9.31
 
 - **Many more Windows plugins can start.** Most `.dll` and `.asi` mods need Microsoft's C++ library next to them. MADHOUSE now brings one along by itself (Wine's open source version) when a plugin asks for it, and takes it away with the plugin.
 - **Over 200 more Windows functions**, for files, threads, windows, time and text.
@@ -206,8 +221,9 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **trumank** for [patternsleuth](https://github.com/trumank/patternsleuth) (MIT OR Apache-2.0), whose list of Unreal search patterns helped build the stand-in
 - **The Wine project** for the C++ library (`msvcp140` and its companions, from Wine 9.0, LGPL-2.1 or later, [source](https://gitlab.winehq.org/wine/wine/-/tree/wine-9.0/dlls)), built by [Kron4ek](https://github.com/Kron4ek/Wine-Builds)
 - **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, whose source showed how such mods are laid out, and whose exception code the plugin loader is built on
+- **derx05** for the [007 First Light toolbox](https://github.com/derx05/gaming-007FirstLight-toolbox) and **glacier-modding** for RPKG-Tool, which document the format of Glacier's archives and lists
 - **Darkatek7** and contributors for [ProsperoSunshine](https://github.com/Darkatek7/ProsperoSunshine) (GPL-3.0). MADHOUSE uses its code to read the PS5's picture and sound and to add a controller
-- **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh), which passes the first two notes on when you're away
+- **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh) with the people behind ntfy.envs.net, ntfy.adminforge.de and ntfy.hostux.net, which passes the first two notes on when you're away
 - **quer3q** for [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng) (GPL-3.0), which MADHOUSE downloads for games that need it
 - **ps4-payload-dev** for the [PS4 SDK](https://github.com/ps4-payload-dev/sdk), and **jocover**, **SiSTR0** and GoldHEN for the [afr plugin](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
 - **drakmor** for [ShadowMount+](https://github.com/drakmor/ShadowMountPlus) and [ampr_emu](https://github.com/drakmor/ampr_emu)
