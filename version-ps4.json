@@ -1,15 +1,11 @@
 {
- "version": "0.9.32",
- "sha256": "97c7a8aa62f2392f2a1620c984ea5deaf78d521b027670440b723b8831571156",
- "size": 6572288,
+ "version": "0.9.33",
+ "sha256": "c8db63b44718a22c77aba2799e2fba52521f469c6993e53a264e0265d5d796da",
+ "size": 6670592,
  "notes": [
-  "PS4 games on an extended storage drive show up.",
-  "MADHOUSE knows which game a mod is for: the inbox only shows what belongs to a game, and mods sent to the wrong game go to the right one.",
-  "Mods for 007 First Light and other Glacier games.",
-  "Mod menus that are one file, such as winmm.dll, are no longer refused.",
-  "Away from home uses four message services at once, so a blocked one doesn't matter.",
-  "Start with the console, through nexHEN. Switch it on in Settings.",
-  "Split screen for Unreal games, as an experiment. It has its own tab.",
-  "Tested on a PC only, not on a PS5 yet."
+  "MADDS4: use a DualShock 4 in PS5 games. Settings, then PS4 controllers.",
+  "It can start by itself with MADHOUSE. No game is patched.",
+  "Leave your DualSense on while it runs: if it switches off, it can blink blue until you restart the PS5.",
+  "Not tested on a console by us yet."
  ]
 }

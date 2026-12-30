@@ -9,6 +9,10 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.33 beta (December 30, 2026)
+
+- MADDS4: DualShock 4 and some other controllers in PS5 games, with start, stop and start by itself. Settings, PS4 controllers. Not tested on a console by us yet.
+
 ## 0.9.32 beta (December 30, 2026)
 
 Tested on a PC only, not on a PS5 yet.

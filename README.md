@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.32_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.33_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,13 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.32
+## What's new in 0.9.33
+
+- **MADDS4: use a DualShock 4 in PS5 games.** Open **Settings**, then **PS4 controllers**. Start it, press **Add a controller**, and hold Share and PS on the controller. It can start by itself with MADHOUSE. The PS5 sees the controller as a DualSense, so no game is patched. It's built on [AnyPad](https://codeberg.org/elmonomalva0/Any-Pad-ps5) by elmonomalva0.
+
+**Not tested on a console by us yet.** Others confirmed the same method with a DualShock 4 on firmware 10.01 and 14.23. Leave your DualSense on while it runs: if it switches off, it can stay blinking blue until you restart the PS5.
+
+## What was new in 0.9.32
 
 - **PS4 games on an extended storage drive show up.** The console keeps their details in another folder than for internal games, and MADHOUSE never looked there. If the details are missing altogether, it reads them from the game's own package.
 - **MADHOUSE knows which game a mod is for.** It reads that from the mod itself. Files waiting in the inbox or on USB only show at the game they belong to, and a mod sent to the wrong game goes to the right one.
@@ -221,6 +227,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **trumank** for [patternsleuth](https://github.com/trumank/patternsleuth) (MIT OR Apache-2.0), whose list of Unreal search patterns helped build the stand-in
 - **The Wine project** for the C++ library (`msvcp140` and its companions, from Wine 9.0, LGPL-2.1 or later, [source](https://gitlab.winehq.org/wine/wine/-/tree/wine-9.0/dlls)), built by [Kron4ek](https://github.com/Kron4ek/Wine-Builds)
 - **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, whose source showed how such mods are laid out, and whose exception code the plugin loader is built on
+- **elmonomalva0** for [AnyPad PS5](https://codeberg.org/elmonomalva0/Any-Pad-ps5) (GPL-3.0-or-later), which MADDS4 is built on, and **SAD-DAB** for confirming it on 14.23
 - **derx05** for the [007 First Light toolbox](https://github.com/derx05/gaming-007FirstLight-toolbox) and **glacier-modding** for RPKG-Tool, which document the format of Glacier's archives and lists
 - **Darkatek7** and contributors for [ProsperoSunshine](https://github.com/Darkatek7/ProsperoSunshine) (GPL-3.0). MADHOUSE uses its code to read the PS5's picture and sound and to add a controller
 - **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh) with the people behind ntfy.envs.net, ntfy.adminforge.de and ntfy.hostux.net, which passes the first two notes on when you're away

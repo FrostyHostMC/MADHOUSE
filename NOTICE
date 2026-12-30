@@ -27,3 +27,5 @@ Copyright (C) 2026 flashierpeak, GPL-3.0, https://github.com/flashierpeak/VIModL
 src/ue/pe/lib/cpplib.xz holds msvcp140.dll, msvcp140_1.dll, msvcp140_2.dll, msvcp140_codecvt_ids.dll and concrt140.dll from
 Wine 9.0, Copyright (C) the Wine project authors, LGPL-2.1 or later (licenses/LGPL-2.1.txt), unchanged except for removed debug
 symbols. Source: https://gitlab.winehq.org/wine/wine/-/tree/wine-9.0/dlls. They sit in files/lib of a game and can be replaced there.
+
+src/pads (MADDS4) is a changed version of AnyPad PS5 0.9.5-beta by elmonomalva0, GPL-3.0-or-later. The changes are listed in src/pads/README.md.

@@ -163,3 +163,12 @@ An experiment, for games built on Unreal Engine.
 3. Start the game and load a save. Player 2 joins once you're playing.
 
 The tab says what happened last time if player 2 didn't join.
+
+## Use a PS4 controller in PS5 games
+
+1. In the PS5's **Settings**, under **System**, **Power Saving**, set controllers to never turn off. Leave your DualSense on.
+2. In MADHOUSE, open **Settings**, then **PS4 controllers**, and press **Start**.
+3. Press **Add a controller**. On the DualShock 4, hold **Share** and the **PS** button until its light flashes quickly.
+4. When the PS5 asks who is using it, choose **Quick Play** or **Guest**, or yourself to play your own saves.
+
+Pair it again after each start. Stop PoorDS4 or AnyPad first, since only one can use the Bluetooth. If your DualSense stays blinking blue, restart the PS5.

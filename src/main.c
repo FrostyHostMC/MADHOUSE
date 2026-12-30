@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.32"
+#define MH_VERSION "0.9.33"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -511,7 +511,11 @@ static void w_state(int s) {
 #else
     1
 #endif
-    ); pthread_mutex_lock(&UL); sbf(&b, ",\"up\":{\"looked\":%d,\"stage\":%d,\"pct\":%.0f,\"size\":%.0f,\"v\":", UPD.looked, UPD.stage, up_pct(), UPD.size); sbj(&b, UPD.v); sbs(&b, ",\"notes\":"); sbj(&b, UPD.notes); sbs(&b, ",\"err\":"); sbj(&b, UPD.err); sbs(&b, "}"); pthread_mutex_unlock(&UL); { sbf(&b, ",\"nxa\":%d", nx_auto(-1)); sbf(&b, ",\"mu\":{\"run\":%d,\"at\":%d,\"of\":%d,\"last\":%.0f,\"auto\":%d,\"err\":", MU.run || MU.want, MU.at, MU.of, mu_last ? difftime(time(0), mu_last) : -1, isfile(AUTOUP)); sbj(&b, MU.err); sbs(&b, "}"); } sbs(&b, ",\"games\":[");
+    ); pthread_mutex_lock(&UL); sbf(&b, ",\"up\":{\"looked\":%d,\"stage\":%d,\"pct\":%.0f,\"size\":%.0f,\"v\":", UPD.looked, UPD.stage, up_pct(), UPD.size); sbj(&b, UPD.v); sbs(&b, ",\"notes\":"); sbj(&b, UPD.notes); sbs(&b, ",\"err\":"); sbj(&b, UPD.err); sbs(&b, "}"); pthread_mutex_unlock(&UL); { sbf(&b, ",\"nxa\":%d", nx_auto(-1));
+#ifdef MH_PS4
+  sbs(&b, ",\"ps4\":1");
+#endif
+  sbf(&b, ",\"mu\":{\"run\":%d,\"at\":%d,\"of\":%d,\"last\":%.0f,\"auto\":%d,\"err\":", MU.run || MU.want, MU.at, MU.of, mu_last ? difftime(time(0), mu_last) : -1, isfile(AUTOUP)); sbj(&b, MU.err); sbs(&b, "}"); } sbs(&b, ",\"games\":[");
   static game a[MAXG]; int n = NG; memcpy(a, GM, sizeof a);
   for (int i = 0; i < n; i++) { static struct { char id[16]; int gen, c, on, up; } sc[MAXG]; int c, on, nu; if (sc[i].gen == mod_gen && !strcmp(sc[i].id, a[i].id)) { c = sc[i].c; on = sc[i].on; nu = sc[i].up; } else { int gn = mod_gen; mod *ms; c = mods_of(a[i].id, &ms); on = nu = 0; for (int k = 0; k < c; k++) on += ms[k].on; free(ms); if (c) upd_count(a[i].id, &nu); strcpy(sc[i].id, a[i].id); sc[i].gen = gn; sc[i].c = c; sc[i].on = on; sc[i].up = nu; } sbs(&b, i ? ",{\"id\":" : "{\"id\":"); sbj(&b, a[i].id); sbs(&b, ",\"name\":"); sbj(&b, a[i].name); sbs(&b, ",\"engine\":"); sbj(&b, a[i].engine); sbs(&b, ",\"src\":"); sbj(&b, a[i].src); sbs(&b, ",\"ver\":"); sbj(&b, a[i].ver); sbf(&b, ",\"up\":%d,\"ps5\":%d,\"files\":%d,\"mods\":%d,\"on\":%d,\"t\":%ld}", nu, a[i].ps5, a[i].files, c, on, modded_at(a[i].id, c)); }
   pthread_mutex_unlock(&GL); sbs(&b, "]}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
@@ -640,6 +644,7 @@ static void part_link(int s);
 #include "sound.h"
 #ifndef MH_PS4
 #include "far.h"
+#include "pads.h"
 #endif
 #ifdef MH_PS4
 /* the same page, talking about the console it runs on */
@@ -660,6 +665,7 @@ static void *client(void *u) {
         size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; { size_t z = 0; uint8_t *own = in(t + 3, "shot.wav|spin.wav|open.wav") ? (t[strlen(t) - 4] = 0, snd_file(t + 3, &z)) : 0; if (own) { reply(s, 200, "audio/wav", own, z); free(own); goto out; } } if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
       else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip") || !strcmp(t, "/report.zip")) w_zip(s, t + 1); else if (!strcmp(t, "/game.map")) w_map(s, tid); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s);
 #ifndef MH_PS4
+      else if (!strcmp(t, "/pads")) { sb b2 = { 0 }; pd_json(&b2); reply(s, 200, "application/json", b2.s, b2.n); free(b2.s); }
       else if (!strcmp(t, "/far")) { sb b2 = { 0 }; far_json(&b2); reply(s, 200, "application/json", b2.s, b2.n); free(b2.s); }
 #endif
       else if (!known) text(s, 404, "no");
@@ -680,6 +686,7 @@ static void *client(void *u) {
     if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
 #ifndef MH_PS4
     if (!strcmp(t, "/auto")) { char v2[8], w2[200] = ""; qarg(q, "v", v2, sizeof v2); int bad = nx_boot(atoi(v2) > 0, w2, sizeof w2); done(bad, "%s", w2); text(s, 200, "ok"); goto out; }
+    if (!strcmp(t, "/pads")) { char a2[12], v2[24]; qarg(q, "do", a2, sizeof a2); qarg(q, "v", v2, sizeof v2); const char *no = pd_do(a2, v2); text(s, no ? 409 : 200, no ? no : "ok"); goto out; }
     if (!strcmp(t, "/far")) { char v2[8]; qarg(q, "v", v2, sizeof v2); int bad = far_set(v2); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/screen") || !strcmp(t, "/screenanswer") || !strcmp(t, "/screenend")) {   /* the console's picture on this device; the helper does it */
       char q2[400], id[40], a1[12], a2[12], a3[12]; qarg(q, "id", id, sizeof id); qarg(q, "h", a1, sizeof a1); qarg(q, "k", a2, sizeof a2); qarg(q, "p", a3, sizeof a3); if (strspn(id, "0123456789-") != strlen(id) || strspn(a3, "0123456789abcdefABCDEF") != strlen(a3) || want > 60000) { text(s, 400, "no"); goto out; }
@@ -771,6 +778,9 @@ int main(void) {
   nx_write(); if (any_wants()) part_save(); tile(); 
 #ifndef MH_PS4
   ts_gone(); far_go();
+#ifndef MH_PS4
+  pthread_create(&th, &at, pd_loop, 0);
+#endif
 #endif
 
 #endif
