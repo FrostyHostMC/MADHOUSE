@@ -1,9 +1,9 @@
 {
- "version": "0.9.35",
- "sha256": "aa7e063364c77290120ad02a908cf8a2ed2daa72b737b297220a8b1cb56ee058",
+ "version": "0.9.36",
+ "sha256": "4b9050fb84229ba56e06a0aff25cd47153a5060b5aa30d568f363aaa9ce42b31",
  "size": 6686976,
  "notes": [
-  "Fixed: a mod that couldn't be built showed its message while adding another mod",
-  "GitHub now lists mods by name, with what works and what doesn't"
+  "Lua mods can ask what kind of value a property holds",
+  "Fixes mods that stopped with a GetClass error"
  ]
 }

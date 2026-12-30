@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.35"
+#define MH_VERSION "0.9.36"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 

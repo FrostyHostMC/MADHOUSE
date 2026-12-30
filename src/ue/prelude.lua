@@ -509,6 +509,13 @@ local sp = { next = 0, made = 0, body = 0 }
 local function say(k, s) if sp[k] ~= s then sp[k] = s; mh.log("split screen: " .. s); if k ~= "s" then mh.notify("Split screen: " .. s) end end end
 local function alive(o) return o ~= nil and rawtype(o) ~= "number" and o.IsValid and o:IsValid() end
 local function try(f, ...) local ok, r = pcall(f, ...); if ok then return r end; return nil, r end
+-- what kind of property this is, the way UE4SS hands it out: an object with a name
+if __Property then local kinds, K = {}, {}; K.__index = K
+  function K:GetFName() self.f = self.f or FName(self.n); return self.f end; function K:GetName() return self.n end
+  function K:GetFullName() return "Class /Script/CoreUObject." .. self.n end; function K:IsValid() return true end; function K:type() return "FFieldClass" end
+  function __Property:GetClass() local n = self:GetType(); local k = kinds[n]; if not k then k = setmetatable({ n = n }, K); kinds[n] = k end; return k end
+  function __Property:GetFullName() return self:GetType() .. " " .. self:GetFName():ToString() end
+  __Property = nil end
 local function cls(o) local c = o:GetClass(); return alive(c) and c or nil end
 -- another character that is already there and shares its parent class with the first player's: a companion, a second hero
 local function other(p1)

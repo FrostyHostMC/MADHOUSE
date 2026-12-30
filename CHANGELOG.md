@@ -9,6 +9,10 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.36 beta (December 30, 2026)
+
+- Fixed: UE4SS Lua mods that call `Property:GetClass()` or `Property:GetFullName()` stopped with an error. Both now work as they do in UE4SS. Checked in the test engine, not yet on a console.
+
 ## 0.9.35 beta (December 30, 2026)
 
 - Fixed: when one mod couldn't be built, its message also came up while adding another mod.
