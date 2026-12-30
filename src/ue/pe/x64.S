@@ -302,4 +302,45 @@ pe_x_catch_back:
     add rsp, 40
     ret
 
-
+/* setjmp and longjmp the way Microsoft lays them out: rcx = where, rdx = frame / value */
+    .globl pe_x_setjmp, pe_x_longjmp
+pe_x_setjmp:
+    mov qword ptr [rcx], 0
+    mov [rcx + 8], rbx
+    lea rax, [rsp + 8]
+    mov [rcx + 16], rax
+    mov [rcx + 24], rbp
+    mov [rcx + 32], rsi
+    mov [rcx + 40], rdi
+    mov [rcx + 48], r12
+    mov [rcx + 56], r13
+    mov [rcx + 64], r14
+    mov [rcx + 72], r15
+    mov rax, [rsp]
+    mov [rcx + 80], rax
+    stmxcsr [rcx + 88]
+    fnstcw [rcx + 92]
+    .irp i, 6,7,8,9,10,11,12,13,14,15
+    movups [rcx + 96 + 16 * (\i - 6)], xmm\i
+    .endr
+    xor eax, eax
+    ret
+pe_x_longjmp:
+    mov eax, edx
+    test eax, eax
+    jnz 1f
+    inc eax
+1:  .irp i, 6,7,8,9,10,11,12,13,14,15
+    movups xmm\i, [rcx + 96 + 16 * (\i - 6)]
+    .endr
+    ldmxcsr [rcx + 88]
+    mov rbx, [rcx + 8]
+    mov rbp, [rcx + 24]
+    mov rsi, [rcx + 32]
+    mov rdi, [rcx + 40]
+    mov r12, [rcx + 48]
+    mov r13, [rcx + 56]
+    mov r14, [rcx + 64]
+    mov r15, [rcx + 72]
+    mov rsp, [rcx + 16]
+    jmp [rcx + 80]

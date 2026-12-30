@@ -12,7 +12,7 @@ typedef struct rec { u32 code, flags; struct rec *next; u64 at; u32 n, pad; u64 
 typedef struct { u64 pc, image; const pe_row *fn; u64 frame, target; ctx *c; void *handler; const void *data; void *hist; u32 scope, fill; } disp;
 typedef MS int (*hnd)(rec *, u64, ctx *, disp *);
 typedef struct { ctx at; int exact, state; rec r; } bridge;
-typedef struct land_ { int found, here; u64 frame, ip, catch_at, est; int state; void *back[5]; int theirs; u64 val; ctx *c; int exact; const bridge *via; struct land_ *out; const ctx *cur; int curx; } land_;
+typedef struct land_ { int found, here; u64 frame, ip, catch_at, est; int state; void *back[5]; int theirs; u64 val; ctx *c; int exact; const bridge *via; struct land_ *out; const ctx *cur; int curx; int ncont; u64 cont[2]; } land_;
 void pe_x_capture(void), pe_x_throw(void), pe_x_raise(void); extern const u8 pe_x_catch_back[]; void pe_x_resume(const ctx *) __attribute__((noreturn)); u64 pe_x_catch(u64 fn, u64 a, u64 b, const void *br);
 #define LD ((land_ *)pe_me()->landing)
 enum { UNW = 2, TGT = 0x20 }; static const u32 CPP = 0xE06D7363u;
@@ -39,7 +39,7 @@ static int walk(rec *r, const ctx *from, int exact, land_ *stop, bridge *done) {
 }
 static int finish(land_ *l, rec *r) {
   bridge b; memset(&b, 0, sizeof b); if (!walk(r, l->c, l->exact, l, &b)) return 0; b.state = l->state; b.r = *r; pe_me()->landing = l->out; pe_me()->nested--; u64 ip = l->ip;
-  if (l->theirs && r->code == 0x80000029u) ip = pe_x_catch(r->info[0], (u64)r, 0, &b); else if (l->catch_at) ip = pe_x_catch(l->catch_at, l->est, l->est, &b); *l->c = b.at; l->c->rip = ip; l->c->reg[0] = l->theirs ? l->val : r->code; return 1;
+  if (l->theirs && r->code == 0x80000029u) ip = pe_x_catch(r->info[0], (u64)r, 0, &b); else if (l->catch_at) { ip = pe_x_catch(l->catch_at, l->est, l->est, &b); if (l->ncont) ip = l->cont[l->ncont > 1 && ip ? 1 : 0]; }     /* the newer tables may keep where to go on, and the catch block answers which */ *l->c = b.at; l->c->rip = ip; l->c->reg[0] = l->theirs ? l->val : r->code; return 1;
 }
 static int dispatch(rec *r, ctx *c) {
   pe_thr *t = pe_me(); if (t->nested >= 3) return 0; land_ l; memset(&l, 0, sizeof l); l.c = c; l.exact = r->code != CPP; l.out = t->landing; t->nested++; t->landing = &l; if (__builtin_setjmp(l.back)) return 1;
@@ -70,8 +70,8 @@ static u32 num(const u8 **p) { static const u8 L[16] = { 1, 2, 1, 3, 1, 2, 1, 4,
 static s32 rel(const u8 **p) { s32 v; memcpy(&v, *p, 4); *p += 4; return v; }
 typedef struct { u8 h; u32 um, tm, ip, frame; } f4_;
 static f4_ head4(const u8 *p) { f4_ f = { *p++, 0, 0, 0, 0 }; if (f.h & 4) num(&p); if (f.h & 8) f.um = (u32)rel(&p); if (f.h & 16) f.tm = (u32)rel(&p); f.ip = (u32)rel(&p); if (f.h & 1) f.frame = num(&p); return f; }
-typedef struct { u32 adj, type, h; s32 obj; } c4; 
-static int catches4(const disp *d, u32 map, c4 *o, int cap) { const u8 *p = RV(u8, map); int n = (int)num(&p), k = 0; for (int i = 0; i < n; i++) { u8 h = *p++; c4 q = { 0, 0, 0, 0 }; if (h & 1) q.adj = num(&p); if (h & 2) q.type = (u32)rel(&p); if (h & 4) q.obj = (s32)num(&p); q.h = (u32)rel(&p); int cs = h >> 4 & 3; for (int j = 0; j < cs; j++) { if (h & 8) rel(&p); else num(&p); } if (k < cap) o[k++] = q; } return k; }
+typedef struct { u32 adj, type, h; s32 obj; int nc; u32 c[2]; } c4;
+static int catches4(const disp *d, u32 map, c4 *o, int cap) { const u8 *p = RV(u8, map); int n = (int)num(&p), k = 0; for (int i = 0; i < n; i++) { u8 h = *p++; c4 q = { 0, 0, 0, 0, 0, { 0 } }; if (h & 1) q.adj = num(&p); if (h & 2) q.type = (u32)rel(&p); if (h & 4) q.obj = (s32)num(&p); q.h = (u32)rel(&p); int cs = h >> 4 & 3; for (int j = 0; j < cs; j++) { u32 v = h & 8 ? (u32)rel(&p) : d->fn->begin + num(&p); if (j < 2) q.c[q.nc++] = v; } if (k < cap) o[k++] = q; } return k; }
 static MS int cxx4(rec *r, u64 frame, ctx *c, disp *d) {
   (void)c; if (r->code != CPP) return 1; f4_ f = head4(RV(u8, *(const u32 *)d->data)); int st = -1, floor = -1; u64 fr = frame; c4 cs[32]; struct { int lo, hi, ch; u32 map; } T[64]; int nt = 0; if (f.tm) { const u8 *p = RV(u8, f.tm); int n = (int)num(&p); for (int i = 0; i < n; i++) { int lo = (int)num(&p), hi = (int)num(&p), ch = (int)num(&p); u32 m = (u32)rel(&p); if (nt < 64) { T[nt].lo = lo; T[nt].hi = hi; T[nt].ch = ch; T[nt++].map = m; } } }
   if (f.h & 1) { fr = w64_(frame + f.frame); }                                /* a catch block: its own frame holds where the function's is */
@@ -79,7 +79,7 @@ static MS int cxx4(rec *r, u64 frame, ctx *c, disp *d) {
   if (LD->via) st = LD->via->state; else { u32 ipm = f.ip; if (f.h & 2) { const u8 *p = RV(u8, f.ip); u32 n = num(&p); ipm = 0; for (u32 i = 0; i < n; i++, p += 8) if (*(u32 *)p == d->fn->begin) ipm = *(u32 *)(p + 4); } if (ipm) { const u8 *p = RV(u8, ipm); u32 n = num(&p), at = d->fn->begin, pc = (u32)(d->pc - d->image); for (u32 i = 0; i < n; i++) { at += num(&p); int s = (int)num(&p) - 1; if (at > pc) break; st = s; } } }
   if (r->flags & UNW) { int to = r->flags & TGT ? LD->state : floor; if (f.um) { const u8 *p0 = RV(u8, f.um), *p = p0; int n = (int)num(&p); const u8 *at[256]; for (int i = 0; i < n && i < 256; i++) { at[i] = p; u32 v = num(&p), k = v & 3; if (k == 1 || k == 2) { rel(&p); num(&p); } else if (k == 3) rel(&p); }
       for (int s = st, g = 0; s > to && s >= 0 && s < n && s < 256 && g++ < 256;) { const u8 *q = at[s], *b = q; u32 v = num(&q), k = v & 3, nx = v >> 2; if (k == 3) { u32 h = (u32)rel(&q); ((MS void (*)(u64, u64))(d->image + h))(fr, fr); } else if (k) { u32 h = (u32)rel(&q), o = num(&q); u64 ob = fr + o; if (k == 2) ob = w64_(ob); ((MS void (*)(u64))(d->image + h))(ob); } int up = -1; const u8 *w = b - nx; for (int i = 0; i < s; i++) if (at[i] == w) up = i; s = up; } } return 1; }
-  for (int i = 0; i < nt; i++) { if (T[i].lo <= floor || st < T[i].lo || st > T[i].hi) continue; int n = catches4(d, T[i].map, cs, 32); for (int k = 0; k < n; k++) { u32 z = 0; if (!thrown_is(r, d, cs[k].type, &z)) continue; hand(r, cs[k].adj, cs[k].type, cs[k].obj, z, fr); land(frame, 0, d->image + cs[k].h, fr, T[i].lo - 1); return 1; } } return 1;
+  for (int i = 0; i < nt; i++) { if (T[i].lo <= floor || st < T[i].lo || st > T[i].hi) continue; int n = catches4(d, T[i].map, cs, 32); for (int k = 0; k < n; k++) { u32 z = 0; if (!thrown_is(r, d, cs[k].type, &z)) continue; hand(r, cs[k].adj, cs[k].type, cs[k].obj, z, fr); land(frame, 0, d->image + cs[k].h, fr, T[i].lo - 1); LD->ncont = cs[k].nc; for (int j = 0; j < 2; j++) LD->cont[j] = d->image + cs[k].c[j]; return 1; } } return 1;
 }
 /* what a plugin asked to be told first */
 static void *vec[16]; static int nvec; static MS void *add_vec(u32 first, void *f) { if (nvec == 16 || !f) return 0; int at = first ? 0 : nvec; for (int i = nvec; i > at; i--) vec[i] = vec[i - 1]; vec[at] = f; nvec++; return f; }

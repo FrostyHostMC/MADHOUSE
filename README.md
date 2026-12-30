@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.30_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.31_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,16 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.30
+## What's new in 0.9.31
+
+- **Many more Windows plugins can start.** Most `.dll` and `.asi` mods need Microsoft's C++ library next to them. MADHOUSE now brings one along by itself (Wine's open source version) when a plugin asks for it, and takes it away with the plugin.
+- **Over 200 more Windows functions**, for files, threads, windows, time and text.
+- **Fixed:** plugins made with newer versions of Visual Studio could crash after handling an error of their own.
+- **Fixed:** plugins that search through the whole game no longer stop at places that don't exist on PS5.
+
+**Tested on a PC only, not on a PS5 yet.** UE4SS mods written in C++ still don't run. UE4SS's own library now loads and starts in the test program, but it doesn't find its way around the game yet.
+
+## What was new in 0.9.30
 
 - **Blueprint mods work like the loader on PC does it.** Mods that come as a `LogicMods` folder are put into every level by MADHOUSE, with no extra loader. It also spots them without that folder, by what is inside the pak. The pak itself must be one the PS5 version can read.
 - **More of UE4SS for Lua mods.** Scripts can change maps (add, remove, clear), listen in on the game's own events, use the newer text types and change function flags. Checked against UE4SS's own list of functions.
@@ -195,6 +204,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 ## Credits
 
 - **trumank** for [patternsleuth](https://github.com/trumank/patternsleuth) (MIT OR Apache-2.0), whose list of Unreal search patterns helped build the stand-in
+- **The Wine project** for the C++ library (`msvcp140` and its companions, from Wine 9.0, LGPL-2.1 or later, [source](https://gitlab.winehq.org/wine/wine/-/tree/wine-9.0/dlls)), built by [Kron4ek](https://github.com/Kron4ek/Wine-Builds)
 - **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, whose source showed how such mods are laid out, and whose exception code the plugin loader is built on
 - **Darkatek7** and contributors for [ProsperoSunshine](https://github.com/Darkatek7/ProsperoSunshine) (GPL-3.0). MADHOUSE uses its code to read the PS5's picture and sound and to add a controller
 - **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh), which passes the first two notes on when you're away

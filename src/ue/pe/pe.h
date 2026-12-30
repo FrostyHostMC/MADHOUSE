@@ -9,13 +9,13 @@ extern "C" {
 #define MS __attribute__((ms_abi))
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64; typedef int32_t s32; typedef int64_t s64;
 typedef struct { u32 begin, end, info; } pe_row;
-typedef struct { char name[96]; u8 *base; u32 size, entry; const pe_row *fn; u32 nfn; const u8 *tlsd; u64 tlsn, tlsz; u32 *tlsi; void *const *tlscb; u32 ex, exn; int slot, up; u64 guard; } pe_img;
+typedef struct { char name[96]; u8 *base; u32 size, entry; const pe_row *fn; u32 nfn; const u8 *tlsd; u64 tlsn, tlsz; u32 *tlsi; void *const *tlscb; u32 ex, exn; int slot, up, ord, tried; u64 guard; } pe_img;
 #define PE_IMGS 48
 #define PE_SLOTS 128
 typedef struct pe_thr { u64 seh, hi, lo, sub, fiber, user, self, env, pid, tid, rpc; void *tls; void *peb; u8 rest[0x1a00 - 0x68]; void *mod[PE_IMGS]; void *slot[PE_SLOTS], *fls[PE_SLOTS]; u32 id, err, code; int own, depth, nested, done; void *landing; void *obj, *cmp; int asking; void *back[8]; } pe_thr;   /* starts with what Windows keeps at gs: */
 extern pe_img pe_imgs[PE_IMGS]; extern int pe_nimg;
 const pe_img *pe_at(u64 a); pe_thr *pe_me(void); void pe_leave(void);
-void *pe_export(const pe_img *m, const char *name, u32 ord); pe_img *pe_load(const char *path); const pe_img *pe_named(const char *name);
+void *pe_export(const pe_img *m, const char *name, u32 ord); pe_img *pe_load(const char *path); int pe_attach_from(int n0); const pe_img *pe_named(const char *name);
 void *pe_win(const char *dll, const char *name, u32 ord);       /* a Windows function by name; never 0 */
 void *pe_win_has(const char *name);
 void *pe_missing(const char *dll, const char *name);
@@ -25,6 +25,7 @@ typedef struct { u8 *base; u32 size; u64 pref; int on; } pe_ghost; extern pe_gho
 int pe_unlock(u64 a, u64 n, int write), pe_commit(void); void *pe_mem(u64 want, u64 n, int exec); int pe_memfree(u64 a); int pe_memq(u64 a, u64 *b, u64 *n, u64 *ab, u32 *prot);
 void *pe_to_mod(u64 fn, unsigned sig);
 /* a stand-in for an Unreal game's PC program (unreal.c) */
+#define PU_IMP 0x88000u      /* where the stand-in says what it takes from Windows */
 int pu_isobj(u64 p); int pu_start(u8 *game, u8 **map, size_t *n), pu_on(void), pu_code(u32 rva, void *to, u32 n); u64 pu_var(u32 a), pu_guess(u32 a, u32 base, int disp, int size, int indexed), pu_call(u32 a, u64 c, u64 d, int *own);
 /* start: loads every plugin under dir. 0 when at least one runs */
 int pe_start(u8 *game, size_t gamen, const char *dir);

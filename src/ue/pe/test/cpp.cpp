@@ -1,0 +1,7 @@
+// needs Microsoft's C++ library beside it: a text stream, a lock, an error text, and RTTI
+extern "C" { __declspec(dllimport) void OutputDebugStringA(const char*); __declspec(dllimport) int _Mtx_init_in_situ(void*,int); __declspec(dllimport) int _Mtx_lock(void*); __declspec(dllimport) int _Mtx_unlock(void*); __declspec(dllimport) unsigned _Thrd_id(); __declspec(dllimport) long long _Xtime_get_ticks(); int _fltused=0; void*__RTDynamicCast(void*,long,void*,void*,int); }
+namespace std { template<class T> struct char_traits; template<class T,class R> class __declspec(dllimport) basic_ostream { public: basic_ostream&operator<<(int); basic_ostream&operator<<(double); basic_ostream&put(T); basic_ostream&flush(); }; extern __declspec(dllimport) basic_ostream<char,char_traits<char>> cout; __declspec(dllimport) const char*_Syserror_map(int); class type_info{ public: virtual ~type_info(); }; }
+struct A{ virtual int f(){return 1;} int a=5; }; struct B{ virtual int g(){return 2;} int b=6; }; struct C:A,B{ int g() override{return 7;} };
+void operator delete(void*,unsigned long long) noexcept{}
+static C c; static B*volatile pb=&c;
+extern "C" int DllMain(void*,unsigned r,void*){ if(r!=1)return 1; alignas(16) char m[96]; OutputDebugStringA("cpp: start"); _Mtx_init_in_situ(m,1); int l=_Mtx_lock(m); _Mtx_unlock(m); (std::cout<<1234).put(' '); (std::cout<<2.5).put('\n').flush(); OutputDebugStringA(std::_Syserror_map(2)); A*a=dynamic_cast<A*>((B*)pb); OutputDebugStringA(l==0&&_Thrd_id()&&_Xtime_get_ticks()>0&&a&&a->a==5?"cpp: PASS":"cpp: FAIL"); return 1; }

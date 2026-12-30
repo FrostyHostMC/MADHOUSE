@@ -1,9 +1,9 @@
 {
- "version": "0.9.30",
- "sha256": "85547a50815399c2bf48b8e64e9643fe82cad03abb9e828623baf0db61267801",
- "size": 6293728,
+ "version": "0.9.31",
+ "sha256": "3103b1b6709fbc3099a56a53860dfcb49d413a37f86c704a268954d93f685e20",
+ "size": 6506720,
  "notes": [
-  "Blueprint mods (LogicMods) start in every level",
-  "More UE4SS functions for Lua mods, games found in more folders and drives"
+  "Many more Windows plugins can start: the C++ library they need comes along",
+  "Over 200 more Windows functions, and fixes for plugins that crashed"
  ]
 }

@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.30"
+#define MH_VERSION "0.9.31"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -139,7 +139,7 @@ static void replan_all(void) {                    /* a new version judges the mo
   for (int i = 0; i < NG; i++) { game g; char id[16]; snprintf(id, sizeof id, "%s", GM[i].id); if (!getgame(id, &g)) continue; mod *ms; int n = mods_of(id, &ms); for (int k = 0; k < n; k++) if (!replan(&g, &ms[k])) mod_save(id, &ms[k]); free(ms); } spit(HOME "/planned", PLANV, strlen(PLANV));
 }
 static size_t ue_elf_size(void) { return ue_elf_len; }
-static size_t gta4_dll_size(void) { return gta4_dll_len; }
+static size_t gta4_dll_size(void) { return gta4_dll_len; } static size_t cpplib_size(void) { return cpplib_len; }
 static uint8_t *unxz(const uint8_t *d, size_t n, size_t *on) { uint64_t lim = 64 << 20; size_t in = 0, out = 0, cap = 2 << 20; uint8_t *o = malloc(cap); if (!o || lzma_stream_buffer_decode(&lim, 0, 0, d, &in, n, o, &out, cap) != LZMA_OK) { free(o); return 0; } *on = out; return o; }
 /* ---------------- mods switch themselves off after a restart, or when MADHOUSE or the game is deleted ---------------- */
 #define BOOTF UEDIR "/boot"

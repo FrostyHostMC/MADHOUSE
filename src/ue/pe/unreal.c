@@ -76,6 +76,7 @@ static void make(void) {
   for (u32 i = 0; i < sizeof PT / sizeof *PT; i++) { u32 at = 0x1000 + i * 0x100; const char *p = PT[i].p; if (*p == '@') p++; while (*p) { if (*p == ' ') { p++; continue; } if (*p == '|') { s32 r = (s32)DA[PT[i].t] - (s32)(at + 4); memcpy(U.img + at, &r, 4); at += 4; p++; continue; }
       if (*p == '?') { int k = 0; const char *q = p; while (k < 4 && q[0] == '?') { k++; q += 2; while (*q == ' ') q++; } if (k == 4) { s32 r = (s32)DA[T_ONE] - (s32)(at + 4); if (U.img[at - 1] == 0xE8) r = (s32)DA[T_ANY] - (s32)(at + 4); memcpy(U.img + at, &r, 4); at += 4; } else at += k; p = q; continue; } U.img[at++] = (u8)strtol(p, 0, 16); p += 2; } }
   for (int t = T_PE; t <= T_ANY; t++) U.img[DA[t]] = 0xC3;
+  { static const char *F[] = { "GetProcAddress", "LoadLibraryW", "VirtualProtect", "QueryPerformanceCounter" }; u32 *d = (u32 *)(U.img + PU_IMP), nm = PU_IMP + 0x100, th = PU_IMP + 0x200, ia = PU_IMP + 0x300, s = PU_IMP + 0x400; d[0] = th; d[3] = nm; d[4] = ia; strcpy((char *)U.img + nm, "KERNEL32.dll"); for (u32 i = 0; i < 4; i++) { u64 v = s; strcpy((char *)U.img + s + 2, F[i]); s += 64; memcpy(U.img + th + i * 8, &v, 8); memcpy(U.img + ia + i * 8, &v, 8); } }     /* every program takes something from Windows, and some plugins read what */
 }
 /* 0: this is an Unreal game and the stand-in is ready; o gets the head and parts of a map without functions */
 int pu_start(u8 *game, u8 **map, size_t *n) {

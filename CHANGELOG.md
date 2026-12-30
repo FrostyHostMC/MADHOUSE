@@ -9,6 +9,13 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.31 beta (December 30, 2026)
+
+- Windows plugins get the C++ library they need by themselves. Tested on a PC only, not on a PS5 yet.
+- Over 200 more Windows functions for plugins.
+- Fixed error handling in plugins made with newer Visual Studio versions.
+- Fixed plugins stopping while they search the whole game.
+
 ## 0.9.30 beta (December 30, 2026)
 
 - Blueprint mods (`LogicMods`) are started in every level, without another loader. Tested on a PC only, not on a PS5 yet.
