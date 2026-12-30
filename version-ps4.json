@@ -1,9 +1,9 @@
 {
- "version": "0.9.27",
- "sha256": "4d4cc4e9b9b933aeada0a99775f8220a5cf1a8b6083158478bfcf1b553626ae3",
+ "version": "0.9.28",
+ "sha256": "499a77c2531d68ae0bbd20c300bed6ccf2c5667f5e0c431a23383616b40178f1",
  "size": 6228192,
  "notes": [
-  "Windows plugins in Unreal games no longer need the PC game's .exe. New, tested on a PC only, so save first.",
-  "Mods that are one file named like a Windows library (winmm.dll and so on) go in as mods now."
+  "Newer Unreal games (up to 5.6) are recognised now, for script mods, graphics settings and Windows plugins.",
+  "Class functions in Unreal games are matched by a better rule, checked against a real PS5 game's program."
  ]
 }

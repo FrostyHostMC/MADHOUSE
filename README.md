@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.27_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.28_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,12 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.27
+## What's new in 0.9.28
+
+- **Newer Unreal games are recognised**, up to Unreal 5.6. Their code reaches the engine's object list in another way, and MADHOUSE knows both now. This is for script mods, graphics settings and Windows plugins. Checked against the program of a real Unreal 5.6 game for PS5, not in the running game yet.
+- **Class functions are matched by a better rule.** On that game it is right for all 5,099 object classes.
+
+## What was new in 0.9.27
 
 - **No PC `.exe` needed for Unreal games.** MADHOUSE gives Windows plugins a stand-in for the PC program, made from the engine inside your PS5 game: the object list, the names, the world, the engine object and the function every event goes through. Plugins that search for those find them. Plugins with fixed addresses are recognised by how they use them.
 - **Mods that are one file named like a Windows library** (`winmm.dll`, `version.dll` and so on) go in as mods. Earlier versions took them for loaders and left them out.

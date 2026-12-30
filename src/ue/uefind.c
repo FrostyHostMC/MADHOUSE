@@ -59,6 +59,19 @@ static int fo_of(const seg*l,int n,uint64_t va,uint64_t*o){
   for(int i=0;i<n;i++)if(va>=l[i].va&&va<l[i].va+l[i].fs){*o=l[i].fo+va-l[i].va;return 1;}
   return 0;
 }
+/* lea r,[list]; cmp index,[r+0x24]; p=[r+0x10]; item=p[index>>16]+(index&0xFFFF)*size */
+static int list_by_ref(const uint8_t *p,int *st){
+  int r=((p[2]>>3)&7)|(p[0]&4?8:0),num=0,obj=0,mul=0,sh=0,pick=0,s16=0;
+  for(int k=7;k<52;k++){const uint8_t*w=p+k; int x=w[0]>=0x40&&w[0]<0x50?w[0]:0; const uint8_t*q=x?w+1:w; int b=((q[1]&7)|(x&1?8:0)),d8=(q[1]&0xC0)==0x40&&(q[1]&7)!=4;
+    int sib=(q[1]&0xC7)==0x44&&(q[2]&0x3F)==0x24&&(x&1)&&r==12; if(sib){b=12;d8=1;} int8_t d=(int8_t)q[sib?3:2];
+    if(!num&&(q[0]==0x3B||q[0]==0x39)&&d8&&b==r&&d==0x24)num=1;
+    if(!obj&&(x&8)&&q[0]==0x8B&&d8&&b==r&&d==0x10)obj=1;
+    if(!mul&&(x&8)&&q[0]==0x8D&&(q[1]&7)==4&&q[1]<0xC0&&(q[2]&7)==((q[2]>>3)&7)&&(x&1)==((x>>1)&1)){int c=q[2]>>6;if(c==1)mul=3;else if(c==2)mul=5;}
+    if(q[0]==0xC1&&(q[1]&0xF8)==0xE0&&q[2]<8&&!sh)sh=q[2];
+    if(q[0]==0xC1&&((q[1]&0xF8)==0xE8||(q[1]&0xF8)==0xF8)&&q[2]==16)s16=1;
+    if((x&8)&&(q[0]==3||q[0]==0x8B)&&(q[1]&0xC7)==4&&(q[2]>>6)==3)pick=1; }
+  if(!num||!obj||!pick||!s16||!sh)return 0; *st=(mul?mul:1)<<sh; return *st>=16&&*st<=48;
+}
 #define FAIL(...) do{snprintf(err,errn,__VA_ARGS__);goto done;}while(0)
 int ue_find(const char *path,ue_profile *o,char *err,int errn){
   int fd=open(path,O_RDONLY),rc=-1; uint8_t *text=0,*dyn=0,*rel=0; uint64_t *ptr=0; votes A={0},N={0},F={0},P={0};
@@ -110,6 +123,8 @@ int ue_find(const char *path,ue_profile *o,char *err,int errn){
           if(!st&&(w[0]&0xF8)==0x48&&w[1]==0x8D&&(w[2]&7)==4&&w[2]<0xC0){int b=w[3]&7,x=(w[3]>>3)&7,sc=w[3]>>6; if(b==x){ if(sc==2)st=20; else if(sc==1)st=24; }}
           if(!st&&(w[0]&0xF8)==0x48&&w[1]==0xC1&&(w[2]&0xF8)==0xE0&&w[3]==5)st=32; }
         if(hit&&st) vote(&A,g<<8|st);
+      } else if(p[1]==0x8D&&g>=wlo&&g+0x40<whi&&!(g&7)&&list_by_ref(p,&(int){0})){   /* newer engines keep the whole list object's address and read count and list from it */
+        int st=0; if(list_by_ref(p,&st)) vote(&A,(g+0x10)<<8|st);
       } else if(p[1]==0x8D&&g>=wlo&&g<whi&&i>=16){      /* block=pool[id>>16]; then a 16-bit header */
         const uint8_t*w=p-16; int d=0,sh=0,z=0;
         for(int k=0;k<60;k++){

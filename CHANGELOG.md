@@ -9,6 +9,14 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.28 beta (December 30, 2026)
+
+**Fixed**
+- Unreal 5.6 games were taken for games without Unreal, so script mods, graphics settings and Windows plugins stayed off in them.
+- The two console entries for a class's destructor were only recognised when one calls the other. Most are copies of each other with one more call, and those are recognised now: 5,099 of 5,099 in a real game, with 3 of 3,376 other neighbours mistaken for one.
+
+Checked on a PC against a real game's program. Not tested on a PS5 yet.
+
 ## 0.9.27 beta (December 30, 2026)
 
 **Added**
