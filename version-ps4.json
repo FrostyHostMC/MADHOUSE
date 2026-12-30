@@ -1,0 +1,10 @@
+{
+ "version": "0.9.21",
+ "sha256": "37acd5d9e2e3ebd387313a369e61cc0dcf88f5ac6d73127e69fe2ae162453c0e",
+ "size": 4638464,
+ "notes": [
+  "Games that need another file loader for mods get it by themselves",
+  "PS4 games are listed, and there is a first PS4 version",
+  "A frame rate counter in the game, new ways to play sounds, clearer labels"
+ ]
+}

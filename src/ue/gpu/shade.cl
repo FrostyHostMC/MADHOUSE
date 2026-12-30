@@ -89,7 +89,19 @@ INL f3 around(K const fx_cb*c,int x,int y,f3 o){
     return MUL(s,1.f/z); }
   return o;
 }
+/* the frame counter: 5x7 letters, two halves of 20 and 15 dots. 1-10 are the digits, 11 F, 12 P, 13 S, 0 a gap */
+INL unsigned glyph(unsigned k,int lo){
+#define GL(n,a,b) if(k==n)return lo?b:a;
+  GL(1,0x74675,0x662e) GL(2,0x23084,0x108e) GL(3,0x74422,0x111f) GL(4,0xf8882,0x62e) GL(5,0x11952,0x7c42) GL(6,0xfc3c1,0x62e) GL(7,0x3221e,0x462e) GL(8,0xf8444,0x2108) GL(9,0x7462e,0x462e) GL(10,0x7462f,0x44c) GL(11,0xfc21e,0x4210) GL(12,0xf463e,0x4210) GL(13,0x7c20e,0x43e)
+#undef GL
+  return 0; }
+INL int dot(unsigned k,int x,int y){ if(x<0||x>4||y<0||y>6)return 0; return y<4?(int)(glyph(k,0)>>(19-y*5-x)&1u):(int)(glyph(k,1)>>(14-(y-4)*5-x)&1u); }
+INL f3 shade3_(K const fx_cb*c,unsigned px,unsigned py,f3 in);
 INL f3 shade3(K const fx_cb*c,unsigned px,unsigned py,f3 in){
+  f3 o=shade3_(c,px,py,in); if(!c->hud)return o; int s=(int)c->hs,x=(int)px-(int)c->hx,y=(int)py-(int)c->hy; if(x<-s||y<-s||x>=37*s||y>=9*s)return o; int X=(x+s)/s-1,Y=(y+s)/s-1,w=0,e=0;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ int a=X+i,q=a<0?-1:a/6; if(q<0||q>5)continue; int d=dot(c->hud>>(20-q*4)&15u,a-q*6,Y+j); if(!i&&!j)w=d; e|=d; }
+  float t=(c->flags&FXF_HDR)?.6f:1.f; return w?LERP(o,F3(t,t,t),.72f):e?MUL(o,.5f):o; }   /* see-through white with a soft dark edge */
+INL f3 shade3_(K const fx_cb*c,unsigned px,unsigned py,f3 in){
   if(c->op){ f3 a=around(c,(int)px,(int)py,in); in=c->op>=LO_SBH?a:LERP(in,a,c->mix); }
   if(!c->n)return in;
   f3 col=in; float sc=1.f; float u=((float)px+.5f)*c->iw,v=((float)py+.5f)*c->ih; int hdr=(c->flags&FXF_HDR)!=0;

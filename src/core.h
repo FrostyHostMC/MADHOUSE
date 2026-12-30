@@ -9,6 +9,13 @@
 #endif
 #define HOME ROOTFS "/data/madhouse"
 #define HB ROOTFS "/data/homebrew"
+/* where a game's changed files go: ShadowMount+ lays this folder over a game on PS5, GoldHEN's own redirector does on PS4 */
+#ifdef MH_PS4
+#define GH ROOTFS "/data/GoldHEN"
+#define LAY GH "/AFR"
+#else
+#define LAY HB "/backports"
+#endif
 #define SMP_PORT 10101
 #define MAXG 512
 
@@ -59,8 +66,10 @@ static int ps5_game(const game *g) {
   char p[P]; if (!is_game(g->id) || !g->ps5 || strncmp(g->id, "PPSA", 4)) return 0; const char *d[2] = { g->tree, g->path };
   for (int i = 0; i < 2; i++) { if (!*d[i]) continue; if (ps4_exe(d[i])) return 0; if (snprintf(p, sizeof p, "%s/sce_sys/param.sfo", d[i]) < (int)sizeof p && isfile(p)) return 0; } return 1;
 }
-static void add_game(game *arr, int *n, const game *g) {
-  if (!ps5_game(g)) return;
+/* PS4 games run on both consoles. Their numbers start with the maker's region; homebrew and system apps use others */
+static int ps4_game(const game *g) { static const char *R[] = { "CUSA", "PLAS", "PLJS", "PLJM", "PCJS", "PCAS", "PCCS", 0 }; for (int i = 0; R[i]; i++) if (!strncmp(g->id, R[i], 4)) return okid(g->id); return 0; }
+static void add_game(game *arr, int *n, const game *g0) {
+  game g_ = *g0, *g = &g_; if (ps4_game(g)) g->ps5 = 0; else if (!ps5_game(g)) return;
   for (int i = 0; i < *n; i++) if (!strcmp(arr[i].id, g->id)) { if (!arr[i].path[0]) { snprintf(arr[i].path, P, "%s", g->path); strcpy(arr[i].src, g->src); } return; }
   if (*n < MAXG) arr[(*n)++] = *g;
 }
@@ -378,13 +387,13 @@ static void judge(item *it, const char *root, gmap *m, int gi, const game *g) { 
   if (gi < 0 && !memcmp(s, "BTDX", 4)) { for (int i = 0; i < m->n; i++) if (!memcmp(m->e[i].sig, "BTDX", 4)) { if (!memcmp(s + 8, "DX10", 4) && !memcmp(m->e[i].sig + 8, "GNMF", 4)) o = m->e[i].sig; else if (!o) o = m->e[i].sig; } }
   if (gi < 0 && (!memcmp(s, "UPAK", 4) || !memcmp(s, "UTOC", 4))) for (int i = 0; i < m->n && !o; i++) if (!memcmp(m->e[i].sig, s, 4)) o = m->e[i].sig;
   if (!memcmp(s, "UPAK", 4) || !memcmp(s, "UTOC", 4)) {
-    it->st = TRY; it->why = "Unreal mod: made for PC, may or may not load";
+    it->st = TRY; it->why = "Unreal mod. Nothing in it is known to clash with the PS5";
     if (o && !memcmp(o, s, 4) && o[4] < s[4]) { it->st = NO; it->why = "Built for a newer version of the game's engine"; return; }
     if (s[5]) { it->st = NO; it->why = "This mod's pak is encrypted for PC"; return; }
     if (!memcmp(s, "UPAK", 4)) { int h = pak_has(full, "ShaderArchive", ".ubulk"); if (h == 1) it->why = "Has PC shaders inside, may show wrong materials"; else if (h == 2) it->why = "Has PC textures or models inside, may look scrambled"; }
     if (gi >= 0 && it->size > (200 << 20)) { it->st = NO; it->why = "Replaces a whole PC game file, that would break the game"; } return;
   }
-  if (!strcasecmp(x, ".ucas")) { it->st = TRY; it->why = "Unreal mod: made for PC, may or may not load"; return; }
+  if (!strcasecmp(x, ".ucas")) { it->st = TRY; it->why = "Belongs to the Unreal mod beside it"; return; }
   if (o && !memcmp(o, "RSC7", 4) && !memcmp(s, "RSC7", 4)) { it->st = memcmp(o + 4, s + 4, 4) ? NO : TRY; it->why = it->st == NO ? "The console's version of this file is built differently" : "Same kind of file as the console's, but made for PC"; return; }
   { uint8_t s2[16]; memcpy(s2, s, 16); int ak = arc_kind(s2, it->src); if (ak && ak != A_BSA && ak != A_BA2 && !(gi >= 0 && it->size > (200 << 20))) { it->st = TRY; it->why = gi >= 0 ? "Replaces one of the game's archives with one made for PC" : "A new archive, made for PC"; return; } }
   if (!memcmp(s, "MZ", 2)) { it->st = NO; it->why = "Windows program code"; return; }
@@ -469,9 +478,9 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
     if (g->ps5) { int pk = pic_kind(p, root, it, unreal); if (pk) { it->conv = -1; if (pk == 5) { it->st = SKIP; it->why = "Part of ReShade for Windows; MADHOUSE draws the effects itself"; continue; } if (pk < 0) { it->st = NO; continue; } it->scr = pk; it->dst = strdup(pk == 3 ? "files/preset-mod.ini" : "files/cvars.txt"); it->st = TRY; continue; } }
     if (unreal) { char sd[P]; int sk = scr_kind(p, it->src, md->name, sd, sizeof sd);
       if (sk == 2) { it->st = SKIP; it->why = "Part of UE4SS; MADHOUSE has its own script engine"; it->conv = -1; continue; }
-      if (sk == 1) { it->conv = -1; if (in(ext(l), PCCODE)) { it->st = NO; it->why = "Windows program code"; continue; } it->scr = 1; it->dst = strdup(sd); it->st = TRY; it->why = "Script, runs in MADHOUSE's own engine"; continue; } }
+      if (sk == 1) { it->conv = -1; if (in(ext(l), PCCODE)) { it->st = NO; it->why = "Windows program code"; continue; } it->scr = 1; it->dst = strdup(sd); it->st = OK; it->why = "Script, runs in MADHOUSE's own engine"; continue; } }
     if (g->ps5) { char sd[P]; int ck = x4 ? x4_kind(p, root, m, it, l, md->name, sd, sizeof sd) : cs_kind(p, root, it, l, unity, sd, sizeof sd); if (ck) { it->conv = -1; if (ck == 2) { it->st = SKIP; continue; } if (ck == 3) { it->st = NO; continue; } char lb[300]; snprintf(lb, sizeof lb, "%s", base(l)); int standin = x4 && ff_asi(lb) >= 0; if (it->size > (8 << 20) && !standin) { it->st = NO; it->why = "Too big to go into a running game (the limit is 8 MB)"; continue; }
-        it->scr = 6; it->dst = strdup(sd); it->st = TRY; if (!x4) it->why = strcmp(ext(l), ".dll") ? "Belongs to a C# script" : "C# script, runs in MADHOUSE's own engine"; continue; } }
+        it->scr = 6; it->dst = strdup(sd); it->st = OK; if (!x4) it->why = strcmp(ext(l), ".dll") ? "Belongs to a C# script" : "C# script, runs in MADHOUSE's own engine"; continue; } }
     if (strstr(l, "binaries/win64/") || strstr(l, "binaries/wingdk/")) { it->why = "Belongs to the Windows version of the game"; it->conv = -1; continue; }
     if (in(ext(l), PCCODE)) { it->why = "Windows program code"; continue; }
     int best = 0, tie = 0, bi = -1;
@@ -636,8 +645,8 @@ static void orphans(void) {
   DIR *d = opendir(HOME "/active"); struct dirent *e; char p[P], o[P];
   while (d && (e = readdir(d))) if (okid(e->d_name)) { snprintf(o, sizeof o, LAYERS "/%s", e->d_name); own_file(e->d_name, p); if (!isfile(o)) { size_t n; char *t = slurp(p, 8192, &n); if (t) { mkdirs(LAYERS); spit(o, t, n); free(t); } } } if (d) closedir(d);
   d = opendir(LAYERS); while (d && (e = readdir(d))) if (okid(e->d_name)) { own_file(e->d_name, p); if (isfile(p)) continue; snprintf(o, sizeof o, LAYERS "/%s", e->d_name); char *t = slurp(o, 8192, 0); if (t && !layer_undo(t)) { unlink(o); printf("madhouse: took a leftover layer off %s\n", e->d_name); } free(t); } if (d) { closedir(d); rmdir(LAYERS); }
-  d = opendir(HB "/backports"); while (d && (e = readdir(d))) if (okid(e->d_name)) { own_file(e->d_name, p); if (isfile(p)) continue; int n[2] = { 0, 0 }; snprintf(p, sizeof p, HB "/backports/%s", e->d_name); if (!isdir(p)) continue; walk(p, "", 0, ours_cb, n);   /* from versions before this one: set aside, never deleted */
-      if (n[0] && !n[1]) { snprintf(o, sizeof o, HB "/backports/off-leftover-%s", e->d_name); if (!isdir(o) && !rename(p, o)) printf("madhouse: set a leftover layer of %s aside\n", e->d_name); } } if (d) closedir(d);
+  d = opendir(LAY ""); while (d && (e = readdir(d))) if (okid(e->d_name)) { own_file(e->d_name, p); if (isfile(p)) continue; int n[2] = { 0, 0 }; snprintf(p, sizeof p, LAY "/%s", e->d_name); if (!isdir(p)) continue; walk(p, "", 0, ours_cb, n);   /* from versions before this one: set aside, never deleted */
+      if (n[0] && !n[1]) { snprintf(o, sizeof o, LAY "/off-leftover-%s", e->d_name); if (!isdir(o) && !rename(p, o)) printf("madhouse: set a leftover layer of %s aside\n", e->d_name); } } if (d) closedir(d);
 }
 static int find_backport(const char *dir, const char *tid, char *o) {   /* "PPSA12345" or "PPSA12345 Game Name" */
   snprintf(o, P, "%s/%s", dir, tid); if (isdir(o)) return 1; DIR *d = opendir(dir); struct dirent *e; int r = 0; if (!d) return 0;
@@ -646,10 +655,10 @@ static int find_backport(const char *dir, const char *tid, char *o) {   /* "PPSA
 typedef struct { const char *root; const char *out; double total, now; int err; int skip; } cpc;
 static int put(const char *src, const char *dst) { if (mkparent(dst)) return -1; unlink(dst); return link(src, dst) && copyfile(src, dst) ? -1 : 0; }
 static int base_cb(const char *full, const char *rel, off_t size, void *u) { (void)size; cpc *c = u; char d[P]; if (snprintf(d, sizeof d, "%s/%s", c->out, rel) >= (int)sizeof d || put(full, d)) c->err = 1; return c->err; }
-static int cnt_cb(const char *f, const char *r, off_t s, void *u) { (void)f; (void)r; (void)s; ++*(int *)u; return 0; }
+__attribute__((unused)) static int cnt_cb(const char *f, const char *r, off_t s, void *u) { (void)f; (void)r; (void)s; ++*(int *)u; return 0; }
 /* The PS5's own fast loader (libSceAmpr) can't read files that lie over a game: the game stops with APR_FATAL_ERROR_ASYNC. An
- * open source stand-in for it can (drakmor/ampr_emu, quer3q/ampr-emu-ng). MADHOUSE doesn't come with it: when the game has none
- * of its own, a copy the player has is used. Some ShadowMount+ versions take only the layer's fakelib, so the game's own
+ * open source stand-in for it can (drakmor/ampr_emu, quer3q/ampr-emu-ng). MADHOUSE fetches it when a game needs it and has none
+ * of its own; a copy the player added goes first. Some ShadowMount+ versions take only the layer's fakelib, so the game's own
  * go along. 0: fine, 1: none found, 2: the game's own libraries are needed first */
 #define APR_LIB "libSceAmpr.sprx"
 static int apr_ok(const char *f) { uint8_t h[4] = { 0 }; struct stat st; int d = open(f, O_RDONLY); if (d < 0) return 0; int ok = read(d, h, 4) == 4 && !fstat(d, &st) && st.st_size > 20000 && (rd32(h) == 0x1D3D154F || rd32(h) == 0xEEF51454); close(d); return ok; }
@@ -657,9 +666,34 @@ static int apr_find(char *o) {
   static const char *D[] = { HOME, ROOTFS "/data/shadowmount/emus", ROOTFS "/data/shadowmount/fakelib", ROOTFS "/data/krakenmount/ampr", 0 };
   for (int i = 0; D[i]; i++) { snprintf(o, P, "%s/" APR_LIB, D[i]); if (apr_ok(o)) return 1; } return 0;
 }
+/* The one MADHOUSE fetches, from the people who make it (GPL-3.0). The checksum is fixed, so nothing else can take its place */
+#define APR_URL "https://github.com/quer3q/ampr-emu-ng/releases/download/v0.5.4/" APR_LIB
+#define APR_SHA "61ad78cf0bcb8baa5f64d356139b501e696818dcf58dcd64828d0b1b2c753e15"
+static char apr_err[160];
+static int net_fetch(const char *url, const char *file, char *err, size_t en);
+static int apr_get(void) { const char *t = HOME "/tmp/loader.part", *d = HOME "/" APR_LIB; char got[65] = ""; size_t n = 0; uint8_t *b; apr_err[0] = 0; mkdirs(HOME "/tmp"); job(-1, "Getting the file loader this game needs");
+  if (net_fetch(APR_URL, t, apr_err, sizeof apr_err)) { unlink(t); return -1; } b = (uint8_t *)slurp(t, 16 << 20, &n); if (b) sha256_hex(b, n, got); free(b); if (strcmp(got, APR_SHA)) { unlink(t); snprintf(apr_err, sizeof apr_err, "the download wasn't what it should be"); return -1; }
+  int r = copyfile(t, d); unlink(t); if (r) snprintf(apr_err, sizeof apr_err, "it couldn't be saved"); return r ? -1 : 0; }
+/* PS4: GoldHEN's own file redirector (afr.prx) has to be on for the game. Its list is only added to, never rewritten */
+#ifdef MH_PS4
+#ifndef GH
+#define GH ROOTFS "/data/GoldHEN"
+#endif
+static char afr_err[200];
+static int afr_on(const char *id) {
+  const char *A[] = { "/data/GoldHEN/plugins/afr.prx", "/data/GoldHEN/afr.prx", "/user/data/GoldHEN/plugins/afr.prx", 0 }, *a = 0; char f[P], h[24]; for (int i = 0; A[i] && !a; i++) { snprintf(f, sizeof f, ROOTFS "%s", A[i]); if (isfile(f)) a = A[i]; }
+  if (!a) { snprintf(afr_err, sizeof afr_err, "GoldHEN's afr.prx plugin is missing. It puts mods over PS4 games. Copy it to /data/GoldHEN/plugins and try again"); return -1; }
+  char *t = slurp(GH "/plugins.ini", 1 << 20, 0); sb b = { 0 }; int in_ = 0, all = 0, have = 0, sec = 0; snprintf(h, sizeof h, "[%s]", id);
+  for (char *l = t; l && *l;) { size_t n = strcspn(l, "\n"); char q[P]; snprintf(q, sizeof q, "%.*s", (int)(n < P - 1 ? n : P - 1), l); char *z = q; while (*z == ' ' || *z == '\t') z++; z[strcspn(z, "\r;#")] = 0; for (size_t k = strlen(z); k && z[k - 1] == ' ';) z[--k] = 0;
+    sbn(&b, l, n); sbs(&b, "\n"); if (*z == '[') { all = !strcasecmp(z, "[default]"); in_ = !strcmp(z, h); if (in_ && !sec) { sec = 1; sbf(&b, "%s\n", a); } } else if (in_ && !strcmp(z, a)) have |= 1; else if (all && strstr(z, "/afr.prx")) have |= 1; l += n + (l[n] == '\n'); }
+  if (!sec) sbf(&b, "%s%s\n%s\n", b.n ? "\n" : "", h, a); int r = 0; if (!have) { if (t && !isfile(GH "/plugins.ini.before-madhouse")) copyfile(GH "/plugins.ini", GH "/plugins.ini.before-madhouse"); mkdirs(GH); r = spit(GH "/plugins.ini", b.s, b.n); } free(b.s); free(t);
+  if (r) snprintf(afr_err, sizeof afr_err, "Couldn't switch on GoldHEN's afr.prx for this game"); return r; }
+#endif
+static int apr_flag(const char *id) { char p[P]; snprintf(p, sizeof p, HOME "/index/%s.apr", id); char *t = slurp(p, 8, 0); int v = t ? atoi(t) : 0; free(t); return v; }   /* 1: seen to need it, -1: seen to be worse with it */
+static void apr_mark(const char *id, int v) { char p[P], b[8]; snprintf(p, sizeof p, HOME "/index/%s.apr", id); snprintf(b, sizeof b, "%d", v); mkdirs(HOME "/index"); spit(p, b, strlen(b)); }
 static int apr_fill(const char *id, gmap *m, const char *tree, const char *build) {
   char s[P], d[P], e[P]; for (int i = 0; i < m->n; i++) if (!strcmp(m->e[i].low, "fakelib/libsceampr.sprx") || !strcmp(m->e[i].low, "fakelib2/libsceampr.sprx")) return 0;
-  snprintf(d, sizeof d, "%s/fakelib2", build); if (isdir(d)) return 0; snprintf(d, sizeof d, "%s/fakelib/" APR_LIB, build); if (isfile(d)) return 0; if (!apr_find(e)) return 1;
+  snprintf(d, sizeof d, "%s/fakelib2", build); if (isdir(d)) return 0; snprintf(d, sizeof d, "%s/fakelib/" APR_LIB, build); if (isfile(d)) return 0; if (!apr_find(e) && (apr_get() || !apr_find(e))) return 1;
   for (int i = 0; i < m->n; i++) { if (strncmp(m->e[i].low, "fakelib/", 8)) continue; char q[P]; if (snprintf(q, sizeof q, "%s/%s", build, m->e[i].path) >= (int)sizeof q || isfile(q)) continue;
     snprintf(s, sizeof s, "%s/%.600s", tree, m->e[i].path); if (!tree[0] || !isfile(s)) snprintf(s, sizeof s, HOME "/index/%s.lib/%.600s", id, m->e[i].path + 8); if (!isfile(s) || mkparent(q) || copyfile(s, q)) { snprintf(q, sizeof q, "%s/fakelib", build); rmtree(q); return 2; } }
   if (mkparent(d)) return 2; return copyfile(e, d) ? 2 : 0;
@@ -669,7 +703,7 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
   { char r[P]; snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); if (isdir(r)) { snprintf(why, wn, "Close %s first, then try again", g->name); free(ms); return -1; } }
   char wroot[P] = ""; int win = win_get(g->id, wroot); if (win) { snprintf(bp, sizeof bp, "%.900s/" WKEEP, wroot); if (!on) { int bad = win_swap(wroot, 0); if (bad) snprintf(why, wn, "Couldn't put the originals back. Is the game open?"); else own_drop(g->id); free(ms); return bad; } }
-  if (!win) mkdirs(HB "/backports"); if (!win) snprintf(bp, sizeof bp, HB "/backports/%s", g->id);
+  if (!win) mkdirs(LAY ""); if (!win) snprintf(bp, sizeof bp, LAY "/%s", g->id);
   if (!win && (!strcmp(g->src, "folder") || !strcmp(g->src, "image"))) { char par[P]; snprintf(par, sizeof par, "%s", g->path); char *s = strrchr(par, '/'); if (s) { *s = 0; char t[P + 16], f[P]; snprintf(t, sizeof t, "%s/backports", par); if (strcmp(par, HB) && find_backport(t, g->id, f)) snprintf(bp, sizeof bp, "%.1000s/%s", t, g->id); } }
   char bdir[P]; snprintf(bdir, sizeof bdir, "%s", bp); *strrchr(bdir, '/') = 0; own_file(g->id, own);
   if (win) snprintf(bdir, sizeof bdir, HOME "/tmp"); else { char *t = slurp(own, 8192, 0); if (t) { char *nl = strchr(t, '\n'); if (nl) { *nl = 0; snprintf(bp, sizeof bp, "%s", t); snprintf(keep, sizeof keep, "%s", nl + 1); keep[strcspn(keep, "\n")] = 0; } snprintf(bdir, sizeof bdir, "%s", bp); char *q = strrchr(bdir, '/'); if (q) *q = 0; free(t); }
@@ -703,9 +737,13 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
     char o[P], d[P]; snprintf(d, sizeof d, "%s/%s", build, m->e[e].path); snprintf(o, sizeof o, "%s/%s", isfile(d) ? build : tree, m->e[e].path); size_t n = 0; char *t = slurp(o, 1 << 20, &n); if (!t) continue;
     sb b = { 0 }; sbn(&b, t, n); if (n && t[n - 1] != '\n') sbs(&b, "\r\n"); for (char *s = plug.s, *q; (q = strchr(s, '\n')); s = q + 1) sbf(&b, "%.*s\r\n", (int)(q - s), s); mkparent(d); if (spit(d, b.s, b.n)) bad = 1; free(b.s); free(t); break; }
   int inn = I.nv; if (!bad && ins_save(&I)) bad = 1; ins_end(&I);
-  free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); char aw_[200] = ""; if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; apr_said[0] = 0; if (!bad && !win && inn) { int ar = apr_fill(g->id, m, tree, build); if (ar) snprintf(apr_said, sizeof apr_said, "%s", ar == 1 ? "But this game will probably crash: its loader can't read mod files. Get libSceAmpr.sprx from github.com/quer3q/ampr-emu-ng (Releases), add it here like a mod, then switch the mod off and on." : "But one step is missing: turn the mods off, read the game's files again, then turn them on."); } int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
+  free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); char aw_[200] = ""; if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; apr_said[0] = 0; if (!bad && !win && apr_flag(g->id) >= 0 && (inn || apr_flag(g->id) > 0)) { int ar = apr_fill(g->id, m, tree, build); if (ar) snprintf(apr_said, sizeof apr_said, "%s", ar == 1 ? "But this game also needs a file loader (libSceAmpr.sprx), and MADHOUSE couldn't download it. Check the internet connection, then switch the mod off and on." : "But one step is missing: turn the mods off, read the game's files again, then turn them on."); } int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
   if (lists) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
+#ifdef MH_PS4
+  if (!bad && afr_on(g->id)) { rmtree(build); snprintf(why, wn, "%s", afr_err); return -1; }
+#else
   if (!bad && !strcmp(g->src, "pkg")) { int n = 0; walk(build, "", 0, cnt_cb, &n); if (n > 250) { rmtree(build); snprintf(why, wn, "%d files is too many for an installed package (limit 250). A game in folder form has no limit", n); return -1; } }
+#endif
   if (!win && !bad && side_fill(g->id, build)) bad = 1;
   win_said[0] = 0; if (win && !bad) win_loaders(wroot, build, win_said, sizeof win_said);
   if (bad) { rmtree(build); snprintf(why, wn, "%s", aw_[0] ? aw_ : freegb(HB) < 1 ? "Ran out of space" : "Couldn't copy the mod files"); return -1; }

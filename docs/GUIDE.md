@@ -82,9 +82,23 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 |---|---|
 | The mod doesn't show in the game | Check that ShadowMount+ is running, then fully close the game and start it again |
 | The game crashes or won't start | Press **Back to original** and choose **Turn everything off** |
-| A game is missing | Press **Scan** in Settings. Only native PS5 games are listed |
+| A game is missing | Press **Scan** in Settings. PS5 and PS4 games are listed, apps and homebrew are not |
 | The mod sites don't load | Check the PS5's internet and DNS. A DNS that blocks Sony may block other sites too |
 | The update says it can't reach the site | Your DNS blocks GitHub. From 0.9.2 MADHOUSE goes around that. On an older version, load the newest `madhouse.elf` once by hand |
 | The app has no sound | In **Settings**, press **Test** next to **Sounds**. It tries every way and keeps the one you can hear |
 | A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
+
+## PS4
+
+This is a first test version. Nobody has confirmed it on a real PS4 yet.
+
+You need a jailbroken PS4 with [GoldHEN](https://github.com/GoldHEN/GoldHEN), an ELF loader such as [ps4-payload-dev/elfldr](https://github.com/ps4-payload-dev/elfldr), and GoldHEN's [`afr.prx`](https://github.com/GoldHEN/GoldHEN_Plugins_Repository/releases).
+
+1. Copy `afr.prx` to `/data/GoldHEN/plugins/`.
+2. Turn on plugins in GoldHEN's menu.
+3. Send `madhouse-ps4.elf` to the ELF loader (port 9021).
+4. Open the address it shows, on your phone or in the PS4's browser.
+5. Pick a game, start it once so MADHOUSE can read its files, close it, and add a mod.
+
+MADHOUSE adds one line for the game to GoldHEN's `plugins.ini` and keeps a copy of the old list. Script mods, ReShade and picture settings don't work on PS4 games yet.

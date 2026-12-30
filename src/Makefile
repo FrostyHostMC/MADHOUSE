@@ -5,7 +5,7 @@ endif
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 DEP ?= deps
 W := -Wall -Wno-misleading-indentation -Wno-format-truncation
-madhouse.elf: main.c sound.h win.h winmod.h imgv3.h core.h arc.h merge.h fit.h ins.h ffix.h side.h zdir.h sample.h net2.h tls_config.h dll.h scripts.h start.h follow.h roots.h util.h assets.h ue/uefind.c ue/fx.c
+madhouse.elf: main.c sound.h win.h winmod.h imgv3.h core.h arc.h merge.h fit.h ins.h ffix.h side.h zdir.h sample.h net2.h tls_config.h dll.h scripts.h start.h follow.h roots.h util.h assets.h ps4.h ue/uefind.c ue/fx.c
 	$(CC) -O2 $(W) -I$(DEP)/ps5/include -DMBEDTLS_CONFIG_FILE='"tls_config.h"' -I. -o $@ main.c ue/uefind.c ue/fx.c -L$(DEP)/ps5/lib -larchive -llzma -lz -lmbedtls -lmbedx509 -lmbedcrypto -lSceAudioOut -lSceUserService -lSceSystemService -lSceHttp -lSceSsl -lSceNet -lSceAppInstUtil -lpthread
 	$(STRIP) $@
 assets.h: index.src.html keysay.js style.css icon0.png embed.py word.py hero.png home_b.png home_f.png cover_b.png cover_f.png cyl.png cut.png tick.wav spin.wav shot.wav open.wav pic0.dds.xz pic1.dds.xz font.woff2 head.woff2 ue/madhouse-ue.elf ue/gta4.dll.xz main.c
@@ -24,3 +24,8 @@ ue/madhouse-ue.elf: $(UE) ue/unity.inc ue/gta4.inc ue/hookcode.h ue/crash.inc ue
 gpu:
 	python3 ue/gpu/build.py
 .PHONY: gpu
+# the PS4 version: make ps4 PS4_PAYLOAD_SDK=... (DEP/ps4 holds the same libraries, built with that SDK)
+ps4: assets.h
+	$(PS4_PAYLOAD_SDK)/bin/orbis-clang -O2 -march=btver2 $(W) -DMH_PS4 -DMH_NOSMP -I$(DEP)/ps4/include -DMBEDTLS_CONFIG_FILE='"tls_config.h"' -I. -o madhouse-ps4.elf main.c ue/uefind.c ue/fx.c -L$(DEP)/ps4/lib -larchive -llzma -lz -lmbedall -lSceUserService -lSceSystemService -lSceHttp -lSceSsl -lSceNet -lSceAppInstUtil -lpthread
+	$(PS4_PAYLOAD_SDK)/bin/orbis-strip madhouse-ps4.elf
+.PHONY: ps4

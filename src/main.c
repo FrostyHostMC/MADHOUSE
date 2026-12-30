@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.20"
+#define MH_VERSION "0.9.21"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -37,7 +37,7 @@ static int fetchp(const char *url, const char *post, sb *mem, const char *file, 
   const char *e = getenv("NET2"); if (!e) return fetchm(url, post, mem, file, want, err, en); sscanf(e, "%d %d", &n2_port, &n2_dnsport); n2_doh[0][0] = n2_doh[1][0] = "127.0.0.1"; char e2[200] = ""; if (!n2_fetch(url, post, mem, file, want, e2, sizeof e2)) return 0; snprintf(err, en, "Couldn't reach the site: %s", e2); return -1;
 }
 #else
-#include <ps5/kernel.h>
+#include "ps4.h"
 typedef struct { char pad[45]; char msg[3075]; } notify_t;
 int sceUserServiceInitialize(void *);
 /* the SDK's way into system memory isn't safe from two threads at once; everything here that uses it takes KL */
@@ -95,7 +95,10 @@ static void tile_register(void) {                 /* 14.xx may only offer Instal
   pthread_mutex_unlock(&KL); printf("madhouse: tile 0x%x\n", rc); if (rc && (uint32_t)rc != 0x80990002u) note("MADHOUSE is running, but its icon couldn't be added (0x%x)", rc);
 }
 typedef struct { uint32_t size, user, opt; uint64_t crash; uint32_t check; } launch_t;
-int sceUserServiceGetForegroundUser(uint32_t *); int sceSystemServiceGetAppIdOfRunningBigApp(void); int sceSystemServiceKillApp(int, int, int, int); int sceSystemServiceLaunchApp(const char *, const char **, launch_t *); int sceKernelGetAppInfo(pid_t, void *);
+int sceUserServiceGetForegroundUser(uint32_t *); int sceKernelGetAppInfo(pid_t, void *);
+#ifndef MH_PS4
+int sceSystemServiceGetAppIdOfRunningBigApp(void); int sceSystemServiceKillApp(int, int, int, int); int sceSystemServiceLaunchApp(const char *, const char **, launch_t *);
+#endif
 /* what has the screen: a game, or the browser this page is open in. 0 when nothing has */
 static int big_app(char *tid) {
   *tid = 0; int id = sceSystemServiceGetAppIdOfRunningBigApp(); if (id <= 0) return 0; int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0 }; size_t z = 0; if (sysctl(mib, 4, 0, &z, 0, 0)) return id; z += 1 << 16; uint8_t *b = malloc(z); if (!b) return id; if (sysctl(mib, 4, b, &z, 0, 0)) { free(b); return id; }
@@ -211,7 +214,7 @@ static int learn_now(game *g) {                    /* 0 when the files are known
 /* look at the game's program again, if the in-game part has notes about it */
 static void restudy(game *g) {
   ue_profile pr; if (prof_load(g->id, &pr)) return; char tree[P], lay[P] = "", o[P], why[300]; snprintf(o, sizeof o, UEDIR "/%s/studied.txt", g->id); unlink(o);
-  own_file(g->id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(HB "/backports", g->id, lay)) lay[0] = 0;
+  own_file(g->id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, g->id, lay)) lay[0] = 0;
   int opened = 0; find_tree(g, tree); if (!tree[0]) opened = tree_open(g, tree); scr_study(g->id, tree, lay, why, sizeof why); tree_close(g, opened);
 }
 /* The game can't be read yet: keep the mod in the inbox and finish the job once the game has been opened */
@@ -325,6 +328,7 @@ static void run_job(jobt *j) {
     char d[P]; snprintf(d, sizeof d, HOME "/" APR_LIB); int ok = apr_ok(j->a) && !copyfile(j->a, d); if (j->mid[0] == 't') unlink(j->a); done(!ok, ok ? "Loader added. Switch your mods off and on once, and games that need it will use it." : "That isn't a libSceAmpr.sprx a PS5 can use.");
   } else if (!strcmp(j->act, "file")) {            /* a = path, mid[0] = 't' when it's a temporary upload */
     if (learn_now(&g)) { park(&g, j->a, j->name, ""); return; } if (!add_mod(&g, j->a, j->name, "", &m, 0) && !took_over(&g, &m)) newmsg(&m, &g); if (j->mid[0] == 't') unlink(j->a);
+  } else if (!strcmp(j->act, "aprfix")) { apr_mark(g.id, atoi(j->a)); reapply(&g, atoi(j->a) > 0 ? "The game stopped twice right after it started, and it uses the PS5's fast file loader. I gave it one that can read mods. Start it again." : "The other file loader didn't help this game, so I took it out again. Try it with fewer mods on.");
   } else if (!strcmp(j->act, "waiting")) { unpark(&g);
   } else if (!strcmp(j->act, "learnq")) { learn_now(&g);
   } else if (!strcmp(j->act, "url")) {
@@ -345,7 +349,7 @@ static void run_job(jobt *j) {
     else if (!strcmp(j->a, "up") || !strcmp(j->a, "down")) { mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (!strcmp(ms[i].id, m.id)) { int k = j->a[0] == 'u' ? i - 1 : i + 1; if (k >= 0 && k < n) { mod t = ms[i]; ms[i] = ms[k]; ms[k] = t; } break; } for (int i = 0; i < n; i++) if (ms[i].order != i) { ms[i].order = i; mod_save(g.id, &ms[i]); } free(ms); reapply(&g, "Order changed."); }
   } else if (!strcmp(j->act, "display")) {         /* a choice in the Picture tab; takes effect in a running game too */
     disp d, was; disp_load(g.id, &d); was = d; if (!j->a[0]) memset(&d, 0, sizeof d); else snprintf(d.v[dk(j->a)], 16, "%.15s", j->name); char why[220] = "", tree[P], lay[P] = "", o[P]; int any = 0; for (int i = 0; i < NDK; i++) any |= d.v[i][0]; ue_profile pr;
-    own_file(g.id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(HB "/backports", g.id, lay)) lay[0] = 0; int opened = 0; find_tree(&g, tree); if (any && !tree[0] && prof_load(g.id, &pr)) opened = tree_open(&g, tree);
+    own_file(g.id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, g.id, lay)) lay[0] = 0; int opened = 0; find_tree(&g, tree); if (any && !tree[0] && prof_load(g.id, &pr)) opened = tree_open(&g, tree);
     int sr = any ? scr_study(g.id, tree, lay, why, sizeof why) : 0; tree_close(&g, opened); if (sr && prof_load(g.id, &pr)) { done(1, "%s", why); return; }
     if (any && prof_load(g.id, &pr)) { done(1, "Couldn't study this game"); return; }
     where_is(&g); forget_resume(g.id); if (disp_save(g.id, &d) || scr_refresh(g.id, why, sizeof why)) { disp_save(g.id, &was); done(1, "%s", *why ? why : "Couldn't save the setting"); return; } done(0, any ? part_running() ? "Saved. You'll see it in the game in a moment." : "Saved. It starts the next time you open the game." : "Picture settings are back to the game's own.");
@@ -402,15 +406,22 @@ static void enc(char *o, size_t n, const char *s) { size_t i = 0; for (; *s && i
 static int drop_list(sb *b, int k, const char *dir) { DIR *d = opendir(dir); struct dirent *e; if (!d) return k; while ((e = readdir(d)) && k < 200) if (e->d_name[0] != '.' && (arch_name(e->d_name) || in(ext(e->d_name), ".pak|.esp|.esm|.bsa|.ba2|" INSEXT))) { char p[P]; struct stat s; if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p || stat(p, &s)) continue; sbs(b, k++ ? "," : ""); sbs(b, "["); sbj(b, p); sbs(b, ","); sbj(b, e->d_name); sbf(b, ",%lld]", (long long)s.st_size); } closedir(d); return k; }
 static const char *DROP[] = { HOME "/inbox", ROOTFS "/mnt/usb0/madhouse", ROOTFS "/mnt/usb1/madhouse", ROOTFS "/mnt/usb2/madhouse", ROOTFS "/mnt/usb3/madhouse", 0 };
 /* ---- updates: look on GitHub now and then, and put a new version in place when the player says so ---- */
+#ifdef MH_PS4
+#define ELFN "madhouse-ps4.elf"
+#define VERF "version-ps4.json"
+#else
+#define ELFN "madhouse.elf"
+#define VERF "version.json"
+#endif
 #define UPSITE "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/main/"
 #define UPTAG UPSITE "builds/"
-static const char *const ELFS[] = { ROOTFS "/data/nexHEN/payloads/madhouse.elf", ROOTFS "/data/pldmgr/payloads/madhouse.elf", ROOTFS "/data/etaHEN/payloads/madhouse.elf", ROOTFS "/data/payloads/madhouse.elf",   /* the first four are watched by lookout() */
-  ROOTFS "/data/ps5_autoloader/madhouse.elf", ROOTFS "/data/madhouse.elf", ROOTFS "/mnt/usb0/madhouse.elf", ROOTFS "/mnt/usb0/ps5_autoloader/madhouse.elf", ROOTFS "/mnt/usb0/payloads/madhouse.elf", ROOTFS "/mnt/usb1/madhouse.elf", ROOTFS "/mnt/usb1/ps5_autoloader/madhouse.elf", ROOTFS "/mnt/usb1/payloads/madhouse.elf", 0 };
+static const char *const ELFS[] = { ROOTFS "/data/nexHEN/payloads/" ELFN, ROOTFS "/data/pldmgr/payloads/" ELFN, ROOTFS "/data/etaHEN/payloads/" ELFN, ROOTFS "/data/payloads/" ELFN,   /* the first four are watched by lookout() */
+  ROOTFS "/data/ps5_autoloader/" ELFN, ROOTFS "/data/" ELFN, ROOTFS "/mnt/usb0/" ELFN, ROOTFS "/mnt/usb0/ps5_autoloader/" ELFN, ROOTFS "/mnt/usb0/payloads/" ELFN, ROOTFS "/mnt/usb1/" ELFN, ROOTFS "/mnt/usb1/ps5_autoloader/" ELFN, ROOTFS "/mnt/usb1/payloads/" ELFN, 0 };
 enum { UP_IDLE, UP_LOAD, UP_CHECK, UP_WRITE, UP_START, UP_FAIL, UP_MANUAL };
 static struct { char v[24], sha[72], notes[2000], err[300]; double size; int stage, looked; } UPD; static pthread_mutex_t UL = PTHREAD_MUTEX_INITIALIZER;
 static int newer(const char *a, const char *b) { int x[4] = { 0 }, y[4] = { 0 }; sscanf(a, "%d.%d.%d.%d", x, x + 1, x + 2, x + 3); sscanf(b, "%d.%d.%d.%d", y, y + 1, y + 2, y + 3); for (int i = 0; i < 4; i++) if (x[i] != y[i]) return x[i] > y[i]; return 0; }
 static int up_look(char *err, size_t en) {          /* 1 there is a newer one, 0 up to date, -1 couldn't look */
-  char u[200]; sb b = { 0 }; snprintf(u, sizeof u, UPSITE "version.json?t=%lld", (long long)time(0) / 60); if (fetch(u, &b, 0, 0, err, en)) { free(b.s); return -1; } sbn(&b, "", 1);
+  char u[200]; sb b = { 0 }; snprintf(u, sizeof u, UPSITE VERF "?t=%lld", (long long)time(0) / 60); if (fetch(u, &b, 0, 0, err, en)) { free(b.s); return -1; } sbn(&b, "", 1);
   J *j = jparse(b.s); const char *v = js(j, "version"), *s = js(j, "sha256"); double z = jnum(j, "size"); int ok = *v && strlen(v) < 24 && strspn(v, "0123456789.") == strlen(v) && strlen(s) == 64 && strspn(s, "0123456789abcdef") == 64 && z > 100000 && z < 256e6, r = -1;
   if (ok) { pthread_mutex_lock(&UL); UPD.looked = 1; r = newer(v, MH_VERSION); if (r) { snprintf(UPD.v, sizeof UPD.v, "%s", v); snprintf(UPD.sha, sizeof UPD.sha, "%s", s); UPD.size = z; sb n = { 0 }; int c = 0; J *l = jg(j, "notes"); for (J *x = l ? l->c : 0; x && c < 8; x = x->next) if (x->s) { if (c++) sbs(&n, "\n"); sbs(&n, x->s); } snprintf(UPD.notes, sizeof UPD.notes, "%s", n.s ? n.s : ""); free(n.s); } else UPD.v[0] = 0; pthread_mutex_unlock(&UL); }
   else snprintf(err, en, "GitHub's answer didn't make sense"); jfree(j); free(b.s); return r;
@@ -429,12 +440,12 @@ static void *up_go(void *u) {
   if (freegb(HOME) >= 0 && freegb(HOME) * 1e9 < z * 3) { up_stage(UP_FAIL, "There isn't enough free space on the console."); return 0; }
   for (int i = 0; i < 4 && strcmp(got, sha); i++) {   /* every version has its own address that never changes; the plain one can be a few minutes behind */
     if (i) { sleep(4); char e[300]; if (up_look(e, sizeof e) > 0) { pthread_mutex_lock(&UL); strcpy(v, UPD.v); strcpy(sha, UPD.sha); z = UPD.size; pthread_mutex_unlock(&UL); } }
-    up_stage(UP_LOAD, ""); if (i & 1) snprintf(url, sizeof url, UPSITE "madhouse.elf?v=%s", v); else snprintf(url, sizeof url, UPTAG "%s/madhouse.elf", v); if (fetch(url, 0, T, z, err, sizeof err)) { unlink(T); if (!(i & 1)) continue; up_stage(UP_FAIL, "%s.", err); return 0; }
+    up_stage(UP_LOAD, ""); if (i & 1) snprintf(url, sizeof url, UPSITE ELFN "?v=%s", v); else snprintf(url, sizeof url, UPTAG "%s/" ELFN, v); if (fetch(url, 0, T, z, err, sizeof err)) { unlink(T); if (!(i & 1)) continue; up_stage(UP_FAIL, "%s.", err); return 0; }
     up_stage(UP_CHECK, ""); free(d); d = (uint8_t *)slurp(T, 256 << 20, &n); if (d && n == (size_t)z && n > 64 && !memcmp(d, "\177ELF", 4)) sha256_hex(d, n, got); }
   if (strcmp(got, sha)) { free(d); unlink(T); up_stage(UP_FAIL, "The download didn't match the one on GitHub, so nothing was changed. GitHub can need a few minutes after a release. Try again soon."); return 0; }
   up_stage(UP_WRITE, ""); int put_ = 0, bad = 0; for (int i = 0; ELFS[i]; i++) if (isfile(ELFS[i])) { if (spit(ELFS[i], d, n)) bad++; else { chmod(ELFS[i], 0777); put_++; } }
   if (bad && !put_) { free(d); unlink(T); up_stage(UP_FAIL, "The new file couldn't be saved, so nothing was changed."); return 0; }
-  if (!put_) { char p[P]; snprintf(p, sizeof p, HOME "/madhouse.elf"); if (rename(T, p)) spit(p, d, n); chmod(p, 0777); } else unlink(T);
+  if (!put_) { char p[P]; snprintf(p, sizeof p, HOME "/" ELFN); if (rename(T, p)) spit(p, d, n); chmod(p, 0777); } else unlink(T);
   spit(HOME "/updated", v, strlen(v)); up_stage(UP_START, "%s", put_ ? "" : "Your madhouse.elf wasn't in a folder I know, so the new one is also saved in /data/madhouse. Copy it over your old one.");
   int r = up_start(d, n); free(d); for (int i = 0; !r && i < 40 && running; i++) sleep(1); if (running) up_stage(UP_MANUAL, "%s", put_ ? "The new version is saved, but it didn't start by itself. Load madhouse.elf again the way you always do." : "The new version is saved as /data/madhouse/madhouse.elf, but it didn't start by itself. Copy it over your old one and load it."); return 0;
 }
@@ -563,6 +574,12 @@ static void *play_go(void *u) {
 }
 static void part_link(int s);
 #include "sound.h"
+#ifdef MH_PS4
+/* the same page, talking about the console it runs on */
+static const unsigned char *page_here(void) { static unsigned char *p; if (p) return p; unsigned char *q = malloc(page_html_len); if (!q) return a_page_html; memcpy(q, a_page_html, page_html_len); for (size_t i = 0; i + 3 < page_html_len; i++) if (!memcmp(q + i, "PS5", 3) && !(i && q[i - 1] == '\'')) q[i + 2] = '4'; return p = q; }
+#else
+#define page_here() a_page_html
+#endif
 static void *client(void *u) {
   int s = (int)(intptr_t)u; struct timeval tv = { 30, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
   char *b = malloc(262145), m[8] = "", t[8192] = "", *h = 0; size_t n = 0; if (!b) { close(s); return 0; }
@@ -570,7 +587,7 @@ static void *client(void *u) {
   if (!h || sscanf(b, "%7s %8191s", m, t) != 2) goto out; if (!strcmp(m, "PART")) { part_link(s); goto out; }
   { *h = 0; h += 4; char *cl = strcasestr(b, "\r\nContent-Length:"); double want = cl ? atof(cl + 17) : 0; int ours = strcasestr(b, "\r\nX-Madhouse: 1") != 0; size_t have = n - (h - b); char *q = strchr(t, '?'), tid[16], nm[256], v[1100]; if (q) *q++ = 0; else q = ""; qarg(q, "tid", tid, sizeof tid); game g; int known = okid(tid) && getgame(tid, &g);
     if (!strcmp(m, "GET")) {
-      if (!strcmp(t, "/")) { if (same_box(s)) snd_on(1); reply(s, 200, "text/html; charset=utf-8", a_page_html, page_html_len); } else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strncmp(t, "/a/", 3)) {
+      if (!strcmp(t, "/")) { if (same_box(s)) snd_on(1); reply(s, 200, "text/html; charset=utf-8", page_here(), page_html_len); } else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strncmp(t, "/a/", 3)) {
         #define AS(n, x, ty) { #n x, ty, a_##n, n##_len }
         static const struct { const char *n, *ty; const unsigned char *d; size_t l; } A[] = { AS(font, ".woff2", "font/woff2"), AS(head, ".woff2", "font/woff2"), AS(hero, ".png", "image/png"), AS(home_b, ".png", "image/png"), AS(home_f, ".png", "image/png"), AS(cover_b, ".png", "image/png"), AS(cover_f, ".png", "image/png"), AS(cyl, ".png", "image/png"), AS(cut, ".png", "image/png"), AS(tick, ".wav", "audio/wav"), AS(spin, ".wav", "audio/wav"), AS(shot, ".wav", "audio/wav"), AS(open, ".wav", "audio/wav") };
         size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; { size_t z = 0; uint8_t *own = in(t + 3, "shot.wav|spin.wav|open.wav") ? (t[strlen(t) - 4] = 0, snd_file(t + 3, &z)) : 0; if (own) { reply(s, 200, "audio/wav", own, z); free(own); goto out; } } if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
@@ -635,13 +652,36 @@ static void *lookout(void *u) {                    /* restarts, and MADHOUSE its
     if (t % 12 == 0 && due(0)) { pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); if (!k) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); push(o); } } }
   return 0;
 }
+/* Which games need the other file loader can't be told from their files, as their program is locked. It shows while they run: the
+ * PS5's fast loader is in the program, and the game stops soon after its start with mods on. Twice in a row, and it gets the
+ * stand-in; if that doesn't help twice either, it goes again and isn't tried a second time. */
+static void *apr_watch(void *u) {
+  (void)u; static int ps[2048]; int pid = 0, uses = 0, n; char tid[16] = ""; double t0 = 0; static struct { char id[16]; int k; } sh[16]; static int at;
+  for (;;) { sleep(2);
+    if (pid) { if (alive(pid)) { if (!uses) uses = proc_has(pid, "libSceAmpr.sprx"); continue; }
+      double ran = s_now() - t0; int i = 0; while (i < 16 && strcmp(sh[i].id, tid)) i++; if (i == 16) { i = at++ & 15; strcpy(sh[i].id, tid); sh[i].k = 0; }
+      if (!uses || ran > 90) sh[i].k = 0; else if (++sh[i].k >= 2) { char fl[P]; snprintf(fl, sizeof fl, HOME "/active/%s", tid); int f = apr_flag(tid); sh[i].k = 0; if ((isfile(fl) || isdir(fl)) && f >= 0) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "aprfix"); strcpy(o.tid, tid); strcpy(o.a, f ? "-1" : "1"); push(o); } }
+      pid = 0; continue; }
+    n = proc_all(ps, 2048); for (int i = n - 1; i >= 0 && !pid; i--) { char t[16] = "", fl[P]; if (!proc_tid(ps[i], t) || strncmp(t, "PPSA", 4)) continue; snprintf(fl, sizeof fl, HOME "/active/%s", t); if (!isfile(fl) && !isdir(fl)) continue; pid = ps[i]; strcpy(tid, t); uses = 0; t0 = s_now(); } }
+  return 0;
+}
 int main(void) {
   signal(SIGPIPE, SIG_IGN); console_init();
   if (listen_on()) { free(local_post(PORT, "/quit", "")); for (int i = 0; i < 10 && listen_on(); i++) sleep(1); } if (lfd < 0) { note("MADHOUSE couldn't start: port %d is busy", PORT); return 1; }
   rmtree(HOME "/tmp"); static const char *D[] = { HOME "/tmp", HOME "/inbox", HOME "/index", HOME "/mods", HOME "/active", HOME "/covers", 0 }; for (int i = 0; D[i]; i++) mkdirs(D[i]); find_ip();
   { char *b = slurp(BOOTF, 40, 0); long long was = b ? atoll(b) : 0, now = boot_time(); free(b); if (was && now && llabs(was - now) > 600) mark_off("restart", 0); if ((isfile(HOME "/tile3") || isfile(TILEV)) && !isdir(APPDIR)) mark_off("gone", 1); boot_stamp(); }
   pthread_attr_t at; pthread_t th; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 4 << 20); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); pthread_create(&th, &at, worker, 0); jobt j; memset(&j, 0, sizeof j); strcpy(j.act, "scan"); push(j);
-  orphans(); nx_write(); lock_check(); if (any_wants()) part_save(); tile(); pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, starter, 0); pthread_create(&th, &at, up_watch, 0); pthread_create(&th, &at, follow_watch, 0); note("MADHOUSE is open.\nUse its icon, or on your phone: http://%s:%d", ip, PORT); pthread_attr_setstacksize(&at, 1 << 20);
+  orphans(); lock_check();
+#ifndef MH_PS4
+  nx_write(); if (any_wants()) part_save(); tile();
+#endif
+  pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, starter, 0); pthread_create(&th, &at, apr_watch, 0); pthread_create(&th, &at, up_watch, 0); pthread_create(&th, &at, follow_watch, 0); 
+#ifdef MH_PS4
+  note("MADHOUSE is open.\nOn your phone or in the PS4's browser: http://%s:%d", ip, PORT);
+#else
+  note("MADHOUSE is open.\nUse its icon, or on your phone: http://%s:%d", ip, PORT);
+#endif
+  pthread_attr_setstacksize(&at, 1 << 20);
   while (running) { int s = accept(lfd, 0, 0); if (s < 0) { if (!running) break; if (errno == EINTR || errno == ECONNABORTED) continue; close(lfd); while (running && listen_on()) sleep(1); find_ip(); continue; } if (pthread_create(&th, &at, client, (void *)(intptr_t)s)) close(s); }
   for (int i = 0; i < 100; i++) { pthread_mutex_lock(&GL); int k = busy; pthread_mutex_unlock(&GL); if (!k) break; usleep(100000); } _exit(0);
 }

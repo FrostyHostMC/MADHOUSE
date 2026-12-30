@@ -1,10 +1,10 @@
 {
- "version": "0.9.20",
- "sha256": "e3c25fdcd038fc3fef21be53ba96218861913193e506de9d8d641c71bb5958c2",
+ "version": "0.9.21",
+ "sha256": "010acf080b01aa9f66efa7d1d5e509f55815ec060c08c2e9834428dd40bcf320",
  "size": 4654808,
  "notes": [
-  "Many more ReShade effects: sharpening, bloom, blur, edge smoothing, tilt shift, fake HDR and more",
-  "Effects can now join games that show their frames another way, such as native ports",
-  "Clearer reasons when a mod can't run"
+  "Games that need another file loader for mods get it by themselves",
+  "PS4 games are listed, and there is a first PS4 version",
+  "A frame rate counter in the game, new ways to play sounds, clearer labels"
  ]
 }

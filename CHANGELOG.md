@@ -8,6 +8,22 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.21 beta (December 29, 2026)
+
+New:
+
+- `libSceAmpr.sprx` (ampr-emu-ng 0.5.4) is downloaded when a mod needs it, and checked against a fixed checksum. A game that uses the PS5's fast loader and closes twice within 90 seconds of starting with mods on gets it too. If that doesn't help, it's taken out again.
+- PS4 games on a PS5 are listed. File mods only.
+- A PS4 version, `madhouse-ps4.elf`. Mods go over a game through GoldHEN's `afr.prx`. File mods only, no scripts or picture settings.
+- A frame rate counter in the game, at the top right.
+
+Changed:
+
+- Sounds on the PS5 ask to be joined to the app on the screen. The sound test has two more ways.
+- Labels: Ready, Ready to try, Can't be used.
+
+Not tested on a console yet.
+
 ## 0.9.20 beta (December 29, 2026)
 
 New:

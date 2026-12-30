@@ -22,9 +22,9 @@ static int nx_start(int pid, char *why, size_t wn) {
 static int proc_tid(int pid, char *tid) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; int r = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { int p; char d[16]; if (sscanf(l, "%d %15s", &p, d) == 2 && p == pid) { strcpy(tid, d); r = 1; } } free(t); return r; }
 static int proc_all(int *o, int max) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; int n = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l && n < max; l = strtok_r(0, "\n", &sv)) if (atoi(l) > 0) o[n++] = atoi(l); free(t); return n; }
 static int proc_ready(int pid) { (void)pid; return 1; }
+static int proc_has(int pid, const char *lib) { (void)pid; (void)lib; return isfile(ROOTFS "/usesampr"); }
 static long long proc_start(int pid) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; long long r = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { int p; char d[16]; long long v; if (sscanf(l, "%d %15s %lld", &p, d, &v) == 3 && p == pid) r = v; } free(t); return r; }
 #else
-#include <ps5/kernel.h>
 #include <sys/user.h>
 int sceKernelGetAppInfo(pid_t, void *);
 static int proc_tid(int pid, char *tid) { char b[256] = { 0 }; if (sceKernelGetAppInfo(pid, b)) return 0; snprintf(tid, 16, "%.9s", b + 16); return okid(tid); }
@@ -33,6 +33,7 @@ static int proc_all(int *o, int max) {
   for (uint8_t *q = b; q + 76 <= b + z && n < max;) { int k = *(int *)q; if (k < 76 || q + k > b + z) break; o[n++] = *(int *)(q + 72); q += k; } free(b); return n;
 }
 static long long proc_start(int pid) { int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, pid }; union { struct kinfo_proc k; char pad[4096]; } u; size_t z = sizeof u; memset(&u, 0, sizeof u); return sysctl(mib, 4, &u, &z, 0, 0) || u.k.ki_pid != pid ? 0 : (long long)u.k.ki_start.tv_sec; }
+static int proc_has(int pid, const char *lib) { uint32_t h; pthread_mutex_lock(&KL); int r = !kernel_dynlib_handle(pid, lib, &h); pthread_mutex_unlock(&KL); return r; }
 /* its picture library is in, so its own start-up links are too */
 static int proc_ready(int pid) { uint32_t h; pthread_mutex_lock(&KL); int r = !kernel_dynlib_handle(pid, "libSceVideoOut.sprx", &h) && !kernel_dynlib_handle(pid, "libkernel.sprx", &h) && kernel_dynlib_mapbase_addr(pid, 0) != 0; pthread_mutex_unlock(&KL); return r; }
 #endif

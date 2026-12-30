@@ -7,7 +7,7 @@
 **A mod manager that runs on the PS5 itself.**<br>
 Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.20_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.21_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,18 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.20
+## What's new in 0.9.21
+
+- **The file loader some games need comes by itself.** Games such as Marvel's Spider-Man 2 use a fast loader on the PS5 that can't read mods. MADHOUSE now downloads [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng) when a mod needs it. If another game with that loader closes twice within 90 seconds of starting with mods on, it gets it too.
+- **PS4 games on a PS5** are listed now, and take file mods.
+- **MADHOUSE for PS4 (test version).** [Download madhouse-ps4.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse-ps4.elf). It needs an ELF loader and GoldHEN with its `afr.prx` plugin. [How to use it](docs/GUIDE.md#ps4).
+- **Frame rate counter in the game.** Pick a frame rate limit in the **Picture** tab, and the switch for it appears below.
+- **Sounds on the PS5:** a new way to play them. If you still hear nothing, run the sound test in Settings.
+- **Honest labels.** Scripts MADHOUSE runs itself say Ready instead of "Might work".
+
+All of this is tested on a PC, not on a console yet.
+
+## What was new in 0.9.20
 
 - **Many more ReShade effects.** Sharpening, bloom, blur, edge smoothing and more now run, up to 14 steps in one preset. New: LumaSharpen, UnsharpMask, HighPassSharp, AdaptiveSharpen, CAS, FilmicSharpen, FineSharp, FXAA, SMAA, Deband, SurfaceBlur, GaussianBlur, Clarity, TiltShift, chromatic aberration, Bumpmapping, FakeHDR and seven blooms.
 - **Effects can join more games.** They now also work in games that show their frames from the CPU, as native ports such as GTA IV do.
@@ -53,7 +64,7 @@ Everything before that is in the [changelog](CHANGELOG.md).
 
 ## What it does
 
-- Finds your native PS5 games, on the console and on USB or external drives.
+- Finds your PS5 and PS4 games, on the console and on USB or external drives.
 - Takes a PC mod as a zip, 7z or rar and works out where each file goes, also inside the game's own packed files.
 - Merges mods that change the same settings file.
 - Runs Lua and C# script mods in its own engine, and puts PC keys on your controller with what each key does spelled out.
@@ -126,6 +137,8 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 
 ## Credits
 
+- **quer3q** for [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng) (GPL-3.0), which MADHOUSE downloads for games that need it
+- **ps4-payload-dev** for the [PS4 SDK](https://github.com/ps4-payload-dev/sdk), and **jocover**, **SiSTR0** and GoldHEN for the [afr plugin](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
 - **drakmor** for [ShadowMount+](https://github.com/drakmor/ShadowMountPlus) and [ampr_emu](https://github.com/drakmor/ampr_emu)
 - **ItsJokerZz** for [nexHEN](https://github.com/ItsJokerZz/nexHEN)
 - **John Törnblom** and contributors for the [PS5 payload SDK](https://github.com/ps5-payload-dev/sdk)
