@@ -5,6 +5,7 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 ## In progress
 
 - ReShade effect files (`.fx`). [Presets already work on a real PS5](docs/TESTED.md). They're rebuilt from the values inside them. Running the effect files themselves is the next step: a [test tool](src/ue/fxc) turns 52 of 53 of them into PS5 graphics code, but it isn't in the app yet.
+- Windows plugins in any PS5 game, without a list made by hand for each one. The [mapper](src/ue/map) that matches a PC game's functions to the PS5 version works in tests: of 561 known functions it paired 342 right and 4 wrong, and left the rest alone. The part that runs the plugins comes next.
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
