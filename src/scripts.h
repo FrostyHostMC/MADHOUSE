@@ -148,7 +148,7 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
 extern const unsigned char a_cpplib[]; static size_t cpplib_size(void);
 static int cpp_wants(const char *f) { size_t n = 0; uint8_t *d = (uint8_t *)slurp(f, 128 << 20, &n); int r = 0; for (size_t i = 0; d && i + 8 < n && !r; i++) r = (d[i] | 32) == 'm' && (!strncasecmp((char *)d + i, "msvcp140", 8) || !strncasecmp((char *)d + i, "concrt14", 8)); free(d); return r; }
 static int cpp_lib(const char *dir, const slist *l) {
-  char f[P]; int want = 0; for (int i = 0; i < l->n && !want; i++) { const char *x = strrchr(l->v[i].dst, '.'); if (!strncmp(l->v[i].dst, "PC/", 3) && x && (!strcasecmp(x, ".dll") || !strcasecmp(x, ".asi"))) want = cpp_wants(l->v[i].src); }
+  char f[P]; int want = 0; for (int i = 0; i < l->n && !want; i++) { const char *x = strrchr(l->v[i].dst, '.'); if (!strncmp(l->v[i].dst, "PC/", 3) && x && in(x, ".dll|.asi|.addon|.addon64")) want = cpp_wants(l->v[i].src); }
   snprintf(f, sizeof f, "%s/files/lib", dir); if (!want) { rmtree(f); return 0; } mkdirs(f); chmod(f, 0777); size_t n = 0; uint8_t *d = unxz(a_cpplib, cpplib_size(), &n); int bad = !d;
   for (size_t at = 0; d && at + 36 <= n;) { uint32_t z; memcpy(&z, d + at + 32, 4); if (z > n - at - 36) break; snprintf(f, sizeof f, "%s/files/lib/%.31s", dir, (char *)d + at); struct stat s; if (stat(f, &s) || s.st_size != (off_t)z) bad |= spit(f, (char *)d + at + 36, z); chmod(f, 0666); at += 36 + z; } free(d); return bad;
 }

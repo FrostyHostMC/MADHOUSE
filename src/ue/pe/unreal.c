@@ -18,6 +18,10 @@
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
+static inline int an_(int c) { return (c >= 48 && c < 58) || ((c | 32) >= 97 && (c | 32) < 123); }
+#include <sys/mman.h>
+#include "../hookcode.h"
+extern u64 pe_game_at, pe_game_n;
 enum { T_ARR, T_ITEMS, T_NAMES, T_ENGINE, T_WORLD, T_MALLOCED, T_ONE, T_PE, T_STR, T_FREE, T_ANY, T_N };
 #define DATA 0x100000u
 static const u32 DA[] = { [T_ARR] = DATA, [T_ITEMS] = DATA + 0x10, [T_NAMES] = DATA + 0x1000, [T_ENGINE] = DATA + 0x20000, [T_WORLD] = DATA + 0x20100, [T_MALLOCED] = DATA + 0x20200, [T_ONE] = DATA + 0x20300, [T_PE] = 0x80000, [T_STR] = 0x80100, [T_FREE] = 0x80200, [T_ANY] = 0x80300 };
@@ -85,6 +89,45 @@ u64 pu_call(u32 a, u64 c, u64 d, int *own) {
   *own = 1; if (!U.on) return 0; if (a == DA[T_STR]) return (u64)to_string; if (a == DA[T_FREE]) return (u64)let_go; *own = 0; if (a == DA[T_PE]) return event_fn(); if (a - VS_AT < VS_N * 16) return a & 15 ? 0 : rvt_[(a - VS_AT) / 16]; for (u32 i = 0; i < sizeof PT / sizeof *PT; i++) if (*PT[i].p == '@' && a == 0x1000 + i * 0x100) return PT[i].t == T_PE ? event_fn() : 0;
   char k[64]; if (is_obj(c) && is_obj(d) && kind(d, k, sizeof k) > 7 && strstr(k, "Function")) return event_fn(); *own = 1; struct { u64 p; s32 n, m; } s; u32 id[2]; if (!get((void *)c, id, 8) && !get((void *)d, &s, 16) && id[1] < 0x1000000 && s.n >= 0 && s.m >= s.n && s.m < 1 << 20 && name(id[0], k, sizeof k) > 0) return (u64)to_string; return 0;
 }
+/* ---- plugins that study the game before they touch it ----
+ * Some know no address at all. They look at a class's default object, take the functions in its table that lie in "the program", and tell
+ * them apart by the text one of them uses or by the shape of its code. For those, the default objects of the classes a plugin names get a
+ * table of their own: the same functions in the same order, each through a small piece of real code inside the stand-in that goes on to
+ * the game's. The game itself can go through it too. A piece says what its function uses, for the texts this plugin asks about. */
+#define EX_AT 0x10000u
+#define EX_N 0x60000u
+#define EX_FN 512          /* pieces with an entry in the list of functions, 12 bytes each, at the start */
+#define TX_AT 0x89000u     /* the texts, among the stand-in's own */
+static struct { int on; u8 *z; u32 at, nf; u32 key[1024], nkey; u64 *vt[512]; u64 from[512]; int nvt; struct { u32 at, n; } tx[32]; int ntx; struct { u64 use; int t; } us[128]; int nus; struct { u64 to; u32 at; } ht[16384]; int done, seen; } X;
+static u32 hsh(const char *s) { u32 h = 2166136261u; while (*s) h = (h ^ (u8)*s++) * 16777619u; return h ? h : 1; }
+static int wanted(const char *s) { u32 h = hsh(s); for (u32 i = h & 1023; X.key[i]; i = (i + 1) & 1023) if (X.key[i] == h) return 1; return 0; }
+u64 pu_thru(u64 v) { u64 a = v - (u64)X.z; return X.z && a < EX_N && a >= EX_FN * 12 && !(a & 15) && *(u16 *)v == 0x25FF && !*(u32 *)(v + 2) ? *(u64 *)(v + 6) : v; }
+/* does this function reach that instruction? straight through its code, up to where nothing jumps any further */
+static int reaches(u64 f, u64 to) { if (to < f || to - f > 0x6000) return 0; u8 b[4096 + 16]; u64 at = 0, far = f; int have = 0; for (u64 p = f; p <= to;) { if (!have || p + 16 > at + sizeof b) { at = p; if (get((void *)at, b, sizeof b) && get((void *)at, b, 16)) return 0; have = 1; } const u8 *q = b + (p - at); if (p == to) return 1; hk_ins x; if (hk_dec(q, &x) < 0) return 0; u64 nx = p + x.len;
+    u64 t = 0; if (x.rel && !(!x.map && x.op == 0xE8)) { t = x.map || x.op == 0xE9 ? nx + (s64)*(s32 *)(q + x.rel) : nx + (s64)(int8_t)q[x.rel]; if (t > far && t - f < 0x6000) far = t; } if (x.stop && nx > far) return 0; p = nx; } return 0; }
+static u32 piece(u64 to, int pe) {
+  u32 h = (u32)(to * 0x9E3779B97F4A7C15ull >> 50); while (X.ht[h].to && X.ht[h].to != to) h = (h + 1) & 16383; if (X.ht[h].to) return X.ht[h].at; if (X.at + 256 > EX_N || X.nus < 0) return 0; u32 a = X.at; u8 *p = X.z + a, *q = p + 14; p[0] = 0xFF; p[1] = 0x25; memset(p + 2, 0, 4); memcpy(p + 6, &to, 8); int n = 0;
+  for (int i = 0; i < X.nus && n < 8; i++) if (reaches(to, X.us[i].use)) { s32 r = (s32)(X.tx[X.us[i].t].at - (EX_AT + (u32)(q - X.z) + 7)); *q++ = 0x48; *q++ = 0x8D; *q++ = 0x0D; memcpy(q, &r, 4); q += 4; n++; }
+  if (pe) { u32 fo = U.f.fflags ? (u32)U.f.fflags : 0xB0, bit[] = { 0x400, 0x400000 }; for (int i = 0; i < 2; i++) { *q++ = 0xF7; *q++ = 0x80; memcpy(q, &fo, 4); memcpy(q + 4, bit + i, 4); q += 8; } n++; } *q++ = 0xC3; X.at = ((u32)(q - X.z) + 15) & ~15u;
+  if (n && X.nf < EX_FN) { u32 *e = (u32 *)(X.z + X.nf * 12); e[1] = EX_AT + X.at; e[2] = TX_AT - 16; __sync_synchronize(); e[0] = EX_AT + a; X.nf++; } X.ht[h].at = EX_AT + a; __sync_synchronize(); X.ht[h].to = to; return EX_AT + a; }
+static u64 *table(u64 vt) { for (int i = 0; i < X.nvt; i++) if (X.from[i] == vt) return X.vt[i]; if (X.nvt == 512) return 0; u64 t[2 + 0x200]; int n = 0; if (get((void *)(vt - 16), t, 16)) return 0; while (n < 0x200 && !get((void *)(vt + (u64)n * 8), t + 2 + n, 8) && t[2 + n] - pe_game_at < pe_game_n) { if (n > 4 && !t[2 + n]) break; n++; } if (n < 4) return 0;
+  u64 *c = malloc((size_t)(n + 3) * 8); if (!c) return 0; c[0] = t[0]; c[1] = t[1]; c[n + 2] = 0; for (int i = 0; i < n; i++) { u32 a = piece(t[2 + i], i == (int)U.f.pe_slot); c[2 + i] = a ? (u64)pe_g.base + a : t[2 + i]; } X.from[X.nvt] = vt; X.vt[X.nvt] = c + 2; X.nvt++; return c + 2; }
+static void study_pass(void) { char k[256]; int n = count(), c = X.done > 256 ? X.done - 256 : 0; for (int i = c; i < n; i++) { u64 o = obj(i); if (!o || name(q4((void *)(o + 0x18)), k, sizeof k) < 3) continue; if (!strncmp(k, "Default__", 9)) { if (!wanted(k + 9)) continue; u64 v = q8((void *)o); if (v - pe_game_at >= pe_game_n) continue; u64 *t = table(v); if (t) { *(volatile u64 *)o = (u64)t; X.seen++; } }
+    else if (U.f.func && wanted(k) && kind(o, k, sizeof k) == 8 && !strcmp(k, "Function")) { u64 *f = (u64 *)(o + U.f.func), v = q8(f); if (v - pe_game_at < pe_game_n) { u32 a = piece(v, 0); if (a) *(volatile u64 *)f = (u64)pe_g.base + a; } } } X.done = n; }
+static void *study_on(void *u) { (void)u; for (int i = 0; i < 100; i++) { sleep(i < 20 ? 1 : 5); study_pass(); } return 0; }
+/* where the game's code uses one of these texts */
+static void find_uses(void) {
+  enum { C = 1 << 16 }; u8 *b = malloc(C + 64); if (!b) return; struct { u64 at; int t; } w[64]; int nw = 0; for (u64 a = 0; a < pe_game_n; a += C) { size_t z = pe_game_n - a < C + 64 ? (size_t)(pe_game_n - a) : C + 64; if (get(U.b + a, b, z)) { int any = 0; for (size_t k = 0; k < z; k += 4096) if (get(U.b + a + k, b + k, z - k < 4096 ? z - k : 4096)) memset(b + k, 0, z - k < 4096 ? z - k : 4096); else any = 1; if (!any) continue; }
+    for (int t = 0; t < X.ntx; t++) { const u8 *s = U.img + X.tx[t].at; u16 f = *(u16 *)s; for (size_t i = 0; i + X.tx[t].n <= z && i < C; i += 2) if (*(u16 *)(b + i) == f && !memcmp(b + i, s, X.tx[t].n) && nw < 64) { w[nw].at = (u64)U.b + a + i; w[nw++].t = t; } } }
+  if (nw) for (u64 a = 0; a < pe_game_n; a += C) { size_t z = pe_game_n - a < C + 64 ? (size_t)(pe_game_n - a) : C + 64; if (get(U.b + a, b, z)) { int any = 0; for (size_t k = 0; k < z; k += 4096) if (get(U.b + a + k, b + k, z - k < 4096 ? z - k : 4096)) memset(b + k, 0, z - k < 4096 ? z - k : 4096); else any = 1; if (!any) continue; }
+    for (size_t i = 0; i + 7 <= z && i < C; i++) if ((b[i] & 0xFB) == 0x48 && b[i + 1] == 0x8D && (b[i + 2] & 0xC7) == 5) { u64 t = (u64)U.b + a + i + 7 + (s64)*(s32 *)(b + i + 3); for (int k = 0; k < nw; k++) if (w[k].at == t && X.nus < 128) { X.us[X.nus].use = (u64)U.b + a + i; X.us[X.nus++].t = w[k].t; } } } free(b); }
+void pu_study(const u8 *d, size_t n) {
+  if (!U.on || !pe_g.on) return; static const char K[] = "\0Default__Object"; int hit = 0; for (size_t i = 0; i + sizeof K <= n && !hit; i++) hit = !d[i] && !memcmp(d + i, K, sizeof K); if (!hit) return; int first = !X.on;
+  if (first) { X.z = plat_exec(pe_g.base + EX_AT, EX_N); if (!X.z) { pe_log("unreal: no room to show the plugin the game's tables"); return; } memset(X.z, 0, EX_N); for (u32 i = 0; i < EX_FN; i++) *(u32 *)(X.z + i * 12) = 0xFFFFFFF0u; X.at = (EX_FN * 12 + 15) & ~15u; U.img[TX_AT - 16] = 1; }
+  for (size_t i = 0; i + 3 < n; i++) { size_t k = 0; char s[96]; while (i + k < n && k < 95 && (an_(d[i + k]) || d[i + k] == '_')) { s[k] = (char)d[i + k]; k++; } if (k >= 3 && k < 95 && i + k < n && !d[i + k] && X.nkey < 900) { s[k] = 0; if (!wanted(s)) { u32 h = hsh(s), q = h & 1023; while (X.key[q]) q = (q + 1) & 1023; X.key[q] = h; X.nkey++; } } i += k; }
+  if (first) { u32 at = TX_AT; for (size_t i = 0; i + 16 < n; i++) { size_t k = 0; while (i + k * 2 + 1 < n && d[i + k * 2] > 31 && d[i + k * 2] < 127 && !d[i + k * 2 + 1]) k++; if (k < 6) continue; size_t z = k * 2 + 2; for (size_t st = 0; st < (d[i + 1] ? 0 : 2) && k - st >= 6; st++) if (X.ntx < 32 && z < 200 && at + z < PU_IMP + 0x8000) { memcpy(U.img + at, d + i + st * 2, z - st * 2); X.tx[X.ntx].at = at; X.tx[X.ntx++].n = (u32)(z - st * 2); at = (at + (u32)z + 15) & ~15u; } i += z - 2; } find_uses(); }
+  X.on = 1; study_pass(); pe_log("unreal: the plugin studies the game: %d default objects shown to it, %d of its texts used in the game's code", X.seen, X.nus); if (!first) return; { u8 *q = pe_g.base; mprotect(q, 0x10000, PROT_READ | PROT_WRITE); *(u32 *)(q + 128 + 24 + 112 + 24) = EX_AT; *(u32 *)(q + 128 + 24 + 112 + 28) = EX_FN * 12; mprotect(q, 0x10000, PROT_READ); }
+  pthread_t th; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 1 << 17); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); pthread_create(&th, &at, study_on, 0); }
 static void make(void) {
   for (u32 i = 0; i < sizeof PT / sizeof *PT; i++) { u32 at = 0x1000 + i * 0x100; const char *p = PT[i].p; if (*p == '@') p++; while (*p) { if (*p == ' ') { p++; continue; } if (*p == '|') { s32 r = (s32)DA[PT[i].t] - (s32)(at + 4); memcpy(U.img + at, &r, 4); at += 4; p++; continue; }
       if (*p == '?') { int k = 0; const char *q = p; while (k < 4 && q[0] == '?') { k++; q += 2; while (*q == ' ') q++; } if (k == 4) { s32 r = (s32)DA[T_ONE] - (s32)(at + 4); if (U.img[at - 1] == 0xE8) r = (s32)DA[T_ANY] - (s32)(at + 4); memcpy(U.img + at, &r, 4); at += 4; } else at += k; p = q; continue; } U.img[at++] = (u8)strtol(p, 0, 16); p += 2; } }
@@ -97,6 +140,6 @@ int pu_start(u8 *game, u8 **map, size_t *n) {
   char *t = plat_get("profile.txt", 0); if (!t) return -1; int r = ue_profile_parse(t, &U.f); free(t); if (r || !U.f.unreal || !U.f.items || !U.f.names) return -1; U.b = game; int same = 0; for (int i = 0; i < U.f.nck; i++) same += q8(game + U.f.ck_at[i]) == (u64)game + U.f.ck_to[i]; if (!U.f.nck || same * 4 < U.f.nck * 3) { pe_log("unreal: this isn't the version of the game MADHOUSE studied"); return -1; }
   int w = 0; while (count() < 5000 && w++ < 1200) usleep(250000); if (count() < 5000) { pe_log("unreal: the game's objects never appeared"); return -1; } for (w = 0; !find_slots() && w < 40; w++) sleep(3);
   { refresh(); sh_on = *(int *)(sha + 0x24) > 0; pthread_t th; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 1 << 17); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (sh_on) pthread_create(&th, &at, keep_up, 0); if (U.f.stride != PCS) pe_log("unreal: the object list is %d bytes an entry here, the plugin gets it in the PC's %d", U.f.stride, PCS); }
-  U.n = 0x90000; U.img = calloc(1, U.n); if (!U.img) return -1; make(); gm_head h = { { 'M', 'H', 'G', 'M' }, GM_VER, 0x200000, 0x65000000, 0, 2, 0, 0, 0, 0x140000000ull, 0, "a stand-in made from Unreal itself" }; gm_sec s[2] = { { 0x1000, 0x8F000, 0x60000020u, ".text" }, { DATA, 0x100000, 0xC0000040u, ".data" } }; u8 *m = malloc(sizeof h + sizeof s); if (!m) return -1; memcpy(m, &h, sizeof h); memcpy(m + sizeof h, s, sizeof s); *map = m; *n = sizeof h + sizeof s; U.on = 1;
+  U.n = 0x90000; U.img = calloc(1, U.n); if (!U.img) return -1; make(); gm_head h = { { 'M', 'H', 'G', 'M' }, GM_VER, 0x200000, 0x65000000, 0, 3, 0, 0, 0, 0x140000000ull, 0, "a stand-in made from Unreal itself" }; gm_sec s[3] = { { 0x1000, PU_IMP - 0x1000, 0x60000020u, ".text" }, { PU_IMP, 0x90000 - PU_IMP, 0x40000040u, ".rdata" }, { DATA, 0x100000, 0xC0000040u, ".data" } }; u8 *m = malloc(sizeof h + sizeof s); if (!m) return -1; memcpy(m, &h, sizeof h); memcpy(m + sizeof h, s, sizeof s); *map = m; *n = sizeof h + sizeof s; U.on = 1;
   pe_log("unreal: %d objects; the plugin gets a stand-in for the PC program", count()); return 0;
 }

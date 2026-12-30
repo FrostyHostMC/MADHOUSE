@@ -26,7 +26,7 @@ int pe_unlock(u64 a, u64 n, int write), pe_commit(void); void *pe_mem(u64 want, 
 void *pe_to_mod(u64 fn, unsigned sig);
 /* a stand-in for an Unreal game's PC program (unreal.c) */
 #define PU_IMP 0x88000u      /* where the stand-in says what it takes from Windows */
-int pu_isobj(u64 p), pu_func(void); void pu_ready(void); u64 pu_real(u64 v); int pu_start(u8 *game, u8 **map, size_t *n), pu_on(void), pu_code(u32 rva, void *to, u32 n); u64 pu_var(u32 a), pu_guess(u64 ip, u32 a, u32 base, int disp, int size, int indexed), pu_call(u32 a, u64 c, u64 d, int *own);
+int pu_isobj(u64 p), pu_func(void); void pu_ready(void); void pw_exe_see(const u8 *d, size_t n); const char *pw_exe(void); u64 pu_real(u64 v), pu_thru(u64 v); void pu_study(const u8 *d, size_t n); int pu_start(u8 *game, u8 **map, size_t *n), pu_on(void), pu_code(u32 rva, void *to, u32 n); u64 pu_var(u32 a), pu_guess(u64 ip, u32 a, u32 base, int disp, int size, int indexed), pu_call(u32 a, u64 c, u64 d, int *own);
 /* start: loads every plugin under dir. 0 when at least one runs */
 int pe_start(u8 *game, size_t gamen, const char *dir);
 /* exceptions */

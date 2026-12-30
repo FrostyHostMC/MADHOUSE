@@ -1,14 +1,14 @@
 /* MADHOUSE. Copyright (C) 2026 StoneByte. GPL-3.0-or-later, see NOTICE. */
 /* Game archives: list what is inside, read a file, and write a copy with files changed or added. Recognised by what is
  * in them, never by which game they belong to. Every other file in the copy keeps its exact stored bytes.
- * RAGE RPF7, Bethesda BSA and BA2, Dunia FAT/DAT, PSARC, ZIP, id PACK and RAGE IMG. An archive inside an archive works like a folder. */
+ * RAGE RPF7 and RPF3, Bethesda BSA and BA2, Dunia FAT/DAT, PSARC, ZIP, id PACK and RAGE IMG. An archive inside an archive works like a folder. */
 #pragma once
 #include <zlib.h>
 #include <lzma.h>
 #ifdef __x86_64__
 #include <immintrin.h>
 #endif
-enum { A_NONE, A_RPF, A_BSA, A_BA2, A_FAT, A_PSARC, A_ZIP, A_PACK, A_ZDIR, A_IMG };
+enum { A_NONE, A_RPF, A_BSA, A_BA2, A_FAT, A_PSARC, A_ZIP, A_PACK, A_ZDIR, A_IMG, A_RPF3 };
 typedef struct { char *n; uint64_t off, st, sz; uint32_t a, b; int ix; uint8_t cmp, enc, res; } aent;     /* st: bytes on disk, sz: real size */
 typedef struct { char eboot[P]; uint8_t k[4][32]; int nk; uint8_t tab[3232]; int ht, tried; } akeys;       /* found in the game's own program */
 typedef struct { int kind, fd, fdat, own, n, cap, bad; uint64_t base, len; char name[256]; aent *e; uint8_t key[32]; int enc, keyed; uint32_t h[12]; uint8_t *toc; size_t tocn; akeys *ks; char path[P]; int zfd[32], zn; uint64_t zl[32]; } arc;
@@ -175,12 +175,12 @@ static void aw(awr *w, const void *b, size_t n); static void apad(awr *w, uint64
 #include "imgv3.h"
 static int arc_kind(const uint8_t *b, const char *name) {
   if (!strcasecmp(base(name), "zdir.bin")) return A_ZDIR; if (im_name(name)) return memcmp(b, "VER2", 4) ? A_IMG : A_NONE;
-  if (!memcmp(b, "7FPR", 4)) return A_RPF; if (!memcmp(b, "BSA\0", 4)) return A_BSA; if (!memcmp(b, "BTDX", 4)) return A_BA2; if (!memcmp(b, "3TAF", 4)) return A_FAT; if (!memcmp(b, "PSAR", 4)) return A_PSARC; if (!memcmp(b, "PACK", 4)) return A_PACK;
+  if (!memcmp(b, "7FPR", 4)) return A_RPF; if (!memcmp(b, "RPF3", 4)) return A_RPF3; if (!memcmp(b, "BSA\0", 4)) return A_BSA; if (!memcmp(b, "BTDX", 4)) return A_BA2; if (!memcmp(b, "3TAF", 4)) return A_FAT; if (!memcmp(b, "PSAR", 4)) return A_PSARC; if (!memcmp(b, "PACK", 4)) return A_PACK;
   if (!memcmp(b, "PK\3\4", 4) && !in(ext(name), ".zip|.7z|.rar|.jar|.apk")) return A_ZIP; return A_NONE;
 }
 static int arc_start(arc *a, const char *path, char *err, size_t en) {
   uint8_t b[16] = { 0 }; if (a->len < 16 || rdat(a->fd, b, 16, a->base)) return -1; a->kind = arc_kind(b, a->name); err[0] = 0; int r = -1;
-  switch (a->kind) { case A_RPF: r = rpf_open(a, err, en); break; case A_BSA: r = bsa_open(a); break; case A_BA2: r = ba2_open(a, err, en); break; case A_FAT: r = path ? fat_open(a, path, err, en) : -1; break; case A_PSARC: r = psarc_open(a, err, en); break; case A_ZIP: r = zip_open(a); break; case A_PACK: r = pack_open(a); break; case A_ZDIR: r = zdir_open(a, path, err, en); break; case A_IMG: r = img_open(a, err, en); break; default: snprintf(err, en, "Not an archive"); }
+  switch (a->kind) { case A_RPF: r = rpf_open(a, err, en); break; case A_RPF3: r = rpf3_open(a, err, en); break; case A_BSA: r = bsa_open(a); break; case A_BA2: r = ba2_open(a, err, en); break; case A_FAT: r = path ? fat_open(a, path, err, en) : -1; break; case A_PSARC: r = psarc_open(a, err, en); break; case A_ZIP: r = zip_open(a); break; case A_PACK: r = pack_open(a); break; case A_ZDIR: r = zdir_open(a, path, err, en); break; case A_IMG: r = img_open(a, err, en); break; default: snprintf(err, en, "Not an archive"); }
   if (r && !err[0]) snprintf(err, en, "This archive is damaged or of a kind MADHOUSE can't open"); return r;
 }
 static uint8_t *arc_get(arc *a, int i, size_t *n);
@@ -194,7 +194,7 @@ static int arc_open(arc *a, const char *path, akeys *ks, char *err, size_t en) {
 static int arc_sub(arc *a, int i, arc *s, char *err, size_t en) {   /* an archive stored plainly inside this one */
   aent *e = &a->e[i]; if (e->cmp || e->enc || e->st < 32) return -1; memset(s, 0, sizeof *s); s->fd = a->fd; s->fdat = -1; s->ks = a->ks; s->base = a->base + e->off; s->len = e->st; snprintf(s->name, sizeof s->name, "%.255s", base(e->n)); if (arc_start(s, 0, err, en)) { arc_close(s); return -1; } if (s->kind == A_PSARC) psarc_names(s); return 0;
 }
-static int nested_kind(arc *a, int i) { aent *e = &a->e[i]; uint8_t b[16]; if (a->fdat >= 0 || e->cmp || e->enc || e->res || e->st < 32 || rdat(a->fd, b, 16, a->base + e->off)) return 0; int k = arc_kind(b, e->n); return k == A_FAT || k == A_ZIP || k == A_ZDIR || k == A_IMG ? 0 : k; }
+static int nested_kind(arc *a, int i) { aent *e = &a->e[i]; uint8_t b[16]; if (a->fdat >= 0 || e->cmp || e->enc || e->res || e->st < 32 || rdat(a->fd, b, 16, a->base + e->off)) return 0; int k = arc_kind(b, e->n); return k == A_FAT || k == A_ZIP || k == A_ZDIR || k == A_IMG || k == A_RPF3 ? 0 : k; }
 /* the unpacked contents of one file */
 static uint8_t *arc_get(arc *a, int i, size_t *n) {
   aent *e = &a->e[i]; uint64_t st = e->st, off = e->off; *n = 0; if (st > A_MAX || e->sz > A_MAX) return 0; uint8_t *s = malloc(st + 16), *o = 0; if (!s) return 0; if (rdat(a_fd(a, i), s, st, (a->fdat >= 0 ? 0 : a->base) + off)) goto bad;
@@ -298,7 +298,7 @@ static int arc_put(arc *a, achg *c, int nc, const char *out, char *err, size_t e
       else { if (e && e->res) { snprintf(err, en, "%.100s isn't in the form this archive needs", c[i].name); goto end; } uint8_t mg[16] = { 0 }; memcpy(mg, b, n < 16 ? n : 16); q->a = n; if ((e ? e->cmp : 1) && n && !arc_kind(mg, c[i].name)) { size_t cn; uint8_t *cp = defl(b, n, &cn, -15); if (cp && cn < 0xffffff) { free(b); q->b = cp; q->n = cn; q->cmp = 1; } else free(cp); } if (e && e->enc && a->enc && a->enc != 0x4e45504f) { aes_run(a->keyed && a->ks->ht ? rpf_key(a, e->n, n) : a->key, q->b, q->n, 1); q->enc = 1; q->b2 = e->b; } } }
     else if (a->kind == A_ZIP) { q->a = crc32(0, b, n); if (e ? e->cmp : 1) { size_t cn; uint8_t *cp = defl(b, n, &cn, -15); if (cp) { free(b); q->b = cp; q->n = cn; q->cmp = 1; } } } }
   { char tp[P]; snprintf(tp, sizeof tp, "%.1010s.part", out); awr w = { open(tp, O_RDWR | O_CREAT | O_TRUNC, 0777), 0, 0 }; if (w.fd < 0) { snprintf(err, en, "Couldn't write the archive"); goto end; }
-    switch (a->kind) { case A_RPF: rc = rpf_put(a, t, tn, nw, who, &w, err, en); break; case A_BSA: rc = bsa_put(a, t, tn, nw, who, &w); break; case A_BA2: rc = ba2_put(a, t, tn, nw, who, &w); break; case A_FAT: rc = fat_put(a, t, tn, nw, who, &w, out); break; case A_PSARC: rc = psarc_put(a, t, tn, nw, who, &w, err, en); break; case A_ZIP: rc = zip_put(a, t, tn, nw, who, &w); break; case A_PACK: rc = pack_put(a, t, tn, nw, who, &w); break; case A_ZDIR: rc = zdir_put(a, t, tn, nw, who, &w, out, err, en); break; case A_IMG: rc = img_put(a, t, tn, nw, who, &w, err, en); break; }
+    switch (a->kind) { case A_RPF: rc = rpf_put(a, t, tn, nw, who, &w, err, en); break; case A_RPF3: rc = rpf3_put(a, t, tn, nw, who, &w, err, en); break; case A_BSA: rc = bsa_put(a, t, tn, nw, who, &w); break; case A_BA2: rc = ba2_put(a, t, tn, nw, who, &w); break; case A_FAT: rc = fat_put(a, t, tn, nw, who, &w, out); break; case A_PSARC: rc = psarc_put(a, t, tn, nw, who, &w, err, en); break; case A_ZIP: rc = zip_put(a, t, tn, nw, who, &w); break; case A_PACK: rc = pack_put(a, t, tn, nw, who, &w); break; case A_ZDIR: rc = zdir_put(a, t, tn, nw, who, &w, out, err, en); break; case A_IMG: rc = img_put(a, t, tn, nw, who, &w, err, en); break; }
     if (close(w.fd) || w.bad) rc = -1; if (!rc && rename(tp, out)) rc = -1; if (rc) { unlink(tp); if (!err[0]) snprintf(err, en, "Couldn't write the archive. Is there enough free space?"); } }
 end: for (int i = 0; i < nc; i++) { free(nw ? nw[i].b : 0); if (nw && nw[i].tmp[0]) { close(nw[i].fd); unlink(nw[i].tmp); } } free(nw); free(t); free(who); free(done); return rc;
 }

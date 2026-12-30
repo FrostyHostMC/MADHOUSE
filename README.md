@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.33_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.34_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,19 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.33
+## What's new in 0.9.34
+
+Some mods MADHOUSE used to refuse now install, without needing a PC program.
+
+- **ReShade add-ons** (`.addon64`) that only use ReShade to get started run like any other plugin.
+- **007 First Light:** mods in Simple Mod Framework's source form are built on the console from your own game, as long as they only change values.
+- **PC version of GTA IV:** sound mods go into the game's `.rpf` sound archives by themselves.
+- A mod with several options starts with the one that fits your game best.
+- If a mod can't be built, the message says why.
+
+**Tested on a PC only, not on a PS5 yet.**
+
+## What was new in 0.9.33
 
 - **MADDS4: use a DualShock 4 in PS5 games.** Open **Settings**, then **PS4 controllers**. Start it, press **Add a controller**, and hold Share and PS on the controller. It can start by itself with MADHOUSE. The PS5 sees the controller as a DualSense, so no game is patched. It's built on [AnyPad](https://codeberg.org/elmonomalva0/Any-Pad-ps5) by elmonomalva0.
 
@@ -39,7 +51,7 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 - **VIModLoader 0.36** for GTA VI. After updating, restart the PS5 once.
 - When a mod can't be used, the reason is clearer.
 
-**Tested on a PC only, not on a PS5 yet.** ReShade add-ons (`.addon64`) and mods in Simple Mod Framework's source form still can't be used.
+**Tested on a PC only, not on a PS5 yet.** 
 
 ## What was new in 0.9.31
 
@@ -229,6 +241,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, whose source showed how such mods are laid out, and whose exception code the plugin loader is built on
 - **elmonomalva0** for [AnyPad PS5](https://codeberg.org/elmonomalva0/Any-Pad-ps5) (GPL-3.0-or-later), which MADDS4 is built on, and **SAD-DAB** for confirming it on 14.23
 - **derx05** for the [007 First Light toolbox](https://github.com/derx05/gaming-007FirstLight-toolbox) and **glacier-modding** for RPKG-Tool, which document the format of Glacier's archives and lists
+- **Atampy26** for [glacier-bin1](https://github.com/atampy25/glacier-bin1) and [quickentity-rs](https://github.com/atampy25/quickentity-rs), which show how Glacier's scene files are laid out
 - **Darkatek7** and contributors for [ProsperoSunshine](https://github.com/Darkatek7/ProsperoSunshine) (GPL-3.0). MADHOUSE uses its code to read the PS5's picture and sound and to add a controller
 - **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh) with the people behind ntfy.envs.net, ntfy.adminforge.de and ntfy.hostux.net, which passes the first two notes on when you're away
 - **quer3q** for [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng) (GPL-3.0), which MADHOUSE downloads for games that need it

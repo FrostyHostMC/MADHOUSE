@@ -26,9 +26,9 @@
 | Mod | Games | Status | Notes |
 |---|---|---|---|
 | `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
-| `.rpkg` | 007 First Light, Hitman | 🧪 | Several mods at once. Simple Mod Framework source mods (`.entity.patch.json`) can't be used |
+| `.rpkg` | 007 First Light, Hitman | 🧪 | Several mods at once. Simple plans in Simple Mod Framework's source form (`.entity.patch.json` that sets values) are built on the console from the game's own files. Bigger ones still need the PC tool |
 | Mod menus that are one `.dll` | Unreal | 🧪 | |
-| ReShade add-ons (`.addon64`) | All | ❌ | Windows programs made for ReShade itself |
+| ReShade add-ons (`.addon64`) | Unreal games on PS5 | 🧪 | Those that only use ReShade to get started, with the same limits as other Windows plugins. Not those that draw through ReShade |
 | Split screen | Unreal | 🧪 | An experiment. Some games won't take a second player |
 | Lua scripts (UE4SS) | Unreal | ✅ | Several mods run well, in one game so far. One large mod still crashed the game |
 | Blueprint mods (`LogicMods`) | Unreal | 🧪 | MADHOUSE starts them in every level |
@@ -44,7 +44,7 @@
 | Plugins and scripts (`.esp` `.esm` `.esl` `.pex`) | Skyrim | 🧪 | |
 | PC textures and animations | Skyrim | ❌ | They need converting to the PS5's own kind. MADHOUSE says so when you add one |
 | SKSE plugins | Skyrim | ❌ | Windows machine code |
-| Files inside packed game files | RPF, IMG, BSA, BA2, FAT/DAT, PSARC, PAK, ZDIR, ZIP | 🧪 | Checked on copies of real game files. Not BA2 texture packs |
+| Files inside packed game files | RPF (7, and 3 for PC sound archives), IMG, BSA, BA2, FAT/DAT, PSARC, PAK, ZDIR, ZIP | 🧪 | Checked on copies of real game files. Not BA2 texture packs |
 | .NET scripts (`.net.dll`) and Lua scripts | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's own engine. `.cs` source files don't |
 | ScriptHook plugins (`.asi`, native `.dll`) | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's translator, whatever the plugin is. Plugins that only change the PC program can't |
 | `.stage`, `.suit`, `.modular` | Marvel's Spider-Man 2 | 🧪 | Give the same index and bytes as the PC installer in tests |

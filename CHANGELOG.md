@@ -9,6 +9,18 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.34 beta (December 30, 2026)
+
+Tested on a PC only, not on a PS5 yet.
+
+- ReShade add-ons (`.addon64`) that only use ReShade to get started run in the plugin runner. Those that draw through ReShade are refused with the reason.
+- Plugins that study an Unreal game themselves (default objects, the text a function uses, entries in a class's table) find what they look for, and hooks they put into a class's table are translated.
+- 007 First Light: `.entity.patch.json` plans that set values are built on the console. The scene comes out of the player's own game.
+- RPF3, the sound archives of the PC version of GTA IV: open, replace, rebuild.
+- Mods with options start with the one whose files fit the game best.
+- Fixed: a mod that couldn't be built was still reported as on, without the reason.
+- Still broken: plugins that need one exact PC version of a game, ReShade effect files, and GTA IV plugins for the PC program on the Xbox 360-based port.
+
 ## 0.9.33 beta (December 30, 2026)
 
 - MADDS4: DualShock 4 and some other controllers in PS5 games, with start, stop and start by itself. Settings, PS4 controllers. Not tested on a console by us yet.

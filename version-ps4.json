@@ -1,11 +1,11 @@
 {
- "version": "0.9.33",
- "sha256": "c8db63b44718a22c77aba2799e2fba52521f469c6993e53a264e0265d5d796da",
- "size": 6670592,
+ "version": "0.9.34",
+ "sha256": "9dbe015b92299f5d23e699d54950bb768cd94ba692be24569e71346d12bc583e",
+ "size": 6686976,
  "notes": [
-  "MADDS4: use a DualShock 4 in PS5 games. Settings, then PS4 controllers.",
-  "It can start by itself with MADHOUSE. No game is patched.",
-  "Leave your DualSense on while it runs: if it switches off, it can blink blue until you restart the PS5.",
-  "Not tested on a console by us yet."
+  "ReShade add-ons that only use ReShade to start now run",
+  "007 First Light: simple Simple Mod Framework mods are built on the console",
+  "PC version of GTA IV: sound mods go into the game's sound archives",
+  "Mods with options start with the one that fits your game best"
  ]
 }
