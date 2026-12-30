@@ -28,6 +28,7 @@
 | Lua scripts (UE4SS) | Unreal | ✅ | Several mods run well, in one game so far. One large mod still crashed the game |
 | PS4 games on a PS5, file mods | PS4 games | ⚠️ | New, not confirmed on a console |
 | MADHOUSE on a PS4, file mods | PS4 games | ⚠️ | New, not confirmed on a console |
+| Tailscale: reach MADHOUSE and the PS5 from anywhere | PS5 | 🧪 | Switch in Settings. Runs ps5-tailscale by holdmysocks |
 | ReShade presets | Native PS5 games | ✅ | Nearly every preset tried works, in one game so far. MADHOUSE rebuilds the look from the preset's own values |
 | ReShade effect files (`.fx`) | Native PS5 games | ❌ | A [test tool](../src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. Not in the app yet |
 | FPS limit, 120 Hz, graphics settings | Native PS5 games | ⚠️ | The frame counter works, and can show in the game. Going above a game's own limit isn't confirmed |

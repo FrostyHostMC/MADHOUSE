@@ -8,6 +8,15 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.23 beta (December 29, 2026)
+
+**Added**
+- Tailscale in Settings, through [ps5-tailscale](https://github.com/holdmysocks/ps5-tailscale) 0.7.6. MADHOUSE downloads it once, checks it against a fixed checksum, starts it, and starts it again with MADHOUSE. The login code and the state show in Settings. Switching it off stops it.
+- On a first start only your own devices are let in. Settings you already had stay.
+- Files sent with Taildrop show up under Add a file.
+
+Not in the PS4 version. MADHOUSE's part is tested on a PC, not on a PS5 yet.
+
 ## 0.9.22 beta (December 29, 2026)
 
 **Added**

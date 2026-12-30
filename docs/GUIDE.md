@@ -89,6 +89,15 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 
+## Use it away from home
+
+1. Make a free account at [tailscale.com](https://tailscale.com) and put the Tailscale app on your phone or PC.
+2. In MADHOUSE, open **Settings** and switch on **Play and mod from anywhere**. The first time, it downloads about 25 MB.
+3. Scan the code with your phone and log in to the same account.
+4. Settings then shows an address that starts with `100.`. Open it with `:6660` at the end, from any of your devices, anywhere.
+
+To send a mod from your phone, share the file to Tailscale and pick the PS5. It then shows up under **Add a file**. For Remote Play, add the PS5 by the same address in a client that takes one. Tailscale can't wake a PS5 from rest mode. Games on the PS5 don't go through it.
+
 ## PS4
 
 This is a first test version. Nobody has confirmed it on a real PS4 yet.

@@ -1,10 +1,9 @@
 {
- "version": "0.9.22",
- "sha256": "400aefea220af7187982f043902db6879058be23a9dc0fb1bcb9ef87e794b4c0",
- "size": 4753112,
+ "version": "0.9.23",
+ "sha256": "bedce25e6ca94515fe760e59410ee0d5284e69fdc7cac330b9ff4e5d364f990b",
+ "size": 4769496,
  "notes": [
-  "Windows plugins (.asi, .dll) of the ScriptHook kind run in a new translator, whatever the mod is",
-  "MADHOUSE no longer has its own versions of single mods",
-  "A switch for the file loader on the game's page"
+  "Play and mod from anywhere: Tailscale, switched on in Settings",
+  "Mods sent from your phone with Tailscale show up under Add a file"
  ]
 }

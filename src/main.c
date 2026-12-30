@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.22"
+#define MH_VERSION "0.9.23"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -406,7 +406,7 @@ static int qarg(const char *q, const char *k, char *o, size_t n) {
 }
 static void enc(char *o, size_t n, const char *s) { size_t i = 0; for (; *s && i < n - 4; s++) if (isalnum((uint8_t)*s)) o[i++] = *s; else i += sprintf(o + i, "%%%02X", (uint8_t)*s); o[i] = 0; }
 static int drop_list(sb *b, int k, const char *dir) { DIR *d = opendir(dir); struct dirent *e; if (!d) return k; while ((e = readdir(d)) && k < 200) if (e->d_name[0] != '.' && (arch_name(e->d_name) || in(ext(e->d_name), ".pak|.esp|.esm|.bsa|.ba2|" INSEXT))) { char p[P]; struct stat s; if (snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p || stat(p, &s)) continue; sbs(b, k++ ? "," : ""); sbs(b, "["); sbj(b, p); sbs(b, ","); sbj(b, e->d_name); sbf(b, ",%lld]", (long long)s.st_size); } closedir(d); return k; }
-static const char *DROP[] = { HOME "/inbox", ROOTFS "/mnt/usb0/madhouse", ROOTFS "/mnt/usb1/madhouse", ROOTFS "/mnt/usb2/madhouse", ROOTFS "/mnt/usb3/madhouse", 0 };
+static const char *DROP[] = { HOME "/inbox", ROOTFS "/mnt/usb0/madhouse", ROOTFS "/mnt/usb1/madhouse", ROOTFS "/mnt/usb2/madhouse", ROOTFS "/mnt/usb3/madhouse", ROOTFS "/data/tailscale/received", 0 };
 /* ---- updates: look on GitHub now and then, and put a new version in place when the player says so ---- */
 #ifdef MH_PS4
 #define ELFN "madhouse-ps4.elf"
@@ -578,6 +578,7 @@ static void *play_go(void *u) {
 }
 static void part_link(int s);
 #include "sound.h"
+#include "tail.h"
 #ifdef MH_PS4
 /* the same page, talking about the console it runs on */
 static const unsigned char *page_here(void) { static unsigned char *p; if (p) return p; unsigned char *q = malloc(page_html_len); if (!q) return a_page_html; memcpy(q, a_page_html, page_html_len); for (size_t i = 0; i + 3 < page_html_len; i++) if (!memcmp(q + i, "PS5", 3) && !(i && q[i - 1] == '\'')) q[i + 2] = '4'; return p = q; }
@@ -595,7 +596,15 @@ static void *client(void *u) {
         #define AS(n, x, ty) { #n x, ty, a_##n, n##_len }
         static const struct { const char *n, *ty; const unsigned char *d; size_t l; } A[] = { AS(font, ".woff2", "font/woff2"), AS(head, ".woff2", "font/woff2"), AS(hero, ".png", "image/png"), AS(home_b, ".png", "image/png"), AS(home_f, ".png", "image/png"), AS(cover_b, ".png", "image/png"), AS(cover_f, ".png", "image/png"), AS(cyl, ".png", "image/png"), AS(cut, ".png", "image/png"), AS(tick, ".wav", "audio/wav"), AS(spin, ".wav", "audio/wav"), AS(shot, ".wav", "audio/wav"), AS(open, ".wav", "audio/wav") };
         size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; { size_t z = 0; uint8_t *own = in(t + 3, "shot.wav|spin.wav|open.wav") ? (t[strlen(t) - 4] = 0, snd_file(t + 3, &z)) : 0; if (own) { reply(s, 200, "audio/wav", own, z); free(own); goto out; } } if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
-      else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip") || !strcmp(t, "/report.zip")) w_zip(s, t + 1); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s); else if (!known) text(s, 404, "no");
+      else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip") || !strcmp(t, "/report.zip")) w_zip(s, t + 1); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s);
+      else if (!strcmp(t, "/tsinfo")) { sb b2 = { 0 };
+#ifndef MH_PS4
+        ts_json(&b2);
+#else
+        sbs(&b2, "{}");
+#endif
+        reply(s, 200, "application/json", b2.s, b2.n); free(b2.s); } else if (!strcmp(t, "/tsqr")) { size_t qn = 0; char *qd = ts_ask("GET", "/qr.png", &qn); if (qd) reply(s, 200, "image/png", qd, qn); else text(s, 404, "no"); free(qd); }
+      else if (!known) text(s, 404, "no");
       else if (!strcmp(t, "/game")) w_game(s, tid); else if (!strcmp(t, "/list")) w_list(s, &g); else if (!strcmp(t, "/keysrc")) { char w[4]; qarg(q, "web", w, sizeof w); w_keysrc(s, tid, *w == '1'); } else if (!strcmp(t, "/find")) { char pg[8]; qarg(q, "q", nm, sizeof nm); qarg(q, "page", pg, sizeof pg); { char si[12]; qarg(q, "site", si, sizeof si); if (!strcmp(si, "nexus")) w_nexus(s, &g, nm, atoi(pg)); else w_find(s, &g, nm, atoi(pg)); } } else if (!strcmp(t, "/files")) { qarg(q, "id", nm, sizeof nm); w_files(s, nm); } else text(s, 404, "no");
       goto out; }
     if (strcmp(m, "POST") || !ours) { text(s, 403, "no"); goto out; }   /* other websites can't add that header */
@@ -607,6 +616,7 @@ static void *client(void *u) {
     if (!strcmp(t, "/snd")) { char vo[8], ms[24]; qarg(q, "n", nm, sizeof nm); qarg(q, "v", vo, sizeof vo); if (!same_box(s)) { text(s, 409, "elsewhere"); goto out; } if (!strcmp(nm, "way")) { snd_way(atoi(vo)); snd_on(1); text(s, 200, "ok"); goto out; } if (!strcmp(nm, "on") || !strcmp(nm, "new") || !strcmp(nm, "off")) { if (nm[1] == 'f') snd_stop(); else snd_on(nm[0] == 'n'); text(s, 200, "ok"); goto out; } int r = snd_play(nm, atoi(vo) / 100.f); snprintf(ms, sizeof ms, "%x", r); text(s, r < 0 ? 500 : 200, r < 0 ? ms : r ? "own" : "ok"); goto out; }
     if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
+    if (!strcmp(t, "/ts")) { char v2[4]; qarg(q, "v", v2, sizeof v2); ts_set(*v2 == '1'); text(s, 200, "ok"); goto out; } if (!strcmp(t, "/tsout")) { free(ts_ask("POST", "/api/logout", 0)); text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/note")) {                    /* a few words from the page, such as why a sound didn't play; they go in the report */
       char w[160]; qarg(q, "t", w, sizeof w); for (char *c = w; *c; c++) if ((uint8_t)*c < 32 || (uint8_t)*c > 126) *c = ' '; size_t n = 0; char *o = slurp(HOME "/page.txt", 16384, &n); sb b = { 0 }; if (o && n < 8000) sbn(&b, o, n); free(o); sbf(&b, "%s %s\n", MH_VERSION, w); if (*w) spit(HOME "/page.txt", b.s, b.n); free(b.s); text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/tile")) { unlink(TILEV); tile(); text(s, 200, "ok"); goto out; }
@@ -678,7 +688,7 @@ int main(void) {
   pthread_attr_t at; pthread_t th; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 4 << 20); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); pthread_create(&th, &at, worker, 0); jobt j; memset(&j, 0, sizeof j); strcpy(j.act, "scan"); push(j);
   orphans(); lock_check();
 #ifndef MH_PS4
-  nx_write(); if (any_wants()) part_save(); tile();
+  nx_write(); if (any_wants()) part_save(); tile(); if (isfile(TS_ON)) ts_go(0);
 #endif
   pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, starter, 0); pthread_create(&th, &at, apr_watch, 0); pthread_create(&th, &at, up_watch, 0); pthread_create(&th, &at, follow_watch, 0); 
 #ifdef MH_PS4
