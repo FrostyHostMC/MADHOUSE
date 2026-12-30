@@ -26,13 +26,17 @@ function FS:StartsWith(p) p = tostring(p); return self.v:lower():sub(1, #p) == p
 function FS:EndsWith(p) p = tostring(p); return p == "" or self.v:lower():sub(-#p) == p:lower() end
 function FS:ToUpper() return FString(self.v:upper()) end; function FS:ToLower() return FString(self.v:lower()) end
 function FS:Append(p) self.v = self.v .. tostring(p) end; function FS:Clear() self.v = "" end
+function FS:Empty() self.v = "" end; function FS:Find(s) return (self.v:find(tostring(s), 1, true)) end
 function FString(s) return setmetatable({ v = tostring(s) }, FS) end
-reg["mh.fstring"] = FString
+reg["mh.fstring"] = FString; FAnsiString, FUtf8String = FString, FString
 local rawtype = type
 function print(...)
   local t = table.pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end
   mh.log(table.concat(t, "\t", 1, t.n))
 end
+
+println = print
+function LoadExport() return nil end      -- console programs don't export names
 
 -- files: every path lands in this game's own folder ------------------------
 local File = {}; File.__index = File; File.__name = "FILE*"
@@ -179,7 +183,13 @@ function U:GetAllRows() local l = {}; for i, r in ipairs(self:mh_rows()) do l[i]
 function U:CallFunction(f, ...) return f(self, ...) end
 function U:Reflection() local s = self; return { GetProperty = function(_, n) return s:GetProperty(n) end } end
 function U:ProcessConsoleExec(cmd) lib("KismetSystemLibrary"):ExecuteConsoleCommand(self, tostring(cmd), nil); return true end
-function U:GetFunctionFlags() return 0 end
+function U:GetFunctionFlags() return self:mh_ff() end; function U:SetFunctionFlags(v) self:mh_ff(v) end
+function __Delegate:type() return "MulticastDelegateProperty" end
+function __Delegate:Broadcast(...) for _, b in ipairs(self:GetBindings() or {}) do b.Object[b.FunctionName:ToString()](b.Object, ...) end end
+local function softpath(s) return tostring(lib("KismetSystemLibrary"):Conv_SoftObjectReferenceToString(s)) end
+function __Raw:GetAssetPathName() return FName((softpath(self):gsub(":.*", ""))) end
+function __Raw:GetSubPathString() return softpath(self):match(":(.*)") or "" end
+__Delegate, __Raw = nil, nil
 function StaticConstructObject(class, outer) return lib("GameplayStatics"):SpawnObject(class, outer) end
 function LoadAsset(path)
   local had = find(path); if had:IsValid() then return had end
@@ -258,7 +268,7 @@ RegisterLoadMapPreHook, RegisterLoadMapPostHook = function() end, adder(onmap)
 RegisterInitGameStatePreHook, RegisterInitGameStatePostHook = function() end, adder(onstate)
 RegisterBeginPlayPreHook, RegisterEndPlayPreHook, RegisterEndPlayPostHook = function() end, function() end, function() end
 -- tools for making mods on a PC: they write large files and do nothing for the game
-for _, n in ipairs { "GenerateSDK", "DumpAllObjects", "DumpUSMAP", "DumpStaticMeshes", "DumpAllActors", "GenerateUHTCompatibleHeaders", "GenerateLuaTypes", "CreateLogicModsDirectory" } do _G[n] = function() mh.log(n .. " is a tool for the PC and was skipped") end end
+for _, n in ipairs { "GenerateSDK", "DumpAllObjects", "DumpUSMAP", "DumpJMAP", "DumpStaticMeshes", "DumpAllActors", "GenerateUHTCompatibleHeaders", "GenerateLuaTypes", "CreateLogicModsDirectory" } do _G[n] = function() mh.log(n .. " is a tool for the PC and was skipped") end end
 RegisterBeginPlayPostHook = function(f) NotifyOnNewObject("/Script/Engine.Actor", function(o) f(setmetatable({ o = o }, PV)) end) end
 for _, n in ipairs { "ConsoleCommandHandler", "ConsoleCommandGlobalHandler", "ProcessConsoleExecPreHook", "ProcessConsoleExecPostHook", "CallFunctionByNameWithArgumentsPreHook", "CallFunctionByNameWithArgumentsPostHook", "ULocalPlayerExecPreHook", "ULocalPlayerExecPostHook" } do _G["Register" .. n] = function() end end
 RegisterCustomProperty = function() error("custom properties aren't supported", 2) end
@@ -393,10 +403,24 @@ end
 -- every frame --------------------------------------------------------------------
 local world, checkw, started = nil, 0, false
 local bundled = { cheatmanagerenablermod = 1, consolecommandsmod = 1, consoleenablermod = 1, splitscreenmod = 1, linetracemod = 1, bpml_genericfunctions = 1, bpmodloadermod = 1, keybinds = 1, actordumpermod = 1, jsbluaprofilermod = 1, shared = 1, eventviewermod = 1 }
+-- Blueprint mods: every level gets the mod's own actor, as the loader for the PC does it
+local blue, bluesaid = {}, {}
+local function bluemods(w)
+  for _, n in ipairs(blue) do
+    local path = "/Game/Mods/" .. n .. "/ModActor.ModActor_C"
+    local ok, e = pcall(function()
+      local c = LoadAsset(path); if not c:IsValid() then error("its actor " .. path .. " isn't in the pak, or this game can't read it", 0) end
+      local a = w:SpawnActor(c, {}, {}); if not a:IsValid() then error("the game didn't take its actor", 0) end
+      for _, f in ipairs { "PreBeginPlay", "PostBeginPlay" } do local ev = a[f]; if ev and ev:IsValid() then ev(a) end end
+    end)
+    local m = n .. (ok and " (Blueprint mod) is running" or " (Blueprint mod) didn't start: " .. tostring(e)); if bluesaid[n] ~= m then bluesaid[n] = m; mh.log(m) end
+  end
+end
 local function startmods()
   loadkeys(); local ran = {}
   for _, d in ipairs(mh.list("Mods/")) do
     if d.dir and not bundled[d.name:lower()] then
+      local bf = mh.open("Mods/" .. d.name .. "/blueprint.txt", "r"); if bf then blue[#blue + 1] = bf:read("a"); bf:close() end
       local base = "Mods/" .. d.name .. "/Scripts/"; local f = mh.open(base .. "main.lua", "r")
       if f then f:close(); current = d.name
         local loaded = {}
@@ -424,6 +448,7 @@ local function startmods()
       end
     end
   end
+  if #blue > 0 then table.insert(onmap, 1, function(_, p) bluemods(p:get()) end) end
   if #ran > 0 then mh.notify("MADHOUSE: " .. table.concat(ran, ", ") .. " running. Buttons are listed in MADHOUSE.") end
 end
 reg["mh.onframe"] = function()

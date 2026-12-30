@@ -115,8 +115,8 @@ static int probe_layout(void){
 }
 
 /* ---------- properties ---------- */
-enum {K_BAD,K_BOOL,K_I8,K_I16,K_I32,K_I64,K_U8,K_U16,K_U32,K_U64,K_F32,K_F64,K_ENUM,K_OBJ,K_WEAK,K_SOFT,K_IFACE,K_NAME,K_STR,K_TEXT,K_STRUCT,K_ARRAY,K_MAP,K_SET,K_RAW};
-static const struct{const char*n;int k;}KN[]={{"BoolProperty",K_BOOL},{"Int8Property",K_I8},{"Int16Property",K_I16},{"IntProperty",K_I32},{"Int64Property",K_I64},{"ByteProperty",K_U8},{"UInt16Property",K_U16},{"UInt32Property",K_U32},{"UInt64Property",K_U64},{"FloatProperty",K_F32},{"DoubleProperty",K_F64},{"EnumProperty",K_ENUM},{"ObjectProperty",K_OBJ},{"ObjectPtrProperty",K_OBJ},{"ClassProperty",K_OBJ},{"ClassPtrProperty",K_OBJ},{"WeakObjectProperty",K_WEAK},{"SoftObjectProperty",K_SOFT},{"SoftClassProperty",K_SOFT},{"InterfaceProperty",K_IFACE},{"NameProperty",K_NAME},{"StrProperty",K_STR},{"TextProperty",K_TEXT},{"StructProperty",K_STRUCT},{"ArrayProperty",K_ARRAY},{"MapProperty",K_MAP},{"SetProperty",K_SET}};
+enum {K_BAD,K_BOOL,K_I8,K_I16,K_I32,K_I64,K_U8,K_U16,K_U32,K_U64,K_F32,K_F64,K_ENUM,K_OBJ,K_WEAK,K_SOFT,K_IFACE,K_NAME,K_STR,K_TEXT,K_STRUCT,K_ARRAY,K_MAP,K_SET,K_RAW,K_MULTI,K_DELE};
+static const struct{const char*n;int k;}KN[]={{"BoolProperty",K_BOOL},{"Int8Property",K_I8},{"Int16Property",K_I16},{"IntProperty",K_I32},{"Int64Property",K_I64},{"ByteProperty",K_U8},{"UInt16Property",K_U16},{"UInt32Property",K_U32},{"UInt64Property",K_U64},{"FloatProperty",K_F32},{"DoubleProperty",K_F64},{"EnumProperty",K_ENUM},{"ObjectProperty",K_OBJ},{"ObjectPtrProperty",K_OBJ},{"ClassProperty",K_OBJ},{"ClassPtrProperty",K_OBJ},{"WeakObjectProperty",K_WEAK},{"SoftObjectProperty",K_SOFT},{"SoftClassProperty",K_SOFT},{"InterfaceProperty",K_IFACE},{"NameProperty",K_NAME},{"StrProperty",K_STR},{"TextProperty",K_TEXT},{"StructProperty",K_STRUCT},{"ArrayProperty",K_ARRAY},{"MapProperty",K_MAP},{"SetProperty",K_SET},{"MulticastInlineDelegateProperty",K_MULTI},{"DelegateProperty",K_DELE}};
 static struct{u8*c;int k;}kc[64];
 static int kind(u8*p){
   u8*c=PTR(p,8); u32 h=((u64)c>>4)%64; for(int i=0;i<64;i++,h=(h+1)%64){ if(kc[h].c==c)return kc[h].k; if(!kc[h].c)break; }
@@ -205,6 +205,7 @@ typedef struct{int k;int n;u8 b[1];}URAW;
 #define MN "FName"
 #define MR "RawValue"
 #define MT "FText"
+#define MD "MulticastDelegateProperty"
 static void push_obj(lua_State*L,u8*o){UO*u=lua_newuserdatauv(L,sizeof*u,0);u->p=o;u->i=o?O_INDEX(o):-1;luaL_setmetatable(L,MO);}
 static void push_two(lua_State*L,const char*mt,u8*p,u8*t,int own){own=own?lua_absindex(L,own):0;US*u=lua_newuserdatauv(L,sizeof*u,1);u->p=p;u->t=t;luaL_setmetatable(L,mt);if(own){lua_pushvalue(L,own);lua_setiuservalue(L,-2,1);}}
 static void push_name(lua_State*L,const void*n){memcpy(lua_newuserdatauv(L,8,0),n,8);luaL_setmetatable(L,MN);}
@@ -236,6 +237,7 @@ static void push_val(lua_State*L,u8*p,u8*a,int own){
   case K_STRUCT:push_two(L,MS,a,PTR(p,G.sub),own);break;
   case K_ARRAY:push_two(L,MA,a,p,own);break;
   case K_MAP:case K_SET:push_two(L,MM,a,p,own);break;
+  case K_MULTI:case K_DELE:if(sz==16){push_two(L,MD,a,p,own);break;} /* fall through */
   default:push_raw(L,MR,kind(p),a,sz);
   }
 }
@@ -294,7 +296,7 @@ static int call_fn(lua_State*L,u8*o,u8*f,int first){
         else {prop_name(p,b,sizeof b);push_val(L,p,at,own);lua_setfield(L,a,b);} }
       else if(k==K_STRUCT&&(u=luaL_testudata(L,a,MS)))memcpy(u->p,at,RD(int,PTR(p,G.sub),G.size));
     } else if(k==K_STR&&a<=top)eng_free(PTR(at,0));
-    if(k==K_ARRAY){int e=kind(inner(p)); if(e!=K_STRUCT&&e!=K_ARRAY&&e!=K_MAP&&e!=K_SET&&e!=K_RAW&&e!=K_STR&&e!=K_TEXT&&e!=K_SOFT&&e!=K_BAD){eng_free(PTR(at,0));PTR(at,0)=0;RD(u64,at,8)=0;}}   /* its values are copied by now; the caller owns the list */
+    if(k==K_ARRAY){int e=kind(inner(p)); if(e!=K_STRUCT&&e!=K_ARRAY&&e!=K_MAP&&e!=K_SET&&e!=K_RAW&&e!=K_MULTI&&e!=K_DELE&&e!=K_STR&&e!=K_TEXT&&e!=K_SOFT&&e!=K_BAD){eng_free(PTR(at,0));PTR(at,0)=0;RD(u64,at,8)=0;}}   /* its values are copied by now; the caller owns the list */
     a++; }
   if(!ret)return 0; push_val(L,ret,pm+RD(int,ret,G.poff),own); if(kind(ret)==K_STR)eng_free(PTR(pm,RD(int,ret,G.poff))); return 1;
 }
@@ -360,8 +362,29 @@ static int map_lay(u8*p,ML*m){int set=kind(p)==K_SET;m->k=PTR(p,G.sub);m->v=set?
 static u32*map_bits(u8*a){u32*h=RD(u32*,a,0x20);return h?h:(u32*)(a+0x10);}
 static int m_len(lua_State*L){u8*a=chk2(L,1,MM)->p;lua_pushinteger(L,RD(int,a,8)-RD(int,a,0x34));return 1;}
 static int m_each(lua_State*L){US*u=chk2(L,1,MM);ML m;if(!map_lay(u->t,&m))return luaL_error(L,"this map's layout isn't supported");for(int i=0;i<RD(int,chk2(L,1,MM)->p,8);i++){if(!(map_bits(u->p)[i>>5]>>(i&31)&1))continue;u8*e=PTR(u->p,0)+(size_t)i*m.sz;lua_pushvalue(L,2);push_two(L,MV,e,m.k,1);if(m.v)push_two(L,MV,e+m.vo,m.v,1);lua_call(L,m.v?2:1,1);int s=lua_toboolean(L,-1);lua_pop(L,1);if(s)break;}return 0;}
-static int m_find(lua_State*L){US*u=chk2(L,1,MM);ML m;if(!map_lay(u->t,&m))return luaL_error(L,"this map's layout isn't supported");int es=RD(int,m.k,G.esz),k=kind(m.k);u8 key[64]={0};if(es>64||k==K_STR||k==K_TEXT||k==K_STRUCT){lua_getglobal(L,"tostring");lua_pushvalue(L,2);lua_call(L,1,1);}else set_val(L,m.k,key,2);
-  for(int i=0;i<RD(int,u->p,8);i++){if(!(map_bits(u->p)[i>>5]>>(i&31)&1))continue;u8*e=PTR(u->p,0)+(size_t)i*m.sz;int same;if(k==K_STR){push_str16(L,e);same=lua_rawequal(L,-1,-2);lua_pop(L,1);}else same=es<=64&&!memcmp(e,key,es);if(same){if(m.v)push_two(L,MV,e+m.vo,m.v,1);else lua_pushboolean(L,1);return 1;}}lua_pushnil(L);return 1;}
+static int m_at(lua_State*L,US*u,ML*m){   /* where the key at 2 is, or -1 */
+  if(!map_lay(u->t,m))return luaL_error(L,"this map's layout isn't supported"); int top=lua_gettop(L),es=RD(int,m->k,G.esz),k=kind(m->k); u8 key[64]={0}; if(es>64||k==K_TEXT||k==K_STRUCT)return luaL_error(L,"keys of this kind can't be looked up"); if(k==K_STR){lua_getglobal(L,"tostring");lua_pushvalue(L,2);lua_call(L,1,1);}else set_val(L,m->k,key,2);
+  for(int i=0;i<RD(int,u->p,8);i++){if(!(map_bits(u->p)[i>>5]>>(i&31)&1))continue;u8*e=PTR(u->p,0)+(size_t)i*m->sz;int same;if(k==K_STR){push_str16(L,e);same=lua_rawequal(L,-1,-2);lua_pop(L,1);}else same=!memcmp(e,key,es);if(same){lua_settop(L,top);return i;}} lua_settop(L,top); return -1;}
+static int m_find(lua_State*L){US*u=chk2(L,1,MM);ML m;int i=m_at(L,u,&m);if(i<0){lua_pushnil(L);return 1;}if(m.v)push_two(L,MV,PTR(u->p,0)+(size_t)i*m.sz+m.vo,m.v,1);else lua_pushboolean(L,1);return 1;}
+static int m_has(lua_State*L){US*u=chk2(L,1,MM);ML m;lua_pushboolean(L,m_at(L,u,&m)>=0);return 1;}
+/* The game finds a key through its hash, and how it makes one differs per kind and version. A table with a single bucket needs none:
+ * every entry hangs on one chain. The game makes its own buckets again the next time it adds something */
+static void m_chain(u8*a,const ML*m,int set,u8*t){ int nx=((int*)(t+G.sub+(set?8:16)))[set?0:1],hx=((int*)(t+G.sub+(set?8:16)))[set?1:2],head=-1; for(int i=0;i<RD(int,a,8);i++)if(map_bits(a)[i>>5]>>(i&31)&1){u8*e=PTR(a,0)+(size_t)i*m->sz;RD(int,e,nx)=head;RD(int,e,hx)=0;head=i;} int*h=RD(int*,a,0x40); if(!h)h=(int*)(a+0x38); h[0]=head; RD(int,a,0x48)=1; }
+static int m_add(lua_State*L){ US*u=chk2(L,1,MM); ML m; u8*a=u->p; int i=m_at(L,u,&m),set=!m.v; if(i>=0){if(m.v)set_val(L,m.v,PTR(a,0)+(size_t)i*m.sz+m.vo,3);return 0;}
+  u8*tmp=lua_newuserdatauv(L,m.sz+16,0); memset(tmp,0,m.sz+16); set_val(L,m.k,tmp,2); if(m.v)set_val(L,m.v,tmp+m.vo,3);      /* a wrong value stops here, before the map is touched */
+  int nf=RD(int,a,0x34); if(nf>0){i=RD(int,a,0x30);int nx=RD(int,PTR(a,0)+(size_t)i*m.sz,4);RD(int,a,0x30)=nx;if(--nf>0&&nx>=0)RD(int,PTR(a,0)+(size_t)nx*m.sz,0)=-1;RD(int,a,0x34)=nf;}
+  else { i=RD(int,a,8); int mx=RD(int,a,0x2c); if(mx<128&&!RD(u32*,a,0x20))mx=128; if(i>=mx){int nm=mx*2;u32*b=eng_alloc(nm/8);if(!b)return luaL_error(L,"the game had no memory for this map");memset(b,0,nm/8);memcpy(b,map_bits(a),mx/8);if(RD(u32*,a,0x20))eng_free(RD(u32*,a,0x20));RD(u32*,a,0x20)=b;mx=nm;} arr_grow(L,a,m.sz,i+1); RD(int,a,0x2c)=mx; RD(int,a,8)=i+1; RD(int,a,0x28)=i+1; }
+  memcpy(PTR(a,0)+(size_t)i*m.sz,tmp,m.sz); map_bits(a)[i>>5]|=1u<<(i&31); m_chain(a,&m,set,u->t); return 0; }
+static int m_del(lua_State*L){ US*u=chk2(L,1,MM); ML m; u8*a=u->p; int i=m_at(L,u,&m); if(i<0)return 0; u8*e=PTR(a,0)+(size_t)i*m.sz; map_bits(a)[i>>5]&=~(1u<<(i&31)); int nf=RD(int,a,0x34),ff=RD(int,a,0x30); RD(int,e,0)=-1; RD(int,e,4)=nf>0?ff:-1; if(nf>0)RD(int,PTR(a,0)+(size_t)ff*m.sz,0)=i; RD(int,a,0x30)=i; RD(int,a,0x34)=nf+1; m_chain(a,&m,!m.v,u->t); return 0; }
+static int m_empty(lua_State*L){ US*u=chk2(L,1,MM); ML m; u8*a=u->p; if(!map_lay(u->t,&m))return luaL_error(L,"this map's layout isn't supported"); for(int i=0;i<RD(int,a,8);i++)map_bits(a)[i>>5]&=~(1u<<(i&31)); RD(int,a,8)=0;RD(int,a,0x28)=0;RD(int,a,0x30)=-1;RD(int,a,0x34)=0; m_chain(a,&m,!m.v,u->t); return 0; }
+/* what the game calls when something happens: pairs of an object and the name of its function. One pair, or a list of them */
+static int d_list(US*u,u8**l){int one=kind(u->t)==K_DELE;*l=one?u->p:PTR(u->p,0);return one?weak(u->p)!=0:RD(int,u->p,8);}
+static int d_get(lua_State*L){US*u=chk2(L,1,MD);u8*l;int n=d_list(u,&l),k=0;if(!n){lua_pushnil(L);return 1;}lua_newtable(L);for(int i=0;i<n;i++){u8*o=weak(l+i*16);if(!o)continue;lua_newtable(L);push_obj(L,o);lua_setfield(L,-2,"Object");push_name(L,l+i*16+8);lua_setfield(L,-2,"FunctionName");lua_rawseti(L,-2,++k);}return 1;}
+static void d_pair(lua_State*L,u8*o16){u8*o=chk(L,2);memset(o16,0,16);RD(int,o16,0)=O_INDEX(o);RD(int,o16,4)=RD(int,item(O_INDEX(o)),0x10);if(!RD(int,o16,4))luaL_error(L,"that object can't be bound yet");void*n=luaL_testudata(L,3,MN);if(n)memcpy(o16+8,n,8);else{size_t z;const char*s=luaL_checklstring(L,3,&z);name_make(s,z,o16+8);}char b[256];name_text(o16+8,b,sizeof b);if(!find_func(O_CLASS(o),b))luaL_error(L,"that object has no function %s",b);}
+static int d_add(lua_State*L){US*u=chk2(L,1,MD);u8 p[16],*l;d_pair(L,p);int n=d_list(u,&l);if(kind(u->t)==K_DELE){memcpy(u->p,p,16);return 0;}for(int i=0;i<n;i++)if(!memcmp(l+i*16,p,16))return 0;arr_grow(L,u->p,16,n+1);memcpy(PTR(u->p,0)+(size_t)n*16,p,16);RD(int,u->p,8)=n+1;return 0;}
+static int d_del(lua_State*L){US*u=chk2(L,1,MD);u8 p[16],*l;d_pair(L,p);int n=d_list(u,&l);for(int i=0;i<n;i++)if(!memcmp(l+i*16,p,16)){if(kind(u->t)==K_DELE){memset(l,0,16);return 0;}memmove(l+i*16,l+(i+1)*16,(size_t)(n-1-i)*16);RD(int,u->p,8)=n-1;return 0;}return 0;}
+static int d_clear(lua_State*L){US*u=chk2(L,1,MD);if(kind(u->t)==K_DELE)memset(u->p,0,16);else RD(int,u->p,8)=0;return 0;}
+static int o_ff(lua_State*L){u8*o=chk(L,1);if(!cls_named(o,"Function")||!G.f.fflags){lua_pushinteger(L,0);return 1;}if(lua_isinteger(L,2)){RD(u32,o,G.f.fflags)=(u32)lua_tointeger(L,2);return 0;}lua_pushinteger(L,RD(u32,o,G.f.fflags));return 1;}
 static int v_get(lua_State*L){US*u=luaL_checkudata(L,1,MV);if(!u->p){lua_pushnil(L);return 1;}chk_owner(L,1);push_val(L,u->t,u->p,1);return 1;}
 static int v_set(lua_State*L){US*u=chk2(L,1,MV);if(!u->p)return luaL_error(L,"this value isn't available here");set_val(L,u->t,u->p,2);return 0;}
 static int v_type(lua_State*L){lua_pushliteral(L,MV);return 1;}
@@ -380,7 +403,8 @@ static int p_ptr(lua_State*L){u8*p=((US*)luaL_checkudata(L,1,MP))->p;u8*b=0;if(l
 static int p_name(lua_State*L){push_name(L,((US*)luaL_checkudata(L,1,MP))->p+G.ffname);return 1;}
 static int p_cls(lua_State*L){char b[128];lua_pushstring(L,prop_type(((US*)luaL_checkudata(L,1,MP))->p,b,sizeof b));return 1;}
 static int p_num(lua_State*L){lua_pushinteger(L,RD(int,((US*)luaL_checkudata(L,1,MP))->p,lua_tointeger(L,lua_upvalueindex(1))?G.esz:G.poff));return 1;}
-static int p_sub(lua_State*L){u8*p=((US*)luaL_checkudata(L,1,MP))->p;int k=kind(p);if(k==K_ARRAY){push_two(L,MP,inner(p),0,1);}else if(k==K_STRUCT||k==K_OBJ)push_obj(L,PTR(p,G.sub));else push_obj(L,0);return 1;}
+static int p_sub(lua_State*L){u8*p=((US*)luaL_checkudata(L,1,MP))->p;int k=kind(p);if(k==K_ARRAY){push_two(L,MP,inner(p),0,1);}else if(k==K_STRUCT||k==K_OBJ||k==K_WEAK||k==K_SOFT||k==K_IFACE)push_obj(L,PTR(p,G.sub));else push_obj(L,0);return 1;}
+static int p_enum(lua_State*L){u8*p=((US*)luaL_checkudata(L,1,MP))->p;int k=kind(p);u8*e=k==K_ENUM?PTR(p,G.sub+8):k==K_U8?PTR(p,G.sub):0;push_obj(L,e);return 1;}
 static int n_str(lua_State*L){char b[1200];int n=name_text(luaL_checkudata(L,1,MN),b,sizeof b);lua_pushlstring(L,b,n);return 1;}
 static int n_eq(lua_State*L){void*a=luaL_testudata(L,1,MN),*b=luaL_testudata(L,2,MN);lua_pushboolean(L,a&&b&&!memcmp(a,b,8));return 1;}
 static int n_idx(lua_State*L){lua_pushinteger(L,RD(u32,luaL_checkudata(L,1,MN),0));return 1;}
@@ -469,18 +493,19 @@ static int l_pad(lua_State*L){eng_pad p={0,0};if(plat_pad(&p))return 0;lua_pushi
 static void meta(lua_State*L,const char*n,const luaL_Reg*mm,const luaL_Reg*m){luaL_newmetatable(L,n);luaL_setfuncs(L,mm,0);lua_newtable(L);if(m)luaL_setfuncs(L,m,0);lua_pushvalue(L,-1);lua_setfield(L,-3,"m");if(lua_getfield(L,-2,"__index")==LUA_TNIL){lua_pop(L,1);lua_setfield(L,-2,"__index");lua_pop(L,1);}else lua_pop(L,3);}
 static int start_lua(void){
   lua_State*L=luaL_newstate(); if(!L)return -1; luaL_openlibs(L); lua_sethook(L,guard,LUA_MASKCOUNT,100000);
-  meta(L,MO,(luaL_Reg[]){{"__index",o_index},{"__newindex",o_newindex},{"__call",o_call},{"__eq",o_eq},{0,0}},(luaL_Reg[]){{"IsValid",o_valid},{"GetFullName",o_full},{"GetPathName",o_path},{"GetFName",o_fname},{"GetClass",o_class},{"GetOuter",o_outer},{"GetAddress",o_addr},{"IsA",o_isa},{"GetSuperStruct",o_super},{"GetCDO",o_cdo},{"IsClass",o_iscls},{"IsAnyClass",o_iscls},{"ForEachProperty",o_eachp},{"ForEachFunction",o_eachf},{"GetProperty",o_getprop},{"mh_enum",o_enum},{"mh_rows",o_rows},{"type",o_type},{0,0}});
+  meta(L,MO,(luaL_Reg[]){{"__index",o_index},{"__newindex",o_newindex},{"__call",o_call},{"__eq",o_eq},{0,0}},(luaL_Reg[]){{"IsValid",o_valid},{"GetFullName",o_full},{"GetPathName",o_path},{"GetFName",o_fname},{"GetClass",o_class},{"GetOuter",o_outer},{"GetAddress",o_addr},{"IsA",o_isa},{"GetSuperStruct",o_super},{"GetCDO",o_cdo},{"IsClass",o_iscls},{"IsAnyClass",o_iscls},{"ForEachProperty",o_eachp},{"ForEachFunction",o_eachf},{"GetProperty",o_getprop},{"mh_enum",o_enum},{"mh_rows",o_rows},{"mh_ff",o_ff},{"type",o_type},{0,0}});
   luaL_getmetatable(L,MO);lua_getfield(L,-1,"m");lua_pushinteger(L,0);lua_pushcclosure(L,o_flags,1);lua_setfield(L,-2,"HasAllFlags");lua_pushinteger(L,1);lua_pushcclosure(L,o_flags,1);lua_setfield(L,-2,"HasAnyFlags");lua_pushinteger(L,2);lua_pushcclosure(L,o_flags,1);lua_setfield(L,-2,"HasAnyInternalFlags");
   lua_pushcfunction(L,o_index);lua_setfield(L,-2,"GetPropertyValue");lua_pushcfunction(L,o_newindex);lua_setfield(L,-2,"SetPropertyValue");lua_setglobal(L,"__UObject");lua_pop(L,1);
   meta(L,MS,(luaL_Reg[]){{"__index",s_index},{"__newindex",s_newindex},{0,0}},(luaL_Reg[]){{"IsValid",s_valid},{"IsMappedToObject",s_valid},{"IsMappedToProperty",s_valid},{"GetStructAddress",s_addr},{"GetBaseAddress",s_addr},{"GetPropertyAddress",s_addr},{"GetStruct",s_struct},{0,0}});
   meta(L,MA,(luaL_Reg[]){{"__index",a_index},{"__newindex",a_newindex},{"__len",a_len},{0,0}},(luaL_Reg[]){{"GetArrayNum",a_len},{"GetArrayMax",a_max},{"GetArrayAddress",s_addr},{"GetArrayDataAddress",s_addr},{"ForEach",a_each},{"Empty",a_empty},{"Add",a_add},{"IsValid",s_valid},{0,0}});
-  meta(L,MM,(luaL_Reg[]){{"__len",m_len},{0,0}},(luaL_Reg[]){{"ForEach",m_each},{"Find",m_find},{"Contains",m_find},{"IsValid",s_valid},{0,0}});
+  meta(L,MM,(luaL_Reg[]){{"__len",m_len},{0,0}},(luaL_Reg[]){{"ForEach",m_each},{"Find",m_find},{"Contains",m_has},{"Add",m_add},{"Remove",m_del},{"Empty",m_empty},{"IsValid",s_valid},{0,0}});
+  meta(L,MD,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"Add",d_add},{"Remove",d_del},{"Clear",d_clear},{"GetBindings",d_get},{"IsValid",s_valid},{0,0}});luaL_getmetatable(L,MD);lua_getfield(L,-1,"m");lua_setglobal(L,"__Delegate");lua_pop(L,1);
   meta(L,MV,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"get",v_get},{"Get",v_get},{"set",v_set},{"Set",v_set},{"type",v_type},{0,0}});
-  meta(L,MP,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"GetFName",p_name},{"GetType",p_cls},{"GetInner",p_sub},{"GetStruct",p_sub},{"GetPropertyClass",p_sub},{"ContainerPtrToValuePtr",p_ptr},{"IsValid",s_valid},{0,0}});
+  meta(L,MP,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"GetFName",p_name},{"GetType",p_cls},{"GetInner",p_sub},{"GetStruct",p_sub},{"GetPropertyClass",p_sub},{"GetInterfaceClass",p_sub},{"GetEnum",p_enum},{"ContainerPtrToValuePtr",p_ptr},{"IsValid",s_valid},{0,0}});
   luaL_getmetatable(L,MP);lua_getfield(L,-1,"m");lua_pushinteger(L,0);lua_pushcclosure(L,p_num,1);lua_setfield(L,-2,"GetOffset_Internal");lua_pushinteger(L,1);lua_pushcclosure(L,p_num,1);lua_setfield(L,-2,"GetSize");static const char*const BM[]={"GetFieldSize","GetByteOffset","GetByteMask","GetFieldMask"};for(int i=0;i<4;i++){lua_pushinteger(L,i);lua_pushcclosure(L,p_mask,1);lua_setfield(L,-2,BM[i]);}lua_pop(L,2);
-  meta(L,MN,(luaL_Reg[]){{"__tostring",n_str},{"__eq",n_eq},{0,0}},(luaL_Reg[]){{"ToString",n_str},{"GetComparisonIndex",n_idx},{0,0}});
+  meta(L,MN,(luaL_Reg[]){{"__tostring",n_str},{"__eq",n_eq},{0,0}},(luaL_Reg[]){{"ToString",n_str},{"GetComparisonIndex",n_idx},{"Equals",n_eq},{0,0}});
   meta(L,MT,(luaL_Reg[]){{"__tostring",t_str},{0,0}},(luaL_Reg[]){{"ToString",t_str},{0,0}});
-  meta(L,MR,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"Get",r_get},{"get",r_get},{0,0}});
+  meta(L,MR,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"Get",r_get},{"get",r_get},{"GetWeakPtr",r_get},{0,0}});luaL_getmetatable(L,MR);lua_getfield(L,-1,"m");lua_setglobal(L,"__Raw");lua_pop(L,1);
   lua_settop(L,0);
   static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"lifted",l_lifted},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{0,0}};
   lua_pushglobaltable(L);luaL_setfuncs(L,g,0);lua_pushinteger(L,0);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindFirstOf");lua_pushinteger(L,1);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindAllOf");lua_pop(L,1);

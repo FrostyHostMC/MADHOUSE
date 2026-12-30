@@ -1,9 +1,9 @@
 {
- "version": "0.9.29",
- "sha256": "d2f901ed694578b0af8788c424d0153d10bfeb3bfbd6068faaaec12d9be1be0d",
- "size": 6277344,
+ "version": "0.9.30",
+ "sha256": "85547a50815399c2bf48b8e64e9643fe82cad03abb9e828623baf0db61267801",
+ "size": 6293728,
  "notes": [
-  "Mod menus and trainers draw over the game",
-  "Plugin keys are in the Keys tab, the touchpad moves the pointer"
+  "Blueprint mods (LogicMods) start in every level",
+  "More UE4SS functions for Lua mods, games found in more folders and drives"
  ]
 }

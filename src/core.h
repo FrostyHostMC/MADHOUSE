@@ -58,13 +58,13 @@ static int read_param(const char *dir, game *g) {
 static int is_game(const char *id) { return okid(id) && strncmp(id, "NPXS", 4) && strncmp(id, "FAKE", 4) && strncmp(id, "LAPY", 4); }
 /* Native PS5 games only. Their IDs start with PPSA; PS4 games and homebrew use others, even when the console gives them
  * a PS5-style info file. The program itself is also stamped: byte 8 of its header is 2 for PS5 and 0 for PS4. */
-static int ps4_exe(const char *dir) {
+static int exe_for(const char *dir) {   /* 4, 5, or 0: can't tell */
   char p[P]; uint8_t b[8192]; if (!*dir || snprintf(p, sizeof p, "%s/eboot.bin", dir) >= (int)sizeof p) return 0; int f = open(p, O_RDONLY); if (f < 0) return 0; ssize_t n = read(f, b, sizeof b); close(f);
-  for (ssize_t i = 0; i + 16 < n; i += 16) if (!memcmp(b + i, "\x7f" "ELF", 4)) return b[i + 7] == 9 && b[i + 8] < 2; return 0;
+  for (ssize_t i = 0; i + 16 < n; i += 16) if (!memcmp(b + i, "\x7f" "ELF", 4)) return b[i + 7] != 9 ? 0 : b[i + 8] < 2 ? 4 : 5; return 0;
 }
 static int ps5_game(const game *g) {
   char p[P]; if (!is_game(g->id) || !g->ps5 || strncmp(g->id, "PPSA", 4)) return 0; const char *d[2] = { g->tree, g->path };
-  for (int i = 0; i < 2; i++) { if (!*d[i]) continue; if (ps4_exe(d[i])) return 0; if (snprintf(p, sizeof p, "%s/sce_sys/param.sfo", d[i]) < (int)sizeof p && isfile(p)) return 0; } return 1;
+  for (int i = 0; i < 2; i++) { if (!*d[i]) continue; int x = exe_for(d[i]); if (x == 4) return 0; if (x == 5) continue; if (snprintf(p, sizeof p, "%s/sce_sys/param.sfo", d[i]) < (int)sizeof p && isfile(p)) return 0; } return 1;
 }
 /* PS4 games run on both consoles. Their numbers start with the maker's region; homebrew and system apps use others */
 static int ps4_game(const game *g) { static const char *R[] = { "CUSA", "PLAS", "PLJS", "PLJM", "PCJS", "PCAS", "PCCS", 0 }; for (int i = 0; R[i]; i++) if (!strncmp(g->id, R[i], 4)) return okid(g->id); return 0; }
@@ -77,6 +77,20 @@ static int cmpg(const void *a, const void *b) { int r = strcasecmp(((game *)a)->
 static void idx_head(game *g) {                    /* engine and file count from the saved map */
   char p[P], l[128]; snprintf(p, sizeof p, HOME "/index/%s.idx", g->id); FILE *f = fopen(p, "r"); if (!f) return;
   if (fgets(l, sizeof l, f)) sscanf(l, "MH%*1[23] %d %31[^\n]", &g->files, g->engine); fclose(f);
+}
+/* one folder of games. deep: a folder that isn't a game itself may hold one, as in "Game Name/PPSA12345-app0" */
+static void scan_dir(game *a, int *n, const char *dir, int pkg, int deep) {
+  DIR *d = opendir(dir); struct dirent *e; if (!d) return;
+  while ((e = readdir(d))) {
+    if (e->d_name[0] == '.' || !strcmp(e->d_name, "backports")) continue;
+    game g; memset(&g, 0, sizeof g); char p[P]; if (snprintf(p, sizeof p, "%s/%s/sce_sys", dir, e->d_name) >= (int)sizeof p) continue; int ok = read_param(p, &g);
+    if (!ok && pkg) { snprintf(p, sizeof p, ROOTFS "/user/appmeta/%s", e->d_name); ok = read_param(p, &g); }
+    if (!ok) { if (deep) { snprintf(p, sizeof p, "%s/%s", dir, e->d_name); if (isdir(p)) scan_dir(a, n, p, 0, 0); } continue; }
+    snprintf(g.path, P, "%s/%s", dir, e->d_name); strcpy(g.src, pkg ? "pkg" : "folder");
+    if (pkg) { snprintf(p, sizeof p, "%s/app.pkg", g.path); if (!isfile(p)) g.path[0] = 0; }
+    add_game(a, n, &g);
+  }
+  closedir(d);
 }
 static void scan_games(void) {
   static game a[MAXG]; int n = 0; memset(a, 0, sizeof a); job(-1, "Looking for games");
@@ -94,21 +108,9 @@ static void scan_games(void) {
   jfree(j); free(s);
 #endif
   /* also look ourselves, so games show even without ShadowMount+ */
-  static const char *D[] = { HB, ROOTFS "/data/etaHEN/games", ROOTFS "/mnt/usb0/homebrew", ROOTFS "/mnt/usb1/homebrew", ROOTFS "/mnt/usb2/homebrew", ROOTFS "/mnt/ext0/homebrew", ROOTFS "/mnt/ext1/homebrew", ROOTFS "/user/app", ROOTFS "/mnt/ext0/user/app", ROOTFS "/mnt/ext1/user/app", 0 };
-  for (int i = 0; D[i]; i++) {
-    DIR *d = opendir(D[i]); struct dirent *e; if (!d) continue;
-    while ((e = readdir(d))) {
-      if (e->d_name[0] == '.' || !strcmp(e->d_name, "backports")) continue;
-      game g; memset(&g, 0, sizeof g); char p[P]; int pkg = strstr(D[i], "/user/app") != 0;
-      snprintf(p, sizeof p, "%s/%s/sce_sys", D[i], e->d_name); int ok = read_param(p, &g);
-      if (!ok && pkg) { snprintf(p, sizeof p, ROOTFS "/user/appmeta/%s", e->d_name); ok = read_param(p, &g); }
-      if (!ok) continue;
-      snprintf(g.path, P, "%s/%s", D[i], e->d_name); strcpy(g.src, pkg ? "pkg" : "folder");
-      if (pkg) { snprintf(p, sizeof p, "%s/app.pkg", g.path); if (!isfile(p)) g.path[0] = 0; }
-      add_game(a, &n, &g);
-    }
-    closedir(d);
-  }
+  static const char *R[] = { "/data", "/mnt/ext0", "/mnt/ext1", "/mnt/usb0", "/mnt/usb1", "/mnt/usb2", "/mnt/usb3", "/mnt/usb4", "/mnt/usb5", "/mnt/usb6", "/mnt/usb7" }, *W[] = { "homebrew", "etaHEN/games", "games", "" };
+  for (size_t i = 0; i < sizeof R / sizeof *R; i++) for (int k = 0; k < 4; k++) { char d[P]; snprintf(d, sizeof d, ROOTFS "%s%s%s", R[i], *W[k] ? "/" : "", W[k]); scan_dir(a, &n, d, 0, k < 3); }
+  static const char *I[] = { ROOTFS "/user/app", ROOTFS "/mnt/ext0/user/app", ROOTFS "/mnt/ext1/user/app" }; for (int i = 0; i < 3; i++) scan_dir(a, &n, I[i], 1, 0);
   for (int i = 0; i < n; i++) idx_head(&a[i]);
   qsort(a, n, sizeof *a, cmpg);
   pthread_mutex_lock(&GL); memcpy(GM, a, sizeof a); NG = n; smp_up = up; strcpy(smp_ver, ver); pthread_mutex_unlock(&GL);
@@ -721,6 +723,15 @@ static int apr_fill(const char *id, gmap *m, const char *tree, const char *build
 }
 static char apr_said[300], win_said[300];                          /* loaders a mod wants that couldn't be had */
 static slist lo_list;                                             /* files for a loader outside the game */
+/* Blueprint mods ("LogicMods"): a pak holding an actor of its own, /Game/Mods/<name of the pak>/ModActor. On a PC a loader puts it
+ * into every level. Ours does the same: it only needs to know the names */
+static int mm(const char *h, size_t n, const char *w); static int pak_has(const char *file, const char *a, const char *b);
+static void bp_mod(const game *g, item *it, const char *src, slist *scr, char *tree, const char *build) {
+  int is = strcasestr(src, "/logicmods/") != 0 || pak_has(src, "ModActor.", "ModActor.uasset") > 0; char t[P]; if (!is) { snprintf(t, sizeof t, "%.*s.utoc", (int)(strlen(src) - 4), src); is = isfile(t) && pak_has(t, "ModActor", "ModActor.uasset") > 0; } if (!is) return;
+  char n[80], d[P]; snprintf(n, sizeof n, "%.*s", (int)(strlen(base(src)) - 4), base(src)); if (!*n || strchr(n, '|')) return; mkdirs(HOME "/tmp/bp"); snprintf(t, sizeof t, HOME "/tmp/bp/%s", n); if (spit(t, n, strlen(n))) return; snprintf(d, sizeof d, "Mods/%s/blueprint.txt", n); sl_add(scr, t, d);
+  ue_profile pr; char w[200] = "this game's files aren't readable right now"; if (prof_load(g->id, &pr) && tree[0]) scr_study(g->id, tree, build, w, sizeof w);
+  if (!prof_load(g->id, &pr) && pr.unreal) it->why = "Blueprint mod. MADHOUSE puts it into every level"; else { char *q = why_buf(); snprintf(q, 220, "Blueprint mod, but it can't start: %s", w); it->why = q; }
+}
 static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, slist *scr, sb *cv) {
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
   { char r[P]; snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); if (isdir(r)) { snprintf(why, wn, "Close %s first, then try again", g->name); free(ms); return -1; } }
@@ -759,6 +770,7 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
       if (snprintf(s, sizeof s, "%s/%s", root, it->src) >= (int)sizeof s || snprintf(d, sizeof d, "%s/%s", build, it->dst) >= (int)sizeof d) continue; w[0] = 0; int pl = bl_place(&B, s, it, clash, w, sizeof w); if (pl < 0) { bad = 1; break; } if (!pl) { it->st = NO; char *q2 = why_buf(); snprintf(q2, 220, "%s", w); it->why = q2; continue; }
       if (!it->repl) sbf(&nw, "%s\n", it->dst);
       ++*files; if (in(ext(it->dst), ".esp|.esm|.esl") && !it->repl) sbf(&plug, "%s\n", base(it->dst));
+      if (!strcasecmp(ext(it->dst), ".pak") && !strcmp(m->engine, "Unreal")) bp_mod(g, it, s, scr, tree, build);
       if (!strcasecmp(ext(it->dst), ".pak") && !it->repl && tree[0]) {   /* a signed game wants a .sig beside every pak */
         char sig[P]; snprintf(sig, sizeof sig, "%.*s.sig", (int)(strlen(d) - 4), d); for (int e = 0; e < m->n && !isfile(sig); e++) if (!strcmp(ext(m->e[e].low), ".sig")) { snprintf(o, sizeof o, "%s/%s", tree, m->e[e].path); copyfile(o, sig); } } }
     plan_save(g->id, &ms[i], &p); mod_save(g->id, &ms[i]); plan_free(&p);

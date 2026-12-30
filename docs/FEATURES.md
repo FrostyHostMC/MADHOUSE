@@ -26,6 +26,7 @@
 |---|---|---|---|
 | `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
 | Lua scripts (UE4SS) | Unreal | ✅ | Several mods run well, in one game so far. One large mod still crashed the game |
+| Blueprint mods (`LogicMods`) | Unreal | 🧪 | MADHOUSE starts them in every level |
 | PS4 games on a PS5, file mods | PS4 games | ⚠️ | New, not confirmed on a console |
 | MADHOUSE on a PS4, file mods | PS4 games | ⚠️ | New, not confirmed on a console |
 | GTA VI plugins (`.asi`, `.dll`, Luau) | GTA VI on PS5 | 🧪 | Run in VIModLoader, which MADHOUSE fetches and starts. Its own page lists the mods that work |
@@ -45,6 +46,6 @@
 | ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
 | `.asi`, `.dll` and loose files | Windows games run through Wine on the PS5 | 🧪 | Placed in the game's own folder. The mod loader and script hook are added for you |
 | .NET scripts (`.cs`, `.net.dll`) | Windows games run through Wine on the PS5 | 🧪 | Placed with their script hook. The port must have .NET for them to start, and that isn't confirmed |
-| Windows machine code (native `.dll`, `.asi`) | Other native PS5 games | ❌ | The translator is there. Each game still needs a way to its own functions, the way ScriptHook gives one on PC |
+| Windows plugins (`.dll`, `.asi`) and their menus | PS5 games | 🧪 | Unreal games need nothing more. Others need a map of the game first. See the [guide](GUIDE.md#windows-plugins) |
 
 Every result from a real console is on the [test results](TESTED.md) page. Which games are likely to work is on the [games](GAMES.md) page. A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.

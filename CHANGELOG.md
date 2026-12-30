@@ -9,6 +9,13 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.30 beta (December 30, 2026)
+
+- Blueprint mods (`LogicMods`) are started in every level, without another loader. Tested on a PC only, not on a PS5 yet.
+- Lua mods: maps can be changed, event bindings, `FAnsiString`, `FUtf8String`, `println`, function flags.
+- Games are found in more folders and on every USB drive, also one folder deeper.
+- Backported PS5 games with a PS4 info file are recognised.
+
 ## 0.9.29 beta (December 30, 2026)
 
 - Mod menus and trainers made with Direct3D 11 or 12 draw over the game. Tested on a PC only, not on a PS5 yet.

@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.29_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.30_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,17 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.29
+## What's new in 0.9.30
+
+- **Blueprint mods work like the loader on PC does it.** Mods that come as a `LogicMods` folder are put into every level by MADHOUSE, with no extra loader. It also spots them without that folder, by what is inside the pak. The pak itself must be one the PS5 version can read.
+- **More of UE4SS for Lua mods.** Scripts can change maps (add, remove, clear), listen in on the game's own events, use the newer text types and change function flags. Checked against UE4SS's own list of functions.
+- **Games are found in more places.** `homebrew`, `etaHEN/games`, `games` and the top folder of the internal storage, extended storage and every USB drive, also when a game sits one folder deeper. Folder names don't matter.
+- **Backported PS5 games that carry a PS4 info file** are no longer mistaken for PS4 games.
+- **Checked on 500 made-up games.** A test invents games with random names, folders, letter case and drives, and mods each one. Every game was found and every mod landed where the game reads it.
+
+**Tested on a PC only, not on a PS5 yet.** UE4SS mods written in C++ (a `dlls` folder with `main.dll`) still don't run. Lua and Blueprint ones do.
+
+## What was new in 0.9.29
 
 - **Mod menus and trainers draw over the game.** Most PC trainers draw their own window with Direct3D 11 or 12. MADHOUSE now gives them a stand-in for the PC's graphics, catches what the menu draws, and lays it over the game's picture. It works from the drawing itself, so it isn't tied to one menu library or one mod. On a PC it was checked with Dear ImGui, which many of these menus are built on, in both versions.
 - **You can use them with the controller.** With a menu open, your finger on the touchpad moves the pointer and pressing the touchpad clicks.
