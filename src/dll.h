@@ -22,3 +22,9 @@ static int dll_kind(const char *file) {
 out: close(f); free(t); return r;
 #undef U4
 }
+/* A Windows plugin made of machine code, for 32-bit games. 2: a script of the ScriptHook kind, 1: calls the game's functions but starts
+ * itself some other way, 0: only changes the program, -1: something else */
+static int d_has(const char *t, size_t n, const char *w) { size_t k = strlen(w); for (const char *q = t, *e = t + n; (size_t)(e - q) >= k && (q = memchr(q, w[0], (size_t)(e - q) - k + 1)); q++) if (!memcmp(q, w, k)) return 1; return 0; }
+static int asi_kind(const char *file) {
+  size_t n = 0; char *t = slurp(file, 24 << 20, &n); int r = -1; if (t && n > 512 && t[0] == 'M' && t[1] == 'Z') { uint32_t pe; memcpy(&pe, t + 60, 4); if (pe < n - 256 && !memcmp(t + pe, "PE\0\0\x4C\x01", 6)) { r = 0; if (d_has(t, n, "?RegisterThread@ScriptHookManager@@")) r = 2; else if (d_has(t, n, "@Game@@SAPAX")) r = 1; } } free(t); return r;
+}

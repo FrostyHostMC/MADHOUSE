@@ -8,6 +8,23 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.22 beta (December 29, 2026)
+
+**Added**
+- A translator for Windows plugins, for the GTA IV port made from the Xbox 360 game. It loads a 32-bit `.asi` or `.dll`, runs its x86 code in software (integer, x87, SSE and SSE2) and answers its calls to Windows, the C library and ScriptHook. The game's functions are called by name, for any plugin. Keys get a controller button like in other script mods.
+- A switch for the file loader on the game's page. Your choice stays, and MADHOUSE no longer changes it by itself.
+
+**Removed**
+- MADHOUSE's own versions of single plugins, and the switches it set for them. The game's settings go back to what they were.
+
+**Fixed**
+- Picture looks were locked in games that show their frames from the CPU.
+
+**Not working**
+- Plugins that only change the PC program at fixed places, and C++ plugins that rely on catching their own errors.
+
+Checked on a PC: over 100,000 instructions taken from real plugins against another emulator, and a ScriptHook plugin from start to finish. Not tested on a PS5 yet.
+
 ## 0.9.21 beta (December 29, 2026)
 
 New:
@@ -75,8 +92,7 @@ Tested on a PC, not on a PS5 yet.
 ## 0.9.16 beta (December 29, 2026)
 
 **Fixed**
-- Dismemberment IV on the GTA IV port made from the Xbox 360 game did nothing on a real PS5. A pistol needed about seven hits on the same place. Now a shot that kills usually takes the part off, and two or three hits are enough for the rest.
-- If the port doesn't say where somebody was hit, a likely place is taken.
+- Work on a plugin copy that was removed in 0.9.22.
 
 **Added**
 - Hits, and why a part can't come off, are in Save a report.
@@ -114,9 +130,7 @@ Tested on a PC, not on a PS5 yet.
 
 **Added**
 - **Marvel's Spider-Man 2 mods**: `.stage`, `.suit`, `.suit_style` and `.modular`. The new files go in an archive of their own, and a copy of the game's index points to them. The game's own files stay as they are. MADHOUSE compares the index with your game's files first and leaves it alone if anything doesn't match. PC textures and models may still look wrong on PS5, because it can store them differently.
-- **Plugins with a stand-in**, on the GTA IV port made from the Xbox 360 game. A `.asi` plugin is Windows code and can't run there, so MADHOUSE does the plugin's job itself for these:
-  - **FusionFix.** The port has some of FusionFix's effects and camera options inside. MADHOUSE switches them on to match the mod's settings file: effects, edge smoothing, motion blur, skip intro, centered car camera, camera return and speed, and frame limit. The wider view and the jump ragdoll are MADHOUSE's own. What you change later in the port's menu stays, and removing the mod puts the rest back.
-  - **Dismemberment IV.** Heads, arms and legs come off where they are hit. It depends on the weapon and the distance. People can lose a limb and bleed out, and bodies can be shot apart.
+- Own versions of two plugins on the GTA IV port. Removed in 0.9.22, which runs plugins themselves where it can.
 - `Body` functions for Lua mods on that port, to hide or show parts of a person.
 
 **Fixed**
@@ -124,7 +138,6 @@ Tested on a PC, not on a PS5 yet.
 - Whole numbers and text were mixed up in some of the game's functions for Lua mods.
 
 **Not working**
-- FusionFix's shadows, fixed missions and models. They are made for the PC version's files.
 - Other `.asi` plugins on that port.
 
 Tested on a PC, not on a PS5 yet.
@@ -158,7 +171,7 @@ Tested on a PC, not on a PS5 yet.
 **Fixed**
 - C# scripts: text built from several values could come out empty, and some conversions picked the wrong type.
 
-**Not possible on that GTA IV port:** `.asi` plugins such as FusionFix, because they change the PC program. `.cs` source files don't run either, only the finished `.net.dll`.
+**Not possible on that GTA IV port:** `.asi` plugins that change the PC program. `.cs` source files don't run either, only the finished `.net.dll`.
 
 Tested on a PC against the port's own script interpreter, not on a PS5 yet.
 

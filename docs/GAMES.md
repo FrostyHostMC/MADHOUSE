@@ -121,5 +121,5 @@ What fits: mods that swap or change files. MADHOUSE opens the archives itself an
 
 | Port | | What fits |
 |---|---|---|
-| GTA IV, made from the Xbox 360 game | 🟡 | `.net.dll` and Lua scripts, and data files such as `handling.dat`. FusionFix and Dismemberment IV have a stand-in. Other `.asi` plugins don't work |
+| GTA IV, made from the Xbox 360 game | 🟡 | `.net.dll` and Lua scripts, and data files such as `handling.dat`. ScriptHook `.asi` plugins run in the translator. Plugins that change the PC program don't work |
 | GTA IV and other Windows games through Wine | 🟡 | `.asi`, `.dll`, scripts and loose files, if the port can run them |

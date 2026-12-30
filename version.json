@@ -1,10 +1,10 @@
 {
- "version": "0.9.21",
- "sha256": "010acf080b01aa9f66efa7d1d5e509f55815ec060c08c2e9834428dd40bcf320",
- "size": 4654808,
+ "version": "0.9.22",
+ "sha256": "400aefea220af7187982f043902db6879058be23a9dc0fb1bcb9ef87e794b4c0",
+ "size": 4753112,
  "notes": [
-  "Games that need another file loader for mods get it by themselves",
-  "PS4 games are listed, and there is a first PS4 version",
-  "A frame rate counter in the game, new ways to play sounds, clearer labels"
+  "Windows plugins (.asi, .dll) of the ScriptHook kind run in a new translator, whatever the mod is",
+  "MADHOUSE no longer has its own versions of single mods",
+  "A switch for the file loader on the game's page"
  ]
 }

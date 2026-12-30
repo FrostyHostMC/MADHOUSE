@@ -37,11 +37,11 @@
 | SKSE plugins | Skyrim | ❌ | Windows machine code |
 | Files inside packed game files | RPF, IMG, BSA, BA2, FAT/DAT, PSARC, PAK, ZDIR, ZIP | 🧪 | Checked on copies of real game files. Not BA2 texture packs |
 | .NET scripts (`.net.dll`) and Lua scripts | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's own engine. `.cs` source files don't |
-| FusionFix and Dismemberment IV | GTA IV, the port made from the Xbox 360 game | 🧪 | MADHOUSE does the plugin's job itself. Not every FusionFix option |
+| ScriptHook plugins (`.asi`, native `.dll`) | GTA IV, the port made from the Xbox 360 game | 🧪 | Run in MADHOUSE's translator, whatever the plugin is. Plugins that only change the PC program can't |
 | `.stage`, `.suit`, `.modular` | Marvel's Spider-Man 2 | 🧪 | Give the same index and bytes as the PC installer in tests |
 | ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
 | `.asi`, `.dll` and loose files | Windows games run through Wine on the PS5 | 🧪 | Placed in the game's own folder. The mod loader and script hook are added for you |
 | .NET scripts (`.cs`, `.net.dll`) | Windows games run through Wine on the PS5 | 🧪 | Placed with their script hook. The port must have .NET for them to start, and that isn't confirmed |
-| Windows machine code (native `.dll`, `.asi`) | Native PS5 games | ❌ | It needs a stand-in for Windows and for each game's script hook |
+| Windows machine code (native `.dll`, `.asi`) | Other native PS5 games | ❌ | The translator is there. Each game still needs a way to its own functions, the way ScriptHook gives one on PC |
 
 Every result from a real console is on the [test results](TESTED.md) page. Which games are likely to work is on the [games](GAMES.md) page. A PC mod isn't guaranteed to load on PS5. Mods that change textures, models or materials are the riskiest, because they are often built only for PC.

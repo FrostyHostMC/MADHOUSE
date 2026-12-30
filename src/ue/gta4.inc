@@ -86,9 +86,33 @@ static int x_lcut(lua_State*L){ u32 h=(u32)luaL_checkinteger(L,1); u32 id=(u32)l
 static int x_lrenew(lua_State*L){ if(x_drew==1){x_drew=2;eng_log("bodies: the first one is drawn without its part");} u32 sk=x_skel((u32)luaL_checkinteger(L,1)); int ok_=0; if(sk&&sk==(u32)luaL_checkinteger(L,2))for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk){x_cut[i].until=plat_now()+2;ok_=1;} lua_pushboolean(L,ok_); return 1; }
 static int x_lmend(lua_State*L){ u32 sk=(u32)luaL_checkinteger(L,1); for(int i=0;i<XCUTS;i++)if(x_cut[i].skel==sk)x_cut[i].until=0; return 0; }
 static int x_lbone(lua_State*L){ u32 sk=x_skel((u32)luaL_checkinteger(L,1)); if(!sk)return 0; int j=x_tag(sk,(u32)luaL_checkinteger(L,2)); u32 g=xg(sk+20)+(u32)j*64; if(j<0||!xok(g,64))return 0; for(int i=0;i<3;i++)lua_pushnumber(L,xf(xg(g+48+i*4))); return 3; }
-extern const char eng_sdis[],eng_sdisc[],eng_sff[];extern const unsigned eng_sdis_len,eng_sdisc_len,eng_sff_len;extern const char eng_gta4[],eng_gta4s[],eng_gta4o[];extern const unsigned eng_gta4_len,eng_gta4s_len,eng_gta4o_len;
+/* ---- Windows plugins: x86win.inc runs them, this is their way to the game's functions ---- */
+#include <sys/mman.h>
+static void*plat_mem(size_t n){void*p=mmap(0,n,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANON,-1,0);return p==MAP_FAILED?0:p;} static void plat_unmem(void*p,size_t n){munmap(p,n);}
+#include "x86win.inc"
+extern const char eng_gta4s[];extern const unsigned eng_gta4s_len;
+/* how many values, and of which kinds, a function takes: from the same list the other scripts use. NAME=returns+values ... */
+static const char*w_kinds(u32 h,int n){ static struct{u32 h;const char*at;}*T; static int nt; if(!T){ const char*e=eng_gta4s+eng_gta4s_len; int c=0; for(const char*q=eng_gta4s;q<e;q++)c+=*q=='\n'; T=calloc((size_t)c+1,sizeof*T); if(!T)return 0; for(const char*q=eng_gta4s;q<e&&nt<=c;){ const char*z=memchr(q,'=',(size_t)(e-q)); if(!z)break; char b[96]; snprintf(b,sizeof b,"%.*s",(int)(z-q>95?95:z-q),q); T[nt].h=x_hash(b);T[nt++].at=z+1; q=memchr(z,'\n',(size_t)(e-z)); if(!q)break; q++; } }
+  static char k[32]; for(int i=0;i<nt;i++)if(T[i].h==h){ for(const char*q=T[i].at;*q&&*q!='\n';){ size_t l=strcspn(q," \r\n"); if((int)l==n+1&&l<32){memcpy(k,q,l);k[l]=0;return k;} q+=l; while(*q==' ')q++; if(*q=='\r')break; } } return 0; }
+static int w_ptr(u32 v){return v>=G_TEB&&v<GZ-16;}
+static int w_native(u32 h,const char*name,int n,const u32*a,u32*ret){
+  (void)name; if(!x_ctx)return 0; u32 f=x_find(h); x_fn**s=f?x_slot(f):0; if(!s||!*s){ static u32 told[32];static int nt; int i=0; while(i<nt&&told[i]!=h)i++; if(i==nt&&nt<32){told[nt++]=h;eng_log("%s: this version of the game has no %s",W->mod,*name?name:"function it asks for");} return 1; }
+  const char*k=w_kinds(h,n); u32 cx=x_buf,args=x_buf+128,outs=x_buf+256,rt=x_buf+1024; memset(xb+cx,0,1056); char c[24];
+  for(int i=0;i<n;i++){ u32 v=a[i],at=outs+(u32)i*16; char t=k?k[i+1]:'i'; if(t>='A'&&t<='Z'){if(!w_ptr(v))t='i';} else if(t=='s'){if(!w_ptr(v)){t='i';v=0;}} else if(!k&&w_ptr(v))t=isprint(GM[v])&&isprint(GM[v+1])?'s':'I'; c[i]=t;
+    if(t=='s'){const char*z=gs(v);v=x_text(z,strlen(z));} else if(t=='V'){for(u32 j=0;j<3;j++)xp(at+j*4,g32(v+j*4));v=at;} else if(t>='A'&&t<='Z'){xp(at,g32(v));v=at;} xp(args+(u32)i*4,v); }
+  xp(cx,rt);xp(cx+4,(u32)n);xp(cx+8,args); u8 keep[X_KEEP]; memcpy(keep,x_ctx,X_KEEP); XR3(x_ctx)=cx; (*s)(x_ctx,xb); memcpy(x_ctx,keep,X_KEEP);
+  u32 nv=xg(cx+12); if(nv<=4)for(u32 i=0;i<nv;i++){u32 p=xg(cx+16+i*4);if(p)for(u32 j=0;j<3;j++)xp(p+j*4,xg(cx+32+i*16+j*4));}
+  for(int i=0;i<n;i++){ u32 at=outs+(u32)i*16; if(c[i]=='V')for(u32 j=0;j<3;j++)p32(a[i]+j*4,xg(at+j*4)); else if(c[i]=='S'){u32 z=xg(at);char b[600];int q=0;if(z&&xok(z,1))while(q<599&&xok(z+(u32)q,1)&&xb[z+(u32)q]){b[q]=(char)xb[z+(u32)q];q++;}b[q]=0;p32(a[i],w_text(b));} else if(c[i]>='A'&&c[i]<='Z')p32(a[i],xg(at)); }
+  if(k&&*k=='s'){u32 z=xg(rt);char b[600];int q=0;if(z&&xok(z,1))while(q<599&&xok(z+(u32)q,1)&&xb[z+(u32)q]){b[q]=(char)xb[z+(u32)q];q++;}b[q]=0;ret[0]=w_text(b);return 1;}
+  for(u32 j=0;j<3;j++)ret[j]=xg(rt+j*4); return k&&*k=='V'?3:1; }
+static lua_State*w_L; static int w_key(wplug*p,int vk){ (void)p; lua_State*L=w_L; if(!L||lua_type(L,-1)!=LUA_TFUNCTION)return 0; lua_pushvalue(L,-1); lua_pushinteger(L,vk); if(lua_pcall(L,1,1,0)){lua_pop(L,1);return 0;} int r=lua_toboolean(L,-1); lua_pop(L,1); return r; }
+/* plugin(mod, folder, file) -> number, or nil and why. run(number, key function) -> 0 running, 1 finished, -1 and why */
+static wplug*w_all[16]; static int w_n;
+static int w_lplugin(lua_State*L){ char why[200]=""; if(w_n==16){lua_pushnil(L);lua_pushstring(L,"there are too many plugins");return 2;} w_L=0; wplug*p=w_start(luaL_checkstring(L,1),luaL_checkstring(L,2),luaL_checkstring(L,3),why,sizeof why); if(!p){lua_pushnil(L);lua_pushstring(L,why);return 2;} w_all[w_n++]=p; lua_pushinteger(L,w_n); return 1; }
+static int w_lrun(lua_State*L){ int i=(int)luaL_checkinteger(L,1)-1; lua_settop(L,2); if(i<0||i>=w_n)return 0; w_L=L; int r=w_frame(w_all[i],.003); w_L=0; lua_settop(L,2); lua_pushinteger(L,r); lua_pushstring(L,r<0?w_all[i]->why:w_all[i]->nreg?"":w_all[i]->need); return 2; }
+extern const char eng_gta4[],eng_gta4o[];extern const unsigned eng_gta4_len,eng_gta4o_len;
 static int gta_lua(lua_State*L){
-  static const luaL_Reg f[]={{"call",x_call},{"has",x_has},{"hash",x_lhash},{"list",x_list},{"addr",x_addr},{"cut",x_lcut},{"renew",x_lrenew},{"mend",x_lmend},{"bone",x_lbone},{0,0}}; luaL_newlib(L,f);lua_setfield(L,LUA_REGISTRYINDEX,"gta"); lua_pushlstring(L,eng_gta4s,eng_gta4s_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.sigs");lua_pushlstring(L,eng_gta4o,eng_gta4o_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.other"); lua_pushlstring(L,eng_sdis,eng_sdis_len);lua_setfield(L,LUA_REGISTRYINDEX,"stand.dismember");lua_pushlstring(L,eng_sdisc,eng_sdisc_len);lua_setfield(L,LUA_REGISTRYINDEX,"stand.dismember_config");lua_pushlstring(L,eng_sff,eng_sff_len);lua_setfield(L,LUA_REGISTRYINDEX,"stand.fusionfix");
+  static const luaL_Reg f[]={{"call",x_call},{"has",x_has},{"hash",x_lhash},{"list",x_list},{"addr",x_addr},{"cut",x_lcut},{"renew",x_lrenew},{"mend",x_lmend},{"bone",x_lbone},{"plugin",w_lplugin},{"run",w_lrun},{0,0}}; luaL_newlib(L,f);lua_setfield(L,LUA_REGISTRYINDEX,"gta"); lua_pushlstring(L,eng_gta4s,eng_gta4s_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.sigs");lua_pushlstring(L,eng_gta4o,eng_gta4o_len);lua_setfield(L,LUA_REGISTRYINDEX,"gta.other");
   static const struct{const char*n;const char*s;const unsigned*z;}S[]={{"=cil",eng_cil,&eng_cil_len},{"=bcl",eng_bcl,&eng_bcl_len},{"=gta4",eng_gta4,&eng_gta4_len}};
   for(int i=0;i<3;i++){if(luaL_loadbufferx(L,S[i].s,*S[i].z,S[i].n,"t")){eng_log("%s",lua_tostring(L,-1));return -1;}lua_pushvalue(L,LUA_REGISTRYINDEX);if(run(L,1,0,30.0))return -1;} return 0; }
 /* Every waiting script calls the game's own WAIT once a frame. One of them carries our frame; it keeps that job while it lives. While
@@ -101,17 +125,6 @@ static void x_waithook(u8*c,u8*b){
     if(id==lead){ last=t; if(!x_buf)x_first(c,th); if(!x_buf){dead=1;eng_log("stopped: the game gave no memory for scripts");}
       else if(seen<90)seen++; else { xp(X_THREAD,x_me); x_ctx=c; frame(); x_ctx=0; xp(X_THREAD,th); } } }
   XR3(c)=arg; x_wait(c,b); }
-/* ---- FusionFix's wider view. Its other options are switches this version already has; MADHOUSE sets those when the mod goes in ---- */
-static float x_fov; static x_fn*x_cam[2]; static struct{u32 cam;float left;}x_seen[8]; typedef struct{char dir[600],ini[1100];int depth;}x_ff;
-static void x_ffcb(void*u,const char*n,int dir){ x_ff*f=u; char keep[600]; if(strlen(f->dir)+strlen(n)>590)return; if(dir){ if(f->depth>5)return; strcpy(keep,f->dir); strcat(f->dir,n); strcat(f->dir,"/"); f->depth++; plat_list(f->dir,x_ffcb,f); f->depth--; strcpy(f->dir,keep); return; }
-  char l[300]; snprintf(l,sizeof l,"%s",n); for(char*q=l;*q;q++)if(*q>='A'&&*q<='Z')*q+=32; if(strstr(l,"fusionfix.ini"))snprintf(f->ini,sizeof f->ini,"%s%s",f->dir,n); }
-/* the cameras on foot and in a car work out their view from the one before, so ours comes off first and goes on last */
-static float x_gf(u32 a){u32 v=xg(a);float f;memcpy(&f,&v,4);return f;} static void x_pf(u32 a,float f){u32 v;memcpy(&v,&f,4);xp(a,v);}
-static void x_camera(u8*c,u8*b,x_fn*f){ u32 k=(u32)XR3(c); if(!x_fov||!xok(k,900)){f(c,b);return;} int i=0; while(i<7&&x_seen[i].cam&&x_seen[i].cam!=k)i++; if(x_seen[i].cam==k&&x_gf(k+96)==x_seen[i].left)x_pf(k+96,x_seen[i].left-x_fov);
-  f(c,b); float v=x_gf(k+96); if(v>5&&v<90){v+=x_fov;if(v>100)v=100;x_pf(k+96,v);x_seen[i].cam=k;x_seen[i].left=v;} }
-static void x_foot(u8*c,u8*b){x_camera(c,b,x_cam[0]);} static void x_car(u8*c,u8*b){x_camera(c,b,x_cam[1]);}
-static void x_views(void){ x_ff f={0}; strcpy(f.dir,"Mods/"); plat_list(f.dir,x_ffcb,&f); char*t=*f.ini?plat_get(f.ini,0):0; if(!t)return; int v=0; for(char*q=t;q&&*q;q=strchr(q,'\n'),q=q?q+1:0){while(*q==' '||*q=='\t')q++; if(!strncasecmp(q,"FieldOfView",11)){char*e=q+11;while(*e==' ')e++;if(*e=='='){v=atoi(e+1);break;}}} free(t); x_fov=(float)(v<0?0:v>9?9:v)*5;
-  x_fn**a=x_slot(0x82542F80u),**d=x_slot(0x8253AB20u); if(!x_fov||!a||!d||!*a||!*d)return; x_cam[0]=*a;x_cam[1]=*d; __atomic_store_n(a,(x_fn*)x_foot,__ATOMIC_RELEASE); __atomic_store_n(d,(x_fn*)x_car,__ATOMIC_RELEASE); eng_log("FusionFix: the view is %.0f degrees wider",x_fov); }
 int eng_boot_gta(void){
   G.t0=plat_now();G.safe=1;is_unity=1;is_gta=1;if(pipe(G.pipe))return -1;eng_openlog(); u32 f=0; x_fn**s=0; int big=0;
   for(int t=0;t<2400&&!s;t++){ if(t)usleep(500000);
@@ -119,5 +132,5 @@ int eng_boot_gta(void){
       f=x_find(x_hash("WAIT")); s=f?x_slot(f):0; if(s&&(!ok(s,8)||!*s))s=0; if(s)eng_log("GTA IV: %u of the game's own script functions found",c); } }
   if(!s){eng_log(big?"refused: the game's script functions didn't appear":"refused: this isn't the version MADHOUSE knows");eng_why=big?"the game's script functions didn't appear":"MADHOUSE doesn't know this version of the game";return -2;}
   if(!x_find(x_hash("GET_PLAYER_ID"))||!*x_slot(X_NEW)){eng_log("refused: the game's functions aren't where they belong");eng_why="the game's functions aren't where they belong";return -3;}
-  x_views(); x_wait=*s; G.ready=1; __atomic_store_n(s,(x_fn*)x_waithook,__ATOMIC_RELEASE); eng_log("frame signal: the game's own WAIT"); return 0;
+  x_wait=*s; G.ready=1; __atomic_store_n(s,(x_fn*)x_waithook,__ATOMIC_RELEASE); eng_log("frame signal: the game's own WAIT"); return 0;
 }

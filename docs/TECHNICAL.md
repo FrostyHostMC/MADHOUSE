@@ -49,7 +49,7 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 - `ue/cs/gta4.lua` runs the scripts, each in a thread of its own that can wait. `ue/gta4api` is ScriptHookDotNet's API by Hazard (MIT), built for this engine.
 - The names and value types of the game's functions were checked against ScriptHookDotNet and Aru's ScriptHook SDK.
 
-- `ffix.h` sets the port's own switches from FusionFix's settings file and notes each old value. `ue/cs/stand` holds the scripts that stand in for plugins.
+- `ue/x86cpu.h` is a 32-bit x86 processor in software. `ue/x86win.inc` loads a plugin and runs it a few milliseconds per frame, in 24 MB of its own. `ue/x86imp.inc` holds the answers to about 330 Windows, C library and ScriptHook functions. A plugin can only touch its own memory: anything else stops the plugin, not the game. `ue/test` has the comparison with another emulator and a sample plugin.
 - Body parts are hidden at the step that turns a skeleton into what is drawn. Bones past the cut are drawn at almost no size, and the skeleton itself is put back right after, so the game's own logic never sees a change.
 
 ## Games with a `toc` index (Marvel's Spider-Man 2)

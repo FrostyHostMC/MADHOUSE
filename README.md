@@ -2,12 +2,12 @@
 
 <img src="docs/images/icon.png" width="140" alt="MADHOUSE icon">
 
-# MADHOUSE
+# MADHOUSE: PS5 mod manager
 
-**A mod manager that runs on the PS5 itself.**<br>
-Pick a game, add a PC mod, play. Your real game files are never changed.
+**The mod manager that runs on the PS5 itself, as one ELF.**<br>
+For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.21_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.22_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,29 +20,25 @@ Pick a game, add a PC mod, play. Your real game files are never changed.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.21
+## What's new in 0.9.22
 
-- **The file loader some games need comes by itself.** Games such as Marvel's Spider-Man 2 use a fast loader on the PS5 that can't read mods. MADHOUSE now downloads [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng) when a mod needs it. If another game with that loader closes twice within 90 seconds of starting with mods on, it gets it too.
-- **PS4 games on a PS5** are listed now, and take file mods.
-- **MADHOUSE for PS4 (test version).** [Download madhouse-ps4.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse-ps4.elf). It needs an ELF loader and GoldHEN with its `afr.prx` plugin. [How to use it](docs/GUIDE.md#ps4).
-- **Frame rate counter in the game.** Pick a frame rate limit in the **Picture** tab, and the switch for it appears below.
-- **Sounds on the PS5:** a new way to play them. If you still hear nothing, run the sound test in Settings.
-- **Honest labels.** Scripts MADHOUSE runs itself say Ready instead of "Might work".
+- **Windows plugins can run (`.asi`, `.dll`).** MADHOUSE now has a translator: a 32-bit Windows processor in software. It runs the plugin's own code and answers what it asks of Windows, ScriptHook and the game. Nothing in it is made for one mod. It works for ScriptHook plugins on the GTA IV port made from the Xbox 360 game.
+- **What the translator can't do:** plugins that only change the PC game's program at fixed places. The port has another program, so there is nothing for them to change. MADHOUSE says so when you add one.
+- **No more versions of single mods.** Earlier versions had their own copy of what two plugins do. Those are gone. What they had set in the game goes back to how it was.
+- **A switch for the file loader**, on the game's page, once MADHOUSE has added it.
 
 All of this is tested on a PC, not on a console yet.
 
+## What was new in 0.9.21
+
+- **The file loader some games need comes by itself**, for games such as Marvel's Spider-Man 2.
+- **PS4 games on a PS5** take file mods, and there is a **first MADHOUSE for PS4**: [madhouse-ps4.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse-ps4.elf). [How to use it](docs/GUIDE.md#ps4).
+- **Frame rate counter in the game**, in the **Picture** tab once you pick a frame rate limit.
+- **Sounds on the PS5:** a new way to play them. If you still hear nothing, run the sound test in Settings.
+
 ## What was new in 0.9.20
 
-- **Many more ReShade effects.** Sharpening, bloom, blur, edge smoothing and more now run, up to 14 steps in one preset. New: LumaSharpen, UnsharpMask, HighPassSharp, AdaptiveSharpen, CAS, FilmicSharpen, FineSharp, FXAA, SMAA, Deband, SurfaceBlur, GaussianBlur, Clarity, TiltShift, chromatic aberration, Bumpmapping, FakeHDR and seven blooms.
-- **Effects can join more games.** They now also work in games that show their frames from the CPU, as native ports such as GTA IV do.
-- **Not possible yet:** effects that need the game's depth, such as MXAO, SSDO and depth of field, and MotionBlur. A preset that has them runs without them.
-- **Clearer reasons** when a mod can't run, and a mod with nothing usable no longer looks fine.
-
-All of this is tested on a PC, not on a PS5 yet.
-
-## What was new in 0.9.19
-
-- **Marvel's Spider-Man 2 still crashed with mods on.** The PS5's own fast loader most likely can't read mod files. An open source stand-in, `libSceAmpr.sprx` from [ampr-emu-ng](https://github.com/quer3q/ampr-emu-ng/releases), should. Read the game's files again with your mods off, add that file to MADHOUSE like a mod, then turn your mods on.
+- **Many more ReShade effects**: sharpening, bloom, blur, edge smoothing, tilt shift, fake HDR and more, also in games that show their frames from the CPU. Effects that need depth, such as MXAO, SSDO and depth of field, aren't possible yet.
 
 ## What was new in 0.9.18
 
@@ -55,10 +51,8 @@ All of this is tested on a PC, not on a PS5 yet.
 
 ## What was new in 0.9.16
 
-- **Dismemberment IV on the GTA IV port needs fewer shots**, also with a pistol. 0.9.15 and before asked for so many that it looked broken.
 - **More Lua mods can run.** The script engine now has data tables, enum names and typed commands, among others. About 50 more real mods were [checked on a PC](docs/TESTED.md#checked-on-a-pc).
 - **Another try at the app sounds.** They could stay silent on a PS5 although the output was open. If you still hear nothing, press Test next to Sounds in Settings: it goes through five ways.
-- **Spider-Man 2 mods, FusionFix and Dismemberment IV** came in 0.9.13. Not confirmed on a PS5 yet.
 
 Everything before that is in the [changelog](CHANGELOG.md).
 
@@ -146,7 +140,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **HSgod** and contributors for [ViceTuner](https://github.com/HSgod/ViceTuner), which the picture effects build on
 - **Hazard** for ScriptHookDotNet and **Aru** for the first GTA IV script hook, which GTA IV scripts are written for
 - **Tkachov** for Overstrike, which showed how Spider-Man 2 mods are built
-- **ThirteenAG** and the FusionFix team, whose shaders are part of the GTA IV port
+- **ThirteenAG** for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which MADHOUSE adds to Windows games
 - **elripalda**, **OZORDI** and **ReXGlue** for the open source of the GTA IV port, which showed how to reach the game's script functions
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **bt-rs** for [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding), which documents what the PS5 version of Skyrim accepts

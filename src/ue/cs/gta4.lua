@@ -151,24 +151,24 @@ local function start()
       walk(mod.home, function(p, n, dir) local l = n:lower(); if l == "manifest.lua" then man[#man + 1] = dir elseif (l:find("%.net%.dll$") or l:find("%.dll$") or l:find("%.net$")) and not ours(l) then nets[#nets + 1] = { p, n } elseif l:find("%.lua$") then luas[#luas + 1] = { p, n, dir } end end, 0)
       table.sort(nets, function(a, b) return (a[1]:lower():find("%.net%.dll$") and 1 or 0) < (b[1]:lower():find("%.net%.dll$") and 1 or 0) end)   -- libraries first, then the scripts that use them
       for _, x in ipairs(nets) do local ok, A, e = pcall(loadnet, mh.get(x[1]), x[2]); if ok and A then local ok2, e2 = pcall(netstart, mod, A, x[1]); if not ok2 then mh.log(mod.name .. ": " .. x[2] .. " can't start: " .. (type(e2) == "table" and cil.errtext(e2) or tostring(e2))) end
-        else local why = ok and e or type(A) == "table" and cil.errtext(A) or A; mh.log(mod.name .. ": " .. x[2] .. (why == "native" and " is Windows machine code, which this version of the game can't run" or " can't be read: " .. tostring(why))) end end
+        else local why = ok and e or type(A) == "table" and cil.errtext(A) or A; if why ~= "native" then mh.log(mod.name .. ": " .. x[2] .. " can't be read: " .. tostring(why)) end end end
       for _, dir in ipairs(man) do local m, e = manifest(mh.get(dir .. "manifest.lua") or ""); if e then mh.log(mod.name .. ": its manifest has a mistake: " .. tostring(e)) end; local f = m.client_scripts or m.client_script or m.main or "main.lua"; if type(f) == "string" then f = { f } end; luastart(mod, dir, f, m.name) end
       if #man == 0 then local top = {}; for _, x in ipairs(luas) do if x[2]:lower() == "main.lua" then top[#top + 1] = x[3] end end      -- next to a main.lua, the rest is its own business
         local function under(x) for _, d in ipairs(top) do if x[2]:lower() ~= "main.lua" and x[3]:sub(1, #d) == d then return true end end end
         for _, x in ipairs(luas) do local sub = x[3]:sub(#mod.home + 1):lower(); if x[2]:lower() == "main.lua" or not under(x) and ( #luas == 1 or not (sub:find("lib") or sub:find("module"))) then luastart(mod, x[3], { x[2] }, x[2]:lower() == "main.lua" and mod.name or x[2]:gsub("%.lua$", ""), true) end end end end end
 end
--- plugins that are Windows code but whose job is done here: the plugin's name in the mod's folder starts ours
-local STAND = { { "dismember", "Dismemberment" }, { "fusionfix", "FusionFix" } }
-local function standins()
-  for _, mod in ipairs(Mods) do if not mod.ran then walk(mod.home, function(p, n, dir) local l = n:lower(); if not l:find("%.asi$") then return end
-    for _, x in ipairs(STAND) do local text = l:find(x[1], 1, true) and reg["stand." .. x[1]]; if text and not mod[x[1]] then mod[x[1]] = true; local E = luaenv(mod, dir); local set = {}
-      for _, f in ipairs(mh.list(dir)) do if f.name:lower():find("%.ini$") then for k, v in (mh.get(dir .. f.name) or ""):gmatch("([%w_]+)[ \t]*=[ \t]*([^\r\n;]*)") do set[k] = v end end end; rawset(E, "SETTINGS", set)
-      local need = E.require; rawset(E, "require", function(m) local c = reg["stand." .. x[1] .. "_" .. m]; if c then return assert(load(c, "=" .. m, "t", E))() end; return need(m) end)
-      mod.title = x[2]; mod.ran = true; mh.log(x[2] .. ": MADHOUSE's own version is running"); spawn(mod, x[2], dir, function() assert(load(text, "=" .. x[2], "t", E))(); if rawget(E, "main") then return E.main() end; while rawget(E, "tick") do E.tick(); yield(0) end end) end end end, 0) end end
+-- Windows plugins (.asi, native .dll): their own code runs in MADHOUSE's x86 processor, a little every frame
+local function plugins()
+  for _, mod in ipairs(Mods) do walk(mod.home, function(p, n, dir) local l = n:lower(); if not (l:find("%.asi$") or l:find("%.dll$") and not ours(l)) then return end
+    local t = mh.get(p) or ""; if not (t:find("ScriptHook%.dll") or l:find("%.asi$")) or t:find("_CorDllMain", 1, true) then return end
+    local id, why = gta.plugin(mod.name, mod.home, p); if not id then mh.log(mod.name .. ": " .. n .. " can't run: " .. why); mh.notify("MADHOUSE: " .. n .. " can't run here: " .. why); return end
+    mod.title = mod.title or mod.name; mod.ran = true; mh.log(mod.name .. ": " .. n .. " is running in the translator")
+    local function press(v) watch(mod, v); return (select(2, key(mod, v))) end
+    spawn(mod, n, dir, function() while true do local r, y = gta.run(id, press); if r ~= 0 then mh.log(mod.name .. ": " .. n .. (r > 0 and " has finished" .. (y ~= "" and ", and it misses " .. y or "") or " stopped: " .. y)); if r < 0 then mh.notify("MADHOUSE: " .. n .. " stopped: " .. y) end; return end; yield(0) end end) end, 0) end
 end
 local begun, told, frames = false, false, 0
 reg["mh.each"] = function()
-  if not begun then begun = true; addsigs(reg["gta.sigs"]); for a, b in reg["gta.other"]:gmatch("(%w+)=([%w_]+)") do OTHER[a] = b end; guarded(start); guarded(standins); return end
+  if not begun then begun = true; addsigs(reg["gta.sigs"]); for a, b in reg["gta.other"]:gmatch("(%w+)=([%w_]+)") do OTHER[a] = b end; guarded(start); guarded(plugins); return end
   local now = mh.now(); frames = frames + 1
   for i = #threads, 1, -1 do if threads[i].dead or threads[i].stop then table.remove(threads, i) end end
   -- a press waits in line for each script, so one that is asleep in Wait() doesn't miss it
