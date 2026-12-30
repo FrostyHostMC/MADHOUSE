@@ -16,7 +16,7 @@ link/mhlink.elf.xz: link/link.cpp
 mock: main.c sound.h win.h winmod.h imgv3.h core.h arc.h merge.h fit.h ins.h port.h side.h zdir.h sample.h dll.h plug.h scripts.h start.h follow.h roots.h util.h assets.h far.h ue/uefind.c ue/fx.c ue/map/automap.c ue/pe/sig.h pcmod.h
 	cc -D_GNU_SOURCE -DMOCK $(XT) -DROOTFS='"/tmp/ps5"' -g -O1 -fsanitize=address,undefined $(W) -I$(DEP)/host/include -DMBEDTLS_CONFIG_FILE='"tls_config.h"' -I. -o $@ main.c ue/uefind.c ue/fx.c ue/map/automap.c -L$(DEP)/host/lib -larchive -llzma -lz -lmbedtls -lmbedx509 -lmbedcrypto -lm -lpthread
 # Windows' way of calling isn't in the console's compiler target, so these are built for FreeBSD, which passes everything else the same way
-PE := ue/pe/pe64.o ue/pe/win64.o ue/pe/except.o ue/pe/x64.o
+PE := ue/pe/unreal.o ue/pe/pe64.o ue/pe/win64.o ue/pe/except.o ue/pe/x64.o
 PEF := --target=x86_64-unknown-freebsd11 -fPIC -fno-stack-protector -mcmodel=small -isystem $(PS5_PAYLOAD_SDK)/target/include -O2 -march=znver2 -std=gnu11 -Wall -Wno-misleading-indentation -Wno-incompatible-pointer-types -Wno-unreachable-code-generic-assoc
 ue/pe/%.o: ue/pe/%.c ue/pe/pe.h ue/pe/sig.h ue/pe/gmap.h ue/hookcode.h ue/engine.h ue/box.h
 	clang $(PEF) -c -o $@ $<

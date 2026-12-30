@@ -3,6 +3,7 @@
 Runs 64-bit `.asi` and `.dll` plugins inside a console game.
 
 - `pe64.c` loads a plugin, stands in for the PC game's program, sets hooks and translates calls. `gmap.h` is the map it works with, `sig.h` reads what a function takes.
+- `unreal.c` makes a stand-in for the PC program of an Unreal game, from what the console's game holds.
 - `win64.c` is the part of Windows plugins stand on.
 - `except.c` handles Windows and C++ exceptions, based on VIModLoader (GPL-3.0).
 - `x64.S` holds the two ways of calling, one into the other.

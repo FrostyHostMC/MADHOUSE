@@ -141,7 +141,7 @@ MADHOUSE adds one line for the game to GoldHEN's `plugins.ini` and keeps a copy 
 For `.asi` and 64-bit `.dll` mods in PS5 games. New in 0.9.26 and not confirmed on a PS5 yet, so save first and stay offline. (GTA VI and GTA IV mods go their own way: just add them.)
 
 1. Add the mod to its game like any other. MADHOUSE leaves out PC loaders such as `dinput8.dll`, because it does that job.
-2. Below the mod list, look at **Windows plugins**. If it asks for a map, send the `.exe` of your own PC copy of the game, the same way you add a mod. It takes a minute or two, and the `.exe` stays on your PS5.
+2. Unreal games need nothing more. For other games, look at **Windows plugins** below the mod list. If it asks for a map, send the `.exe` of your own PC copy of the game, the same way you add a mod. It takes a minute or two, and the `.exe` stays on your PS5.
 3. Load nexHEN, then start the game from MADHOUSE.
 4. Afterwards the same box says which plugins ran, what they took over, and which buttons their keys got.
 

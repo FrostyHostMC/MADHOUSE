@@ -9,6 +9,21 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.27 beta (December 30, 2026)
+
+**Added**
+- Windows plugins in Unreal games without the PC program. The object list is handed over in the PC's shape, because consoles pack it tighter.
+- Mods that are a single file named like a Windows library.
+
+**Fixed**
+- Calls to a class function by its number reached the one before it when the class has a virtual destructor.
+- Fractions handed to a console function the map doesn't know could arrive in the wrong place.
+
+**Tried and left out**
+- Finding a PC function in the console's game from a plugin's search pattern alone. On 276 known functions it was right for 16 to 40 and wrong for more than 200, so a map stays necessary for games that don't use Unreal.
+
+Tested on a PC with a small engine laid out like Unreal, in both list shapes. Not tested on a PS5 yet.
+
 ## 0.9.26 beta (December 30, 2026)
 
 **Added**

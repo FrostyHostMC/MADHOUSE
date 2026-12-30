@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.26_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.27_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,15 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.26
+## What's new in 0.9.27
+
+- **No PC `.exe` needed for Unreal games.** MADHOUSE gives Windows plugins a stand-in for the PC program, made from the engine inside your PS5 game: the object list, the names, the world, the engine object and the function every event goes through. Plugins that search for those find them. Plugins with fixed addresses are recognised by how they use them.
+- **Mods that are one file named like a Windows library** (`winmm.dll`, `version.dll` and so on) go in as mods. Earlier versions took them for loaders and left them out.
+- **Class functions land in the right place.** PC and console compilers number them differently, and MADHOUSE corrects for that now, in every game.
+
+For games that don't use Unreal, a plugin that reaches into the game still needs a map: from your PC `.exe`, or [shared by someone else](maps). **Tested on a PC only, not on a PS5 yet.** Plugins that draw their own menu with the PC's graphics don't show it yet.
+
+## What was new in 0.9.26
 
 - **MADHOUSE is its own plugin loader now.** 64-bit Windows plugins (`.asi`, `.dll`) run inside a PS5 game, in the same MADHOUSE part that already runs scripts. No other loader, no list made for one mod.
 - **Any game can get a map.** Send the `.exe` of your own PC copy to the game's page. MADHOUSE matches it with the PS5 version by itself, function by function. Plugins use that map to call the game, change its values and take over its functions.
@@ -162,6 +170,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 
 ## Credits
 
+- **trumank** for [patternsleuth](https://github.com/trumank/patternsleuth) (MIT OR Apache-2.0), whose list of Unreal search patterns helped build the stand-in
 - **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, whose source showed how such mods are laid out, and whose exception code the plugin loader is built on
 - **Darkatek7** and contributors for [ProsperoSunshine](https://github.com/Darkatek7/ProsperoSunshine) (GPL-3.0). MADHOUSE uses its code to read the PS5's picture and sound and to add a controller
 - **Paul-Louis Ageneau** and contributors for [libdatachannel](https://github.com/paullouisageneau/libdatachannel) and libjuice, the makers of usrsctp, libsrtp, plog and Opus, and [ntfy](https://ntfy.sh), which passes the first two notes on when you're away

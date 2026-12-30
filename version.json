@@ -1,10 +1,9 @@
 {
- "version": "0.9.26",
- "sha256": "443d29c46afe67e1ddc123534393867d8684c1b03a3d9f4243d6e04475cffb53",
- "size": 6228120,
+ "version": "0.9.27",
+ "sha256": "13171db90bf54baf1c99c5772fb4f235c859ad3427a89ad7647d91b039f77b16",
+ "size": 6260920,
  "notes": [
-  "MADHOUSE is its own loader now: 64-bit Windows plugins (.asi, .dll) run inside PS5 games. New, tested on a PC only, so save first.",
-  "Send the .exe of your own PC copy to a game's page and MADHOUSE makes a map of that game by itself. Maps can be shared.",
-  "The game's page shows which plugins ran and which buttons their keys got."
+  "Windows plugins in Unreal games no longer need the PC game's .exe. New, tested on a PC only, so save first.",
+  "Mods that are one file named like a Windows library (winmm.dll and so on) go in as mods now."
  ]
 }
