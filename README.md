@@ -13,6 +13,9 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 </div>
 
+> [!WARNING]
+> **Updates are paused. Don't install or update to 0.9.54 for now.** On one PS5 the whole console crashed during the update from inside MADHOUSE, and it then had to be reset in Safe Mode, which erased everything on it. The cause isn't known yet. If MADHOUSE is running on your PS5, leave it as it is or close it, and back up your saves. This note goes away when a checked version is out.
+
 > [!CAUTION]
 > **Always check that you have the newest version.** Updates come out often. In MADHOUSE, open **Settings** and look at **Version**. If a new one is out, press **Update**. From 0.9.40 on it does this by itself.
 >
