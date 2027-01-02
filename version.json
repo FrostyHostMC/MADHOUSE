@@ -1,12 +1,11 @@
 {
- "version": "0.9.41",
- "sha256": "6028f009817a0e58504be897104caa8d9f046334e321ee919c0ef28172230931",
- "size": 6965688,
+ "version": "0.9.42",
+ "sha256": "18c00b985cccac173b32051595e042d8b5d137a9c106806157140b56af8d8bae",
+ "size": 7063992,
  "notes": [
-  "ReShade presets: pick one and the others switch off, while you play",
-  "The menu in the game has pages, your own buttons and an off switch",
-  "Messages at the top right with the MADHOUSE picture",
-  "Black Ops III: converted maps and mods go to the right place",
-  "Clearer words when a mod can't be used"
+  "Call of Duty on PS4 games: PC maps and mods for Black Ops III, and scripts for Ghosts, Advanced Warfare and Modern Warfare Remastered",
+  "PC characters, cars and clothes in Unreal games no longer look like a checkerboard",
+  "Play turns your mods back on after a PS5 restart, and Keep mods on every time works again",
+  "GTA VI Luau scripts get the VISE file they need"
  ]
 }

@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.41_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.42_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,15 +20,23 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.41
+## What's new in 0.9.42
 
-- **ReShade presets, one at a time.** Every preset you added is in one list. Pick one and the others switch off, while the game runs. Each effect in it has its own switch.
-- **The menu in the game has pages** for ReShade, graphics, mods and the menu itself. Choose which buttons open it, or hide it. Your mods keep working without it.
-- **Messages at the top right** with the MADHOUSE picture, like downloads. If your console can't show them, they stay at the top left.
-- **Black Ops III (PS4):** maps and mods converted with [PS4-BO3-Customs](https://github.com/ItsJokerZz/PS4-BO3-Customs) go to the right folders by themselves. Maps for PC have to be converted on a PC first.
-- **Clearer words:** a mod with a file that can't be used no longer says it's ready, and MADHOUSE says why. PS4 games are no longer called PS5 games.
+- **Call of Duty on PS4 games:** Black Ops III, Ghosts, Advanced Warfare and Modern Warfare Remastered. MADHOUSE gets [CoD-x](https://github.com/ItsJokerZz/CoD-x) by ItsJokerZz, puts your files where it wants them and has nexHEN or GoldHEN start it with the game.
+  - **Black Ops III:** maps and mods made for PC go in as they are. CoD-x converts them while they load. They also need [files from your own PC copy](docs/GUIDE.md#call-of-duty) of the game.
+  - **The other three:** a mod's scripts (`.gsc`). Maps and weapon packs for PC can't run there yet.
+- **PC textures in Unreal mods** are put in the PS5's own order. Characters, cars and clothes made for PC showed up as a checkerboard before.
+- **Play brings your mods back.** Mods turn off when the PS5 restarts. Press Play in MADHOUSE and they come along, unless the console went down right after the game opened with them.
+- **Keep mods on every time** works again. In earlier versions that switch changed another setting, so mods, DLLs and menus were off after every restart.
+- **GTA VI mods with Luau scripts,** like PsychokinesisVI: MADHOUSE gets the one file of [VISE](https://github.com/letilav0/VISE) they need.
 
 **Tested on a PC only, not on a PS5 yet.**
+
+## What was new in 0.9.41
+
+- ReShade presets in one list, switched while the game runs. Each effect has its own switch.
+- The menu in the game has pages, and you choose the buttons that open it.
+- Messages at the top right, when the console can show them.
 
 ## What was new in 0.9.40
 
@@ -280,6 +288,9 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 
 - **trumank** for [patternsleuth](https://github.com/trumank/patternsleuth) (MIT OR Apache-2.0), whose list of Unreal search patterns helped build the stand-in
 - **The Wine project** for the C++ library (`msvcp140` and its companions, from Wine 9.0, LGPL-2.1 or later, [source](https://gitlab.winehq.org/wine/wine/-/tree/wine-9.0/dlls)), built by [Kron4ek](https://github.com/Kron4ek/Wine-Builds)
+- **ItsJokerZz** for [CoD-x](https://github.com/ItsJokerZz/CoD-x) (GPL-3.0), which runs Call of Duty maps, mods and scripts, and which MADHOUSE downloads when you add one.
+- **letilav0** for [VISE](https://github.com/letilav0/VISE) (MIT), which runs Luau scripts for GTA VI.
+- **Powzix** for [ooz](https://github.com/powzix/ooz) (GPL-3.0), which opens packed textures, and **CUE4Parse** and **AMD's addrlib** for how the PS5 stores them.
 - **flashierpeak** for [VIModLoader](https://github.com/flashierpeak/VIModLoader) (GPL-3.0), which MADHOUSE downloads for GTA VI mods, whose source showed how such mods are laid out, and whose exception code the plugin loader is built on
 - **elmonomalva0** for [AnyPad PS5](https://codeberg.org/elmonomalva0/Any-Pad-ps5) (GPL-3.0-or-later), which MADDS4 is built on, and **SAD-DAB** for confirming it on 14.23
 - **derx05** for the [007 First Light toolbox](https://github.com/derx05/gaming-007FirstLight-toolbox) and **glacier-modding** for RPKG-Tool, which document the format of Glacier's archives and lists

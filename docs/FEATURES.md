@@ -32,7 +32,8 @@
 
 | Mod | Games | Status | Notes |
 |---|---|---|---|
-| `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC-only textures or models may look wrong |
+| `.pak` `.ucas` `.utoc` | Unreal | ✅ | One game so far. PC textures are put in the PS5's order since 0.9.42, not yet seen on a real PS5 |
+| `.ff` maps and mods, `.gsc` | Call of Duty on PS4: Black Ops III, and scripts in Ghosts, Advanced Warfare and Modern Warfare Remastered | 🧪 | Runs in CoD-x. PC maps need files from the PC game |
 | `.rpkg` | 007 First Light, Hitman | 🧪 | Several mods at once. PC textures, models and sounds may be wrong |
 | Simple Mod Framework source mods (`.entity.patch.json`) | 007 First Light | 🧪 | Built on the console from your own game, if the mod only changes values. Others still need the PC tool. Checked on made-up files in the game's format |
 | Mod menus that are one `.dll` | Unreal | 🧪 | |

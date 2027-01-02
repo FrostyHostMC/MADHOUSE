@@ -9,6 +9,17 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.42 beta (January 2, 2027)
+
+- New: Call of Duty Black Ops III, Ghosts, Advanced Warfare and Modern Warfare Remastered (PS4 versions) through CoD-x 4.00. MADHOUSE downloads it, checks it, and adds it to the plugin list of nexHEN or GoldHEN for that game. The line goes again when the game's last mod is off.
+- New: Black Ops III maps and mods made for PC are accepted. CoD-x converts them while they load. MADHOUSE says so when the files they need from the PC game are missing, and takes those in a zip. Files go to `/data/CoD-x` now. What MADHOUSE put in `/data/BO3-Customs` moves there.
+- New: textures in PC mods for Unreal games are put in the order the PS5 stores them in, and packed again. Cube maps, texture arrays and sizes that need padding are left as they were.
+- New: Play turns mods back on that are only off because the PS5 restarted. Not after the console went down within five minutes of the game opening with them.
+- New: Luau scripts for GTA VI get `vise-luau.asi` 1.3.0 from VISE's own release.
+- Fixed: **Keep mods on every time** changed "Start with the console" instead, so mods were always off after a restart. Please set both switches again if you used them.
+- Known: a Windows plugin for a game that isn't Unreal still needs the PC game's `.exe` once. Plugins that draw with the PC's graphics don't work.
+- Not yet tried on a real PS5.
+
 ## 0.9.41 beta (January 1, 2027)
 
 - New: all ReShade presets of a game in one list, in the app and in the menu inside the game. Choosing one switches the other presets off, without closing the game.

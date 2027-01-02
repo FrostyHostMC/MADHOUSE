@@ -513,7 +513,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
       if (unreal && in(x, ".pak|.utoc")) { int sc = 1 + 2 * (strstr(m->e[i].low, "content/paks/") != 0); if (sc > bp) { bp = sc; strcpy(paks, cur); } }
       if (creation && !datad[0] && in(x, ".bsa|.ba2|.esm")) strcpy(datad, cur); } }
   /* pass 1: same name as a game file. Longest matching folder tail wins. */
-  int bo3 = bo3_game(g); int ids = 0; for (int i = 0; i < m->n && !ids; i++) ids = base(m->e[i].low)[0] == '#';
+  const codg *cod = cod_game(g); int ids = 0; for (int i = 0; i < m->n && !ids; i++) ids = base(m->e[i].low)[0] == '#';
   int *hit = malloc((p->n + 1) * sizeof(int)); typedef struct { char from[256], to[256]; int n; } shift; shift sh[64]; int ns = 0;
   for (int i = 0; i < p->n; i++) {
     item *it = &p->v[i]; hit[i] = -1; char l[P], l2[P]; if (it->st == SKIP) continue; snprintf(l, sizeof l, "%s", PTH(it)); lower(l); platform_name(l, l2, sizeof l2, g->ps5);
@@ -536,7 +536,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
       if (ends(b, ".entity.patch.json")) { char f[P]; it->conv = -1; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) continue; char *w = why_buf(); it->st = ge_judge(f, w, 220) ? TRY : NO; it->why = w; if (it->st == TRY) { it->scr = 8; it->dst = strdup("glacier/e"); } continue; }
       if (strstr(b, ".entity.") || strstr(b, ".contract.json") || strstr(b, ".material.json") || strstr(b, ".sfx.wem") || (!strcmp(b, "manifest.json") && it->size > 20)) { it->conv = -1; it->st = strcmp(b, "manifest.json") ? NO : SKIP; it->why = "Made for Simple Mod Framework, which builds the mod on a PC first. Look for a version of this mod with an .rpkg file"; continue; } }
 #endif
-    if (bo3) { char sd[P]; int bk = bo3_kind(p, m, root, it, md->name, sd, sizeof sd); if (bk) { it->conv = -1; if (bk == 3) { it->st = NO; continue; } it->scr = 9; it->dst = strdup(sd); it->st = TRY; continue; } }
+    if (cod) { char sd[P]; int bk = cod_kind(cod, p, m, root, it, md->name, sd, sizeof sd); if (bk) { it->conv = -1; if (bk == 3) { it->st = NO; continue; } it->scr = 9; it->dst = strdup(sd); it->st = TRY; continue; } }
     if (g->ps5 && !x4) { char sd[P]; int lk = lo_kind(g->name, p, root, it, l, md->name, sd, sizeof sd); if (lk) { it->conv = -1; if (lk == 2) { it->st = SKIP; continue; } if (lk == 3) { it->st = NO; continue; } it->scr = 9; it->dst = strdup(sd); it->st = TRY; continue; } }
     if (g->ps5) { char sd[P]; int ck = x4 ? x4_kind(p, root, m, it, l, md->name, sd, sizeof sd) : cs_kind(p, root, it, l, unity, sd, sizeof sd); if (ck) { it->conv = -1; if (ck == 2) { it->st = SKIP; continue; } if (ck == 3) { it->st = NO; continue; } if (it->size > (8 << 20)) { it->st = NO; it->why = "Too big to go into a running game (the limit is 8 MB)"; continue; }
         it->scr = 6; it->dst = strdup(sd); it->st = it->rank == 1 && x4 ? TRY : OK; if (!x4) it->why = strcmp(ext(l), ".dll") ? "Belongs to a C# script" : "C# script, runs in MADHOUSE's own engine"; continue; } }
@@ -774,6 +774,7 @@ static void bp_mod(const game *g, item *it, const char *src, slist *scr, char *t
   if (!prof_load(g->id, &pr) && pr.unreal) it->why = "Blueprint mod. MADHOUSE puts it into every level"; else { char *q = why_buf(); snprintf(q, 220, "Blueprint mod, but it can't start: %s", w); it->why = q; }
 }
 #include "ucmerge.h"
+#include "uetex.h"
 static void io_keep(gmap *m, const char *id, const char *root, const char *src) { char d[P]; snprintf(d, sizeof d, HOME "/index/%s.io", id); rmtree(d); if (!strcmp(src, "pkg") && !strcmp(m->engine, "Unreal")) uc_keep(m, id, root); }
 static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, slist *scr, sb *cv) {
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
@@ -791,6 +792,7 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
     if (isfile(own)) { if (isdir(bp)) { rmtree(old); if (rename(bp, old)) { snprintf(why, wn, "Couldn't remove the mod layer. Is the game open?"); free(ms); return -1; } } if (keep[0] && isdir(keep)) { char bk[P]; snprintf(bk, sizeof bk, "%s/%s", bdir, base(keep) + 4); if (rename(keep, bk)) {} } own_drop(g->id); rmtree(old); }
     free(ms); return 0;
   }
+  if (g->ps5 && !win && !strcmp(g->engine, "Unreal")) for (int i = 0; i < nm; i++) if (ms[i].on) ut_mod(g->id, ms[i].id);   /* PC textures into the PS5's order, once for each mod */
   gmap *m = map_load(g->id); if (!m) { snprintf(why, wn, "I haven't learned this game's files yet"); free(ms); return -1; }
   snprintf(build, sizeof build, "%s/off-build-%s", bdir, g->id); rmtree(build); if (mkdirs(build)) { snprintf(why, wn, "Couldn't create the mod layer"); map_done(m); free(ms); return -1; }
   cpc c = { 0, build, 0, 0, 0, 0 }; if (keep[0]) walk(keep, "", 0, base_cb, &c);

@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.41"
+#define MH_VERSION "0.9.42"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -175,7 +175,8 @@ static int off_game(game *g, const char *reason) {   /* everything off, but reme
   mkdirs(TF("")); spit(TF("resume"), b.s, b.n); free(b.s); if (pic) copyfile(ds, dr); else unlink(dr); for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(tid, &ms[i]); ms[i].on = 2; } unlink(ds);
   int r = apply(g, why, sizeof why, &f, &c); if (r) { for (int i = 0; i < n; i++) if (ms[i].on == 2) { ms[i].on = 1; mod_save(tid, &ms[i]); } if (pic) copyfile(dr, ds); unlink(dr); unlink(TF("resume")); } free(ms); return r ? -1 : 1;
 }
-static void forget_resume(const char *tid) { char p[P]; unlink(TF("resume")); unlink(TF("resume.set")); }
+static int locked(const char *tid);
+static void forget_resume(const char *tid) { char p[P]; unlink(TF("resume")); unlink(TF("in-game")); unlink(TF("resume.set")); }
 static int due(int push_back) {                    /* games still waiting to be switched off */
   DIR *d = opendir(HOME "/mods"); struct dirent *e; int k = 0; while (d && (e = readdir(d))) { const char *tid = e->d_name; char p[P]; if (!okid(tid) || !isfile(TF("switch-off"))) continue; if (push_back) { game g; char *w = slurp(p, 40, 0); if (!getgame(tid, &g)) unlink(p); else if (off_game(&g, w && *w ? w : "restart") >= 0) unlink(TF("switch-off")); else k++; free(w); } else k++; } if (d) closedir(d); return k;
 }
@@ -202,9 +203,41 @@ static void where_is(const game *g) { char p[P]; snprintf(p, sizeof p, UEDIR "/%
 static void made(const game *g);
 static int apr_used(const game *g);
 static int up_start(const uint8_t *d, size_t n);
+/* Scripts for VISE need one file of it inside the loader. It comes from VISE's own release, and goes again when nothing needs it */
+#define VISE_V "1.3.0"
+static int lo_script(const char *man, char *why, size_t wn) {
+#define VROOT ROOTFS "/data/GTAVI-MODS"
+  char *t = slurp(man, 8 << 20, 0); int need = t && strstr(t, ".luau"); int own = t && strcasestr(t, "vise-luau.asi"); free(t); static const char O[] = VROOT "/VISE/plugins/vise-luau.asi", K[] = HOME "/tools/vise-luau.asi", M[] = HOME "/index/vise.ours"; *why = 0;
+  if (!need || own) { if (isfile(M)) { unlink(O); rmdir(VROOT "/VISE/plugins"); rmdir(VROOT "/VISE"); unlink(M); } return 0; } if (isfile(O)) return 0; sib_t s = { "vise-luau.asi", 0 }; walk(VROOT, "", 0, sib_cb, &s); if (s.hit) return 0;
+  if (!isfile(K)) { char z[] = HOME "/tools/vise.zip", d[] = HOME "/tmp/vise", e[200] = "", got[65] = ""; size_t n = 0; job(-1, "Getting VISE for these scripts"); mkdirs(HOME "/tools"); if (net_fetch("https://github.com/letilav0/VISE/releases/download/v" VISE_V "/VISE-Runner-Bundle-" VISE_V "-windows-x64.zip", z, e, sizeof e)) { unlink(z); snprintf(why, wn, "But its scripts need VISE, and MADHOUSE couldn't download it (%s). Switch the mod off and on to try again.", *e ? e : "no connection"); return -1; }
+    rmtree(d); mkdirs(d); int bad = unpack(z, d, e, sizeof e) < 0; unlink(z); uint8_t *b = bad ? 0 : (uint8_t *)slurp(HOME "/tmp/vise/VISE-Runner-Bundle-" VISE_V "-windows-x64/plugins/vise-luau.asi", 32 << 20, &n); if (b) sha256_hex(b, n, got); if (!b || strcmp(got, "1e3912e8090abcdc71e42529e6539ca9b6fde45050a1eae55e233efd5a63be13") || spit(K, b, n)) bad = 1; free(b); rmtree(d); if (bad) { unlink(K); snprintf(why, wn, "But its scripts need VISE, and the download wasn't what it should be."); return -1; } }
+  if (mkparent(O) || copyfile(K, O)) { snprintf(why, wn, "But VISE, which its scripts need, couldn't be put in place."); return -1; } chmod(O, 0666); spit(M, "1", 1); return 0;
+}
+/* CoD-x starts with a game once the plugin list of nexHEN or GoldHEN names it there. Only our own line comes and goes */
+static int plug_rule(const char *ini, const char *id, const char *plug, const char *bare, int on) {
+  char h[24]; snprintf(h, sizeof h, "[%s]", id); char *t = slurp(ini, 1 << 20, 0); sb b = { 0 }; int in_ = 0, all = 0, have = 0, put = 0;
+  for (char *l = t; l && *l;) { size_t n = strcspn(l, "\n"); char q[P]; snprintf(q, sizeof q, "%.*s", (int)(n < P - 1 ? n : P - 1), l); char *z = q; while (isspace((uint8_t)*z)) z++; z[strcspn(z, "\r;#")] = 0; for (size_t k = strlen(z); k && isspace((uint8_t)z[k - 1]);) z[--k] = 0; const char *at = strcasestr(z, bare); int is = at && (at == z || at[-1] == '/');
+    if (*z == '[') { in_ = !strcasecmp(z, h); all = !strcasecmp(z, "[default]"); } else if (is && (in_ || all)) { if (!on && in_ && !strcmp(z, plug)) { l += n + (l[n] == '\n'); continue; } have |= !strcmp(z, plug) || (strchr(plug, '?') ? strstr(z, "?autoload") != 0 : 1); if (!have && in_ && on) { sbf(&b, "%s\n", plug); have = put = 1; l += n + (l[n] == '\n'); continue; } }
+    sbn(&b, l, n); sbs(&b, "\n"); if (*z == '[' && in_ && on && !put && !strstr(t, bare)) { sbf(&b, "%s\n", plug); have = put = 1; } l += n + (l[n] == '\n'); }
+  if (on && !have) sbf(&b, "%s%s\n%s\n", b.n ? "\n" : "", h, plug); char bk[P]; snprintf(bk, sizeof bk, "%s.before-madhouse", ini); if (t && !isfile(bk)) copyfile(ini, bk); int r = (!t || strlen(t) != b.n || memcmp(t, b.s, b.n)) && (t || on) ? spit(ini, b.s ? b.s : "", b.n) : 0; free(b.s); free(t); return r;
+}
+static int cod_busy(const char *ini, const char *id) { char *t = slurp(ini, 1 << 20, 0), *sv, h[24]; snprintf(h, sizeof h, "[%s]", id); int in_ = 0, r = 0; for (char *l = t ? strtok_r(t, "\r\n", &sv) : 0; l; l = strtok_r(0, "\r\n", &sv)) { if (*l == '[') in_ = !strcasecmp(l, h) || !strcasecmp(l, "[default]"); else if (in_ && *l != ';' && *l != '#' && strcasestr(l, "BO3-Customs.")) r |= !strstr(ini, "nexHEN") || strstr(l, "?autoload") != 0; } free(t); return r; }
+/* 0 or an error; why: what the player should know */
+static int cod_ready(const game *g, char *why, size_t wn) {
+  const codg *c = cod_game(g); char man[P], mk[P]; *why = 0; if (!c) return 0; lo_man(g->id, man); snprintf(mk, sizeof mk, HOME "/index/%s.codx", g->id); int want = isfile(man), nx = isdir(NXH); if (!want && !isfile(mk)) return 0;
+  const char *root = nx ? NXH : ROOTFS "/data/GoldHEN", *dir = nx ? "/data/nexHEN/plugins" : "/data/GoldHEN/plugins"; char ini[P], so[P], rule[200], t[P], e[160] = "", got[65] = ""; snprintf(ini, sizeof ini, "%s/plugins.ini", root); snprintf(so, sizeof so, ROOTFS "%s/CoD-x.sprx", dir); snprintf(rule, sizeof rule, "%s/CoD-x.sprx%s", dir, nx ? "?autoload" : "");
+  if (!want) { plug_rule(ini, g->id, rule, "CoD-x.sprx", 0); unlink(mk); return 0; } if (!nx && !isdir(ROOTFS "/data/GoldHEN")) { snprintf(why, wn, "But it needs nexHEN or GoldHEN to load CoD-x with the game, and neither is on this console."); return -1; }
+  if (!isfile(so)) { job(-1, "Getting CoD-x"); snprintf(t, sizeof t, "%s.part", so); mkparent(t); if (net_fetch("https://github.com/ItsJokerZz/CoD-x/releases/download/v" CODX_V "/CoD-x.sprx", t, e, sizeof e)) { unlink(t); snprintf(why, wn, "But it needs CoD-x, and MADHOUSE couldn't download it (%s). Switch the mod off and on to try again.", *e ? e : "no connection"); return -1; } size_t n = 0; uint8_t *d = (uint8_t *)slurp(t, 64 << 20, &n); if (d) sha256_hex(d, n, got); free(d); if (strcmp(got, CODX_SHA) || rename(t, so)) { unlink(t); snprintf(why, wn, "But it needs CoD-x, and the download wasn't what it should be."); return -1; } chmod(so, 0777); }
+  if (cod_busy(ini, g->id)) { snprintf(why, wn, "But BO3-Customs.sprx starts with this game too, and CoD-x takes its place. Turn BO3-Customs off in %s's plugin list.", nx ? "nexHEN" : "GoldHEN"); return -1; }
+  if (plug_rule(ini, g->id, rule, "CoD-x.sprx", 1)) { snprintf(why, wn, "But %s's plugin list couldn't be saved.", nx ? "nexHEN" : "GoldHEN"); return -1; } spit(mk, "1", 1);
+  const char *v = g->ver; while (*v == '0') v++; if (*v && strcmp(v, c->ver)) { snprintf(why, wn, "CoD-x starts with the game. It needs version %s of it, and this looks like %s: press Options on the game's tile and pick Information to be sure.", c->ver, v); return 1; }
+  const char *miss = 0; if (!strcmp(c->dir, "T7")) { char *ml = slurp(man, 4 << 20, 0); int um = ml && (strstr(ml, CODROOT "/T7/usermaps/") || strstr(ml, CODROOT "/T7/mods/")); free(ml); if (um) miss = bo3_lacks(); }
+  if (miss) { snprintf(why, wn, "CoD-x starts with the game. Maps and mods made for PC also need files from your own PC copy of Black Ops III (%s is missing). Put its zone files in a zip and add that here like a mod.", miss); return 1; }
+  snprintf(why, wn, "CoD-x starts with the game and loads it.%s", !strcmp(c->dir, "T7") ? " Maps are in the map list, mods under MODS." : ""); return 0;
+}
 /* the loader a game's mods need is there and running. 0: yes or not needed */
 static int lo_need(const game *g, char *why, size_t wn) {
-  const plo *l = lo_game(g->name); char man[P], f[P], t[P], got[65] = "", err[160] = ""; *why = 0; lo_man(g->id, man); if (!l || lo_off(l) || !isfile(man)) return 0; static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&one); int r = -1;
+  const plo *l = lo_game(g->name); char man[P], f[P], t[P], got[65] = "", err[160] = ""; *why = 0; lo_man(g->id, man); if (!l) return 0; if (lo_script(man, why, wn)) return -1; if (lo_off(l) || !isfile(man)) return 0; static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&one); int r = -1;
   struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(l->port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); int s = socket(AF_INET, SOCK_STREAM, 0), up = s >= 0 && !connect(s, (void *)&a, sizeof a); if (s >= 0) close(s); if (up) { pthread_mutex_unlock(&one); return 0; }
   mkdirs(HOME "/tools"); snprintf(f, sizeof f, HOME "/tools/%s.elf", l->name); snprintf(t, sizeof t, "%s.part", f); size_t n = 0; uint8_t *d = (uint8_t *)slurp(f, 64 << 20, &n); if (d) sha256_hex(d, n, got);
   if (strcmp(got, l->sha)) { free(d); d = 0; job(-1, "Getting %s", l->name); if (net_fetch(l->url, t, err, sizeof err)) { unlink(t); snprintf(why, wn, "But these mods need %s, and MADHOUSE couldn't download it (%s). Switch a mod off and on to try again.", l->name, *err ? err : "no connection"); goto out; }
@@ -218,7 +251,7 @@ static int reapply(game *g, const char *okmsg) {
   { char wr0[P]; if (!win_get(g->id, wr0) && game_running(g->id)) { char p[P]; redo_mark(g->id, p); mkdirs(HOME "/index"); spit(p, "2", 1); { char w3[220]; scr_refresh(g->id, w3, sizeof w3); menu_write(g->id); } done(0, "Saved. %s is open, so this goes on by itself when you close it.", g->name); return 0; } }
   char why[200]; int f, c; if (apply(g, why, sizeof why, &f, &c)) { done(1, "%s", why); return -1; }
   forget_resume(g->id); where_is(g); made(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
-  if (f && lo_list.n && bo3_game(g)) { done(0, okmsg && !strcmp(okmsg, "Mod off.") ? "%s" : "%s Load BO3-Customs.sprx with the game, then look under CUSTOM.", okmsg ? okmsg : "Done."); return 0; }
+  if (cod_game(g)) { char lw[420]; int lr = cod_ready(g, lw, sizeof lw); if (*lw && !(okmsg && !strcmp(okmsg, "Mod off.") && lr >= 0)) { done(lr != 0, "%s %s", okmsg ? okmsg : "Done.", lw); return 0; } }
   if (f && lo_list.n) { char lw[400]; int lr = lo_need(g, lw, sizeof lw); if (*lw) { done(lr != 0, "%s %s", okmsg ? okmsg : "Done.", lw); return 0; } done(0, "%s Open the game as usual, its mod loader is running.", okmsg ? okmsg : "Done."); return 0; }
   if (*made_no && (!okmsg || strstr(okmsg, made_who))) { done(1, "%s", made_no); return 0; }     /* another mod's trouble stays with that mod */
   if (f && *uc_said) { done(1, "%s %s", okmsg ? okmsg : "Done.", uc_said); return 0; }
@@ -294,7 +327,7 @@ static void names_end(sb *b, int k) { if (k > 3) sbf(b, " and %d more", k - 3); 
 /* what the player should know the moment a game opens */
 static void pop_open(const char *tid) {
   game g; if (isfile(NOPOP) || !getgame(tid, &g)) return; mod *ms; int n = mods_of(tid, &ms), on = 0; sb b = { 0 }; for (int i = 0; i < n; i++) if (ms[i].on) names_add(&b, &on, ms[i].name); names_end(&b, on); free(ms); char p[P]; snprintf(p, sizeof p, HOME "/mods/%s/resume", tid);
-  if (on) note("%d mod%s in %.60s:\n%s", on, on == 1 ? "" : "s", g.name, b.s); else if (n && isfile(p)) note("The mods for %.60s are off since the PS5 restarted. Open MADHOUSE and press Turn them back on.", g.name); else if (n) note("%.60s is running without mods. They're switched off in MADHOUSE.", g.name); free(b.s);
+  if (on) note("%d mod%s in %.60s:\n%s", on, on == 1 ? "" : "s", g.name, b.s); else if (n && isfile(p)) note("The mods for %.60s are off since the PS5 restarted. Press Play in MADHOUSE and they come along.", g.name); else if (n) note("%.60s is running without mods. They're switched off in MADHOUSE.", g.name); free(b.s);
 }
 /* and what really runs, once it had time to start. was: what was said before, so nothing is said twice */
 static void pop_state(const char *tid, char *was, size_t wn) {
@@ -441,7 +474,7 @@ static int pc_prog(const char *file); static int pc_make(const game *g, char *wh
 static void run_job(jobt *j) {
   game g; if (!strcmp(j->act, "off")) { job(-1, "Turning mods off"); int had = due(0), left = due(1); if (had > left) done(0, "Mods in %d game%s were turned off. %s", had - left, had - left == 1 ? "" : "s", j->a); return; }
   if (!strcmp(j->act, "scan")) { int before = NG; scan_games(); gone_games(); if (j->a[0] == 'q' && before == NG) return; if (due(0)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "off"); snprintf(o.a, sizeof o.a, "Open a game to turn them back on."); push(o); } replan_all(); done(0, "Found %d game%s.", NG, NG == 1 ? "" : "s"); return; }
-  if (!getgame(j->tid, &g)) { if (!strcmp(j->act, "prep")) prep_no++; else done(1, "That game isn't here any more"); return; } mod m; char p[P], err[200] = "";
+  if (!getgame(j->tid, &g)) { if (!strcmp(j->act, "prep") || !strcmp(j->a, "play")) prep_no++; else done(1, "That game isn't here any more"); return; } mod m; char p[P], err[200] = "";
   if (!strcmp(j->act, "report")) { if (report_make(&g)) done(1, "Couldn't save the report."); else done(0, "Report saved. It's /data/madhouse/report.zip."); return; }
   if (!strcmp(j->act, "prep")) { prep(&g); prep_no++; return; }
   if (strcmp(j->act, "learn") && strcmp(j->act, "learnq") && strcmp(j->act, "sample")) modded(g.id);
@@ -491,9 +524,9 @@ static void run_job(jobt *j) {
   } else if (!strcmp(j->act, "tech")) {            /* one effect inside the look that shows now */
     looks *l = malloc(sizeof *l); disp d; char cur[16] = "", why[220] = ""; if (!l) return; looks_get(g.id, l); disp_load(g.id, &d); look_now(g.id, &d, l, cur); free(l); if (!*cur || tech_set(g.id, cur, j->a, *j->name == '1') || scr_refresh(g.id, why, sizeof why)) done(1, "%s", *why ? why : "That effect couldn't be changed."); else done(0, part_running() ? "Saved. You'll see it in the game in a moment." : "Saved.");
   } else if (!strcmp(j->act, "resume")) {          /* back to how it was before the restart */
-    const char *tid = g.id; char p[P], q2[P]; char *t = slurp(TF("resume"), 1 << 16, 0); if (!t) { done(1, "There's nothing to turn back on"); return; } mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (strstr(t, ms[i].id)) { ms[i].on = 1; mod_save(tid, &ms[i]); } free(t);
+    const char *tid = g.id; char p[P], q2[P]; char *t = slurp(TF("resume"), 1 << 16, 0); if (!t) { if (!strcmp(j->a, "play")) prep_no++; done(1, "There's nothing to turn back on"); return; } mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (strstr(t, ms[i].id)) { ms[i].on = 1; mod_save(tid, &ms[i]); } free(t);
     if (isfile(TF("resume.set"))) { snprintf(q2, sizeof q2, UEDIR "/%s", tid); mkdirs(q2); snprintf(q2, sizeof q2, UEDIR "/%s/display.set", tid); copyfile(p, q2); }
-    if (reapply(&g, "Everything is back on.")) for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(tid, &ms[i]); } free(ms);
+    if (reapply(&g, "Everything is back on.")) for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(tid, &ms[i]); } free(ms); if (!strcmp(j->a, "play")) prep_no++;
   } else if (!strcmp(j->act, "stock") || !strcmp(j->act, "wipe")) {   /* off, or off and gone */
     int wipe = j->act[0] == 'w'; forget_resume(g.id); char ds[P]; snprintf(ds, sizeof ds, UEDIR "/%s/display.set", g.id); unlink(ds); scr_refresh(g.id, ds, sizeof ds);
     mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(g.id, &ms[i]); }
@@ -739,6 +772,8 @@ static void snd_stop(void);
 static void *play_go(void *u) {
   static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; play_t a = *(play_t *)u; free(u); if (pthread_mutex_trylock(&one)) return 0; usleep(700000);   /* let the page show its answer */
   char run[16]; int id = big_app(run), r = -1; if (id > 0 && strcmp(run, a.tid)) { int k = close_app(id); printf("madhouse: closed %s (0x%x)\n", *run ? run : "?", k); for (int i = 0; i < 40 && big_app(run) == id; i++) usleep(200000); usleep(800000); }
+  /* mods that are only off because the PS5 restarted come back with Play. Not when the console went down right after the game opened with them, or when something else turned them off */
+  { const char *tid = a.tid; char p[P]; char *w = slurp(TF("resume"), 1 << 16, 0); if (w && !strncmp(w, "restart\n", 8)) { if (locked(tid) || isfile(TF("in-game"))) note("The PS5 went down soon after %.60s opened with mods, so they stay off. Turn on one at a time to find the one that did it.", a.name); else { jobt pj; memset(&pj, 0, sizeof pj); strcpy(pj.act, "resume"); strcpy(pj.a, "play"); snprintf(pj.tid, sizeof pj.tid, "%s", a.tid); int no = prep_no; push(pj); for (int i = 0; i < 3000 && prep_no == no; i++) usleep(100000); } } free(w); }
   { jobt pj; memset(&pj, 0, sizeof pj); strcpy(pj.act, "prep"); snprintf(pj.tid, sizeof pj.tid, "%s", a.tid); int no = prep_no; push(pj); for (int i = 0; i < 3000 && prep_no == no; i++) usleep(100000); }   /* after the other game closed, so its memory is free */
   { game lg; char lw[400]; if (getgame(a.tid, &lg)) { int lr = lo_need(&lg, lw, sizeof lw); if (lr) note(lw + (strncmp(lw, "But ", 4) ? 0 : 4)); else if (*lw) sleep(5); } }   /* the loader comes before the game */
   snd_stop(); { game dg; if (getgame(a.tid, &dg) && is_disc(&dg)) { note("Opening PS5SX2. Choose %.100s there. With mods on, take the one that says MADHOUSE.", dg.name); snprintf(a.tid, sizeof a.tid, EMUID); } }   /* a disc is played in the emulator */
@@ -793,7 +828,7 @@ static void *client(void *u) {
     if (!strcmp(t, "/selfup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '0' ? spit(UPHAND, "1", 1) : (unlink(UPHAND), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
 #ifndef MH_PS4
-    if (!strcmp(t, "/auto")) { char v2[8], w2[200] = ""; qarg(q, "v", v2, sizeof v2); int bad = nx_boot(atoi(v2) > 0, w2, sizeof w2); done(bad, "%s", w2); text(s, 200, "ok"); goto out; }
+    if (!strcmp(t, "/withps5")) { char v2[8], w2[200] = ""; qarg(q, "v", v2, sizeof v2); int bad = nx_boot(atoi(v2) > 0, w2, sizeof w2); done(bad, "%s", w2); text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/pads")) { char a2[12], v2[24]; qarg(q, "do", a2, sizeof a2); qarg(q, "v", v2, sizeof v2); const char *no = pd_do(a2, v2); text(s, no ? 409 : 200, no ? no : "ok"); goto out; }
     if (!strcmp(t, "/far")) { char v2[8]; qarg(q, "v", v2, sizeof v2); int bad = far_set(v2); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/screen") || !strcmp(t, "/screenanswer") || !strcmp(t, "/screenend")) {   /* the console's picture on this device; the helper does it */
@@ -858,14 +893,16 @@ static void *lookout(void *u) {                    /* restarts, and MADHOUSE its
 /* Which games need the other file loader can't be told from their files, as their program is locked. It shows while they run: the
  * PS5's fast loader is in the program, and the game stops soon after its start with mods on. Twice in a row, and it gets the
  * stand-in; if that doesn't help twice either, it goes again and isn't tried a second time. */
+/* notes that a game with mods just opened, until it closed or ran for five minutes */
+static void ingame(const char *tid, int in) { char p[P]; if (!in) { unlink(TF("in-game")); return; } mod *ms; int n = mods_of(tid, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on; free(ms); if (on) hard(TF("in-game"), "1", 0); }
 static void *apr_watch(void *u) {
   (void)u; static int ps[2048]; int pid = 0, uses = 0, n, looked = 0, said = 0; char saidw[300] = ""; char tid[16] = ""; double t0 = 0; static struct { char id[16]; int k; } sh[16]; static int at;
   for (;;) { sleep(2);
-    if (pid) { if (alive(pid)) { if (!uses) uses = proc_has(pid, "libSceAmpr.sprx"); double up = s_now() - t0; if (said < 3 && up > (said == 0 ? 25 : said == 1 ? 75 : 240)) { said++; pop_state(tid, saidw, sizeof saidw); } if (!looked) { looked = 1; live_look(0, tid); } else if (looked < 2 && proc_ready(pid)) { looked = 2; live_look(pid, tid); } continue; }      /* first what the files give, as a game can stop early */
-      double ran = s_now() - t0; int i = 0; while (i < 16 && strcmp(sh[i].id, tid)) i++; if (i == 16) { i = at++ & 15; strcpy(sh[i].id, tid); sh[i].k = 0; }
+    if (pid) { if (alive(pid)) { if (!uses) uses = proc_has(pid, "libSceAmpr.sprx"); double up = s_now() - t0; if (up > 300) ingame(tid, 0); if (said < 3 && up > (said == 0 ? 25 : said == 1 ? 75 : 240)) { said++; pop_state(tid, saidw, sizeof saidw); } if (!looked) { looked = 1; live_look(0, tid); } else if (looked < 2 && proc_ready(pid)) { looked = 2; live_look(pid, tid); } continue; }      /* first what the files give, as a game can stop early */
+      ingame(tid, 0); double ran = s_now() - t0; int i = 0; while (i < 16 && strcmp(sh[i].id, tid)) i++; if (i == 16) { i = at++ & 15; strcpy(sh[i].id, tid); sh[i].k = 0; }
       if (!uses || ran > 90) sh[i].k = 0; else if (++sh[i].k >= 2) { char fl[P]; snprintf(fl, sizeof fl, HOME "/active/%s", tid); int f = apr_flag(tid); sh[i].k = 0; if ((isfile(fl) || isdir(fl)) && (f == 0 || f == 1)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "aprfix"); strcpy(o.tid, tid); strcpy(o.a, f ? "-1" : "1"); push(o); } }
       pid = 0; continue; }
-    n = proc_all(ps, 2048); for (int i = n - 1; i >= 0 && !pid; i--) { char t[16] = "", fl[P]; if (!proc_tid(ps[i], t) || strlen(t) != 9) continue; snprintf(fl, sizeof fl, HOME "/active/%s", t); if (!isfile(fl) && !isdir(fl)) { snprintf(fl, sizeof fl, HOME "/mods/%s", t); if (!isdir(fl)) continue; } pid = ps[i]; strcpy(tid, t); uses = looked = said = 0; saidw[0] = 0; t0 = s_now(); pop_open(tid); } }
+    n = proc_all(ps, 2048); for (int i = n - 1; i >= 0 && !pid; i--) { char t[16] = "", fl[P]; if (!proc_tid(ps[i], t) || strlen(t) != 9) continue; snprintf(fl, sizeof fl, HOME "/active/%s", t); if (!isfile(fl) && !isdir(fl)) { snprintf(fl, sizeof fl, HOME "/mods/%s", t); if (!isdir(fl)) continue; } pid = ps[i]; strcpy(tid, t); uses = looked = said = 0; saidw[0] = 0; t0 = s_now(); pop_open(tid); ingame(tid, 1); } }
   return 0;
 }
 /* nexHEN and other launchers know a program by its process name: without one they show MADHOUSE as stopped after it has restarted itself */

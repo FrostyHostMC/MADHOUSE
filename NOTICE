@@ -29,3 +29,9 @@ Wine 9.0, Copyright (C) the Wine project authors, LGPL-2.1 or later (licenses/LG
 symbols. Source: https://gitlab.winehq.org/wine/wine/-/tree/wine-9.0/dlls. They sit in files/lib of a game and can be replaced there.
 
 src/pads (MADDS4) is a changed version of AnyPad PS5 0.9.5-beta by elmonomalva0, GPL-3.0-or-later. The changes are listed in src/pads/README.md.
+
+src/ooz is ooz by Powzix, GPL-3.0 (https://github.com/powzix/ooz), without its command line and the formats Unreal games don't use.
+src/uetex.h follows the "standard" swizzle tables of AMD's addrlib (MIT) as CUE4Parse reads them.
+
+CoD-x by ItsJokerZz (GPL-3.0), VIModLoader (GPL-3.0) and VISE by letilav0 (MIT) are downloaded from their own releases when a mod needs them.
+They aren't part of MADHOUSE.

@@ -44,7 +44,7 @@ It knows where a mod is from by its download, by the zip itself, or by the name 
 - **All mods:** press **Back to original**, then choose **Turn everything off** to keep them in the list, or **Delete everything** to erase them.
 
 
-Mods turn themselves off after the PS5 restarts, so a bad one can't follow you. You can change that for each game.
+Mods turn themselves off after the PS5 restarts, so a bad one can't follow you. Press **Play** in MADHOUSE and they come back. To leave them on, use **Keep mods on every time** for that game.
 
 ## Update MADHOUSE
 
@@ -171,11 +171,19 @@ You can also keep MADHOUSE open on your phone or PC while the game runs. The sam
 
 Add them all. Then pick one under **Picture > Preset**, or on the ReShade page of the menu in the game. The others switch off by themselves.
 
-## Black Ops III maps (PS4 version)
+## Call of Duty
 
-1. Convert the map on a PC with [PS4 .FF Porter](https://github.com/ItsJokerZz/PS4-BO3-Customs).
-2. Add the converted map to the game in MADHOUSE.
-3. Load `BO3-Customs.sprx` with the game. The map is under CUSTOM.
+PS4 versions of Black Ops III (1.33), Ghosts (1.21), Advanced Warfare (1.24) and Modern Warfare Remastered (1.15). You need nexHEN or GoldHEN.
+
+1. Open the game in MADHOUSE and add the mod or map.
+2. Start the game. [CoD-x](https://github.com/ItsJokerZz/CoD-x) starts with it, and its version shows at the top left.
+3. Black Ops III: maps are in the map list, mods under **MODS**. Scripts run in every match.
+
+If you have `BO3-Customs.sprx`, turn it off in the plugin list first. CoD-x takes its place and can read its maps.
+
+**Black Ops III maps and mods made for PC** also need files from your own PC copy of the game. CoD-x lists them under [Zone files](https://github.com/ItsJokerZz/CoD-x/blob/main/docs/T7.md#zone-files). Put them in one zip and add it in MADHOUSE like a mod. This is needed once. MADHOUSE doesn't include or download game files.
+
+On PS5, turn on **Extra Memory for PS4 Games** in nexHEN for Black Ops III. Stay away from official servers with mods.
 
 ## PS2 games
 

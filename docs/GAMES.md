@@ -117,7 +117,7 @@ What fits: mods that swap or change files. MADHOUSE opens the archives itself an
 | God of War Ragnarök, The Last of Us, Horizon, Ghost of Tsushima, Death Stranding | PC mods change the PC version's own packed files |
 | GTA V | Scripts are recognised, but the PS5 version's own functions aren't known yet |
 | Assassin's Creed, Red Dead Redemption, DOOM: The Dark Ages, Metro | Their archives aren't supported |
-| Gran Turismo 7, Forza Horizon 5, Helldivers 2, EA Sports, Call of Duty | Online games. Leave them alone |
+| Gran Turismo 7, Forza Horizon 5, Helldivers 2, EA Sports, newer Call of Duty games | Online games. Leave them alone |
 
 ## Ports and loaders made by fans
 
