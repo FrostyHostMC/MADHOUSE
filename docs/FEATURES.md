@@ -46,7 +46,7 @@
 | GTA VI plugins (`.asi`, `.dll`, Luau) | GTA VI on PS5 | 🧪 | Run in VIModLoader, which MADHOUSE fetches and starts. Its own page lists the mods that work |
 | The PS5's screen on a phone or PC, with a controller | PS5 | 🧪 | In the browser, no app. Works on a PC with a stand-in for the console |
 | Use it away from home, without an account | PS5 | 🧪 | Private link in Settings. Needs a network that allows direct connections |
-| ReShade presets | Native PS5 games | ✅ | Nearly every preset tried works, in one game so far. MADHOUSE rebuilds the look from the preset's own values |
+| ReShade presets | Native PS5 games | ✅ | Nearly every preset tried works, in one game so far. MADHOUSE rebuilds the look from the preset's own values, and since 0.9.43 from its `.png` colour table |
 | ReShade effect files (`.fx`) | Native PS5 games | ❌ | A [test tool](../src/ue/fxc) turns 52 of 53 of them into PS5 graphics code. Not in the app yet |
 | FPS limit, 120 Hz, graphics settings | Native PS5 games | ⚠️ | The frame counter works, and can show in the game. Going above a game's own limit isn't confirmed |
 | C# scripts (BepInEx, MelonLoader, Unity Mod Manager) | Unity | 🧪 | |

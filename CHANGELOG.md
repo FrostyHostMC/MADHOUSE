@@ -9,6 +9,16 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.43 beta (January 2, 2027)
+
+- New: the object list and name table of an Unreal game are found by their contents while it runs, when its code doesn't show them. Also knows entries that keep the object at 0x8, as since Unreal 5.6.
+- New: ReShade `LUT`, `MultiLUT` and `ApplyLUT` with the `.png` a preset brings, and `SimpleGrain`.
+- New: preset strength of 150% and 200% for colours.
+- New: **Clean up this game**. Turns everything off, forgets what MADHOUSE noted about the game, and moves any other patch folder for it to `/data/madhouse/put-aside`. Saves aren't touched.
+- Changed: an Unreal mod that only brings new files from another project name is accepted.
+- Changed: clearer reasons for C++ parts of UE4SS mods, and for ReShade presets in PS4 games. Neither works yet.
+- Not yet tried on a real PS5.
+
 ## 0.9.42 beta (January 2, 2027)
 
 - New: Call of Duty Black Ops III, Ghosts, Advanced Warfare and Modern Warfare Remastered (PS4 versions) through CoD-x 4.00. MADHOUSE downloads it, checks it, and adds it to the plugin list of nexHEN or GoldHEN for that game. The line goes again when the game's last mod is off.

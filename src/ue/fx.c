@@ -18,7 +18,10 @@ static int vals(const char*t,const char*sec,const char*key,float*o,int n){
   const char*l=sec_of(t,sec);size_t k=strlen(key);int got=0; for(;l&&*l&&*l!='[';l=strchr(l,'\n'),l=l?l+1:0){ if(strncasecmp(l,key,k)||l[k]!='=')continue; const char*s=l+k+1; for(;got<n;got++){char*e;if(!strncasecmp(s,"true",4)||!strncasecmp(s,"false",5)){o[got]=(*s|32)=='t';got++;break;}float f=strtof(s,&e);if(e==s)break;if(f==f&&f>-1e6f&&f<1e6f)o[got]=f;s=e;while(*s==' ')s++;if(*s!=',')  {got++;break;}s++;} return got;} return 0;
 }
 /* ---- colour effects, each on one colour ---- */
-enum{F_CURVES,F_DPX,F_TECHNI,F_TECHNI2,F_VIBR,F_LGG,F_LEVELS,F_TINT,F_TONEMAP,F_MONO,F_MATRIX,F_FILMIC,F_LIGHT,F_SELECT};
+enum{F_CURVES,F_DPX,F_TECHNI,F_TECHNI2,F_VIBR,F_LGG,F_LEVELS,F_TINT,F_TONEMAP,F_MONO,F_MATRIX,F_FILMIC,F_LIGHT,F_SELECT,F_TABLE};
+/* the colour table that came with the preset */
+static uint8_t*tb_;static int tn_;
+static void table_read(const char*ini){ free(tb_);tb_=0;tn_=0; const char*q=strstr(ini,"[madhouse.lut]"),*d=q?strstr(q,"\nD="):0; int n=q&&strstr(q,"N=")?atoi(strstr(q,"N=")+2):0; if(!d||n<2||n>64)return; d+=3; size_t c=(size_t)n*n*n; if(strnlen(d,c*4)<c*4||!(tb_=malloc(c*3)))return; for(size_t i=0;i<c;i++){uint32_t v=0;for(int j=0;j<4;j++)v=v<<6|((uint32_t)(d[i*4+j]-48)&63);tb_[i*3]=(uint8_t)(v>>16);tb_[i*3+1]=(uint8_t)(v>>8);tb_[i*3+2]=(uint8_t)v;} tn_=n; }
 typedef struct{int k;float a[104];}cfx;
 static float curve1(float x,int f){
   switch(f){case 0:x=sinf(1.57079635f*x);return x*x;case 1:x-=.5f;return x/(.5f+fabsf(x))+.5f;case 2:return x*x*(3-2*x);case 3:{float e=expf(6*x);return(1.0524f*e-1.05248f)/(e+20.0855f);}
@@ -63,12 +66,15 @@ static void colour(const cfx*f,v3 c){
     h=mix(hs[0],hs[1],w);h-=floorf(h); float li=mix(a[21+k],a[21+n],w),co=mix(a[28+k],a[28+n],w); V*=exp2f(li*S); S=S*(1+co);
     V=(V-a[0]/255)/fmaxf((a[1]-a[0])/255,1e-3f); V=powf(sat(V*exp2f(a[2])),exp2f(-a[3])); {float e=0;for(int i=0;i<5;i++){float x=1-fabsf(V-.25f*i)*4;if(x>0)e+=x*a[4+i];} V=powf(V,exp2f(-e));} V=a[9]>=0?mix(V,V*V*(3-2*V),a[9]):mix(V,.5f+(V-.5f)*.5f,-a[9]);
     S=S*(1+a[10]);S=sat(S*(1+a[11]*(1-sat(S)))); float x=h*6;int q=(int)x;x-=q;float p0=V*(1-S),p1=V*(1-S*x),p2=V*(1-S*(1-x)); switch(q%6){case 0:c[0]=V;c[1]=p2;c[2]=p0;break;case 1:c[0]=p1;c[1]=V;c[2]=p0;break;case 2:c[0]=p0;c[1]=V;c[2]=p2;break;case 3:c[0]=p0;c[1]=p1;c[2]=V;break;case 4:c[0]=p2;c[1]=p0;c[2]=V;break;default:c[0]=V;c[1]=p0;c[2]=p1;} break;}
+  case F_TABLE:{ if(!tb_)break; int n=tn_,i0[3];float w[3];for(int i=0;i<3;i++){float v=sat(c[i])*(n-1);i0[i]=(int)v;if(i0[i]>n-2)i0[i]=n-2;w[i]=v-i0[i];} float q[3]={0,0,0}; for(int j=0;j<8;j++){const uint8_t*e=tb_+(((size_t)(i0[2]+(j>>2))*n+i0[1]+((j>>1)&1))*n+i0[0]+(j&1))*3;float k=(j&1?w[0]:1-w[0])*(j&2?w[1]:1-w[1])*(j&4?w[2]:1-w[2]);for(int i=0;i<3;i++)q[i]+=e[i]*k/255;}
+    float lc=sqrtf(c[0]*c[0]+c[1]*c[1]+c[2]*c[2]),lq=sqrtf(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]),L=mix(lc,lq,a[1]);for(int i=0;i<3;i++)c[i]=sat(mix(lc>1e-5f?c[i]/lc:.57735f,lq>1e-5f?q[i]/lq:.57735f,a[0])*L);break;}
   case F_SELECT:selective(a,c);break;
   case F_MATRIX:for(int i=0;i<3;i++)o[i]=a[i*3]*c[0]+a[i*3+1]*c[1]+a[i*3+2]*c[2];for(int i=0;i<3;i++)c[i]=sat(mix(c[i],o[i],a[9]));break;
   }
   for(int i=0;i<3;i++)c[i]=sat(c[i]);
 }
-static void bake(const cfx*f,int n,uint16_t*l){for(int b=0;b<FX_N;b++)for(int g=0;g<FX_N;g++)for(int r=0;r<FX_N;r++,l+=4){v3 c={r/(float)(FX_N-1),g/(float)(FX_N-1),b/(float)(FX_N-1)};for(int i=0;i<n;i++)colour(f+i,c);for(int i=0;i<3;i++)l[i]=(uint16_t)(c[i]*65535+.5f);l[3]=0;}}
+float fx_boost=1;    /* over 1: colours go further than the preset says. Done here, where they can be kept in range */
+static void bake(const cfx*f,int n,uint16_t*l){for(int b=0;b<FX_N;b++)for(int g=0;g<FX_N;g++)for(int r=0;r<FX_N;r++,l+=4){v3 c={r/(float)(FX_N-1),g/(float)(FX_N-1),b/(float)(FX_N-1)};v3 b0={c[0],c[1],c[2]}; for(int i=0;i<n;i++)colour(f+i,c); if(fx_boost>1)for(int i=0;i<3;i++)c[i]=sat(b0[i]+(c[i]-b0[i])*fx_boost);for(int i=0;i<3;i++)l[i]=(uint16_t)(c[i]*65535+.5f);l[3]=0;}}
 /* technique name, colour effect, file, {setting, count}..., defaults */
 static const struct{const char*t,*sec;int k;struct{const char*n;int c;}s[16];float d[18];}CF[]={
  {"FilmicPass","FilmicPass.fx",F_FILMIC,{{"Strength",1},{"Fade",1},{"Contrast",1},{"Linearization",1},{"Bleach",1},{"Saturation",1},{"RedCurve",1},{"GreenCurve",1},{"BlueCurve",1},{"BaseCurve",1},{"BaseGamma",1},{"EffectGamma",1},{"EffectGammaR",1},{"EffectGammaG",1},{"EffectGammaB",1},{"LumCoeff",3}},{.85f,.4f,1,.5f,0,-.15f,1,1,1,1.5f,1,.65f,1,1,1,.212656f,.715158f,.072186f}},
@@ -136,7 +142,7 @@ static int around(fx_plan*pl,const char*ini,int k){
 }
 static fx_stage*stage(fx_plan*pl){ fx_cb*c=&pl->p[pl->np-1]; if(c->n>=FX_STAGES)return 0; return &c->s[c->n++]; }
 int fx_parse(const char*ini,fx_plan*pl,uint16_t*lut){
-  memset(pl,0,sizeof*pl); pl->cb.mix=1; next(pl,NB_NONE,FB_IMG,FB_IMG); const char*t=0; for(const char*l=ini;l&&*l&&*l!='[';l=strchr(l,'\n'),l=l?l+1:0) if(!strncasecmp(l,"Techniques=",11))t=l+11; if(!t)return 0;
+  memset(pl,0,sizeof*pl); pl->cb.mix=1; next(pl,NB_NONE,FB_IMG,FB_IMG); const char*t=0; for(const char*l=ini;l&&*l&&*l!='[';l=strchr(l,'\n'),l=l?l+1:0) if(!strncasecmp(l,"Techniques=",11))t=l+11; if(!t)return 0; if(lut)table_read(ini); int hast=strstr(ini,"[madhouse.lut]")!=0;
   cfx run[12];int nr=0,nl=0,full=0;
 #define FLUSH() do{ if(nr){ fx_stage*s_=nl<FX_LUTS?stage(pl):0; if(s_){ if(lut)bake(run,nr,lut+(size_t)nl*(FX_LUT_BYTES/2)); s_->type=ST_LUT;s_->lut=nl++; } else full=1; nr=0; } }while(0)
   while(*t&&*t!='\n'&&*t!='\r'){ char n[64],f[64]="";int k=0;while(*t&&*t!=','&&*t!='\n'&&*t!='\r'){if(k<63)n[k++]=*t;t++;}n[k]=0;if(*t==',')t++; char*at=strchr(n,'@');if(at){*at=0;snprintf(f,sizeof f,"%s",at+1);} if(!*n)continue;
@@ -144,12 +150,13 @@ int fx_parse(const char*ini,fx_plan*pl,uint16_t*lut){
     if(!done&&!strcasecmp(n,"Lightroom")){ if(nr==12)FLUSH(); cfx*q=&run[nr++];q->k=F_LIGHT;memset(q->a,0,sizeof q->a);q->a[1]=255; static const char*W[]={"BLACK_LEVEL","WHITE_LEVEL","EXPOSURE","GAMMA","BLACKS_CURVE","SHADOWS_CURVE","MIDTONES_CURVE","HIGHLIGHTS_CURVE","WHITES_CURVE","CONTRAST","SATURATION","VIBRANCE","TEMPERATURE","TINT"},*C_[]={"RED","ORANGE","YELLOW","GREEN","AQUA","BLUE","MAGENTA"},*T_[]={"HUESHIFT","EXPOSURE","SATURATION"}; char key[80];const char*sc=*f?f:"qUINT_lightroom.fx";
       for(int i=0;i<14;i++){snprintf(key,sizeof key,"LIGHTROOM_GLOBAL_%s",W[i]);vals(ini,sc,key,q->a+i,1);} for(int j=0;j<3;j++)for(int i=0;i<7;i++){snprintf(key,sizeof key,"LIGHTROOM_%s_%s",C_[i],T_[j]);vals(ini,sc,key,q->a+14+7*j+i,1);} done=1; }
     if(!done&&!strcasecmp(n,"prod80_04_SelectiveColor_v2")){ if(nr==12)FLUSH(); cfx*q=&run[nr++];q->k=F_SELECT;memset(q->a,0,sizeof q->a);q->a[103]=1; static const char*G_[]={"r","o","y","yg","g","gc","c","cb","b","bm","m","mr","w","bk","n"},*W_[]={"cya","mag","yel","bla","sat","lig","lig_curve"}; char key[32]; for(int g=0;g<15;g++)for(int i=0;i<(g<12?7:5);i++){snprintf(key,sizeof key,"%s_adj_%s",G_[g],W_[i]);if(g*7+i<103)vals(ini,"PD80_04_Selective_Color_v2.fx",key,q->a+g*7+i,1);} vals(ini,"PD80_04_Selective_Color_v2.fx","corr_method",q->a+103,1); done=1; }
+    if(!done&&hast&&(!strcasecmp(n,"LUT")||!strcasecmp(n,"MultiLUT")||!strcasecmp(n,"ApplyLUT"))){ if(nr==12)FLUSH(); cfx*q=&run[nr++];q->k=F_TABLE;memset(q->a,0,sizeof q->a);q->a[0]=q->a[1]=1; if(!strcasecmp(n,"ApplyLUT"))vals(ini,"LUTTools.fx","LutChromaLuma",q->a,2); else {const char*sc=!strcasecmp(n,"LUT")?"LUT.fx":"MultiLUT.fx";vals(ini,sc,"fLUT_AmountChroma",q->a,1);vals(ini,sc,"fLUT_AmountLuma",q->a+1,1);} done=1; }
     if(!done&&!strncasecmp(n,"lilium__",8)){pl->nskip++;continue;}      /* tools for a PC's HDR output. The console does that part itself */
     if(!done)for(size_t i=0;i<sizeof NX/sizeof*NX;i++)if(!strcasecmp(n,NX[i].t)&&(!*f||!strcasecmp(f,NX[i].sec))){ FLUSH(); done=1; if(!around(pl,ini,(int)i))full=1; break; }
     if(!done){ static const char*AA[]={"TAA","HQ4X","LaunchpadTAA",0}; int skip=0;for(int i=0;AA[i];i++)skip|=!strcasecmp(n,AA[i]); if(skip){pl->nskip++;continue;} }   /* only smooth edges, which other steps or the game do */
-    int ty=!strcasecmp(n,"FilmGrain")?ST_GRAIN:!strcasecmp(n,"Vignette")?ST_VIGNETTE:!strcasecmp(n,"Border")||!strcasecmp(n,"Letterbox")?ST_BORDER:0;
+    int sg=!strcasecmp(n,"SimpleGrain"),ty=!strcasecmp(n,"FilmGrain")||sg?ST_GRAIN:!strcasecmp(n,"Vignette")?ST_VIGNETTE:!strcasecmp(n,"Border")||!strcasecmp(n,"Letterbox")?ST_BORDER:0;
     if(!done&&ty){ FLUSH(); fx_stage*s=stage(pl); if(s){ float*p=s->p;s->type=ty;done=1;
-      if(ty==ST_GRAIN){p[0]=.5f;p[1]=.4f;p[2]=.5f;p[3]=6;vals(ini,"FilmGrain.fx","Intensity",p,1);vals(ini,"FilmGrain.fx","Variance",p+1,1);vals(ini,"FilmGrain.fx","Mean",p+2,1);vals(ini,"FilmGrain.fx","SignalToNoiseRatio",p+3,1);}
+      if(ty==ST_GRAIN){p[0]=.5f;p[1]=.4f;p[2]=.5f;p[3]=6;vals(ini,"FilmGrain.fx","Intensity",p,1);vals(ini,"FilmGrain.fx","Variance",p+1,1);vals(ini,"FilmGrain.fx","Mean",p+2,1);vals(ini,"FilmGrain.fx","SignalToNoiseRatio",p+3,1); if(sg){p[0]=.4f;p[1]=.4f;p[2]=.5f;p[3]=6;vals(ini,"SimpleGrain.fx","Intensity",p,1);}}
       else if(ty==ST_VIGNETTE){p[1]=1;p[2]=2;p[3]=-1;p[4]=2;p[5]=p[6]=.5f;static const char*K[]={"Type","Ratio","Radius","Amount","Slope"};for(int i=0;i<5;i++)vals(ini,"Vignette.fx",K[i],p+i,1);vals(ini,"Vignette.fx","Center",p+5,2);if(fabsf(p[2])<1e-3f)p[2]=1e-3f;}
       else {p[2]=2.35f;vals(ini,"Border.fx","border_width",p,2);vals(ini,"Border.fx","border_ratio",p+2,1);vals(ini,"Border.fx","border_color",p+3,3);if(!strcasecmp(n,"Letterbox")){p[0]=p[1]=0;p[2]=2.4f;p[3]=p[4]=p[5]=0;vals(ini,"Letterbox.fx","DesiredAspect",p+2,1);vals(ini,"Letterbox.fx","Color",p+3,3);}if(p[2]<.1f)p[2]=.1f;} } else full=1; }
     if(done&&pl->nname<12)snprintf(pl->name[pl->nname++],24,"%.23s",n); else if(!done){size_t z=strlen(pl->miss);snprintf(pl->miss+z,sizeof pl->miss-z,"%s%.30s",pl->nmiss?", ":"",n);pl->nmiss++;} }

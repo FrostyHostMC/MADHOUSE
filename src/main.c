@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.42"
+#define MH_VERSION "0.9.43"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -309,7 +309,7 @@ static void live_look2(int pid, const char *tid, int any) {
   pthread_mutex_lock(&l); find_tree(&g, tree); if (!tree[0]) { pthread_mutex_unlock(&l); return; }
   own_file(tid, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, tid, lay)) lay[0] = 0;
   int again = 0; if (strcmp(g.src, "folder")) { gmap *m = map_load(tid); if (m) { again = lib_keep(m, tid, tree, lay) && apr_flag(tid) > 0; if (!strcmp(g.src, "pkg") && on) { int r = pid > 0 ? reach_look(m, tid, lay) : 0, k = !strcmp(m->engine, "Unreal") && uc_keep(m, tid, tree), a_, b_, c_; reach(tid, &a_, &b_, &c_); again |= (r == 2 || (!r && k)) && !(a_ == 1 && b_ == 1) && (k || r == 2) && !uc_tried(tid, k); } map_done(m); } }
-  ue_profile pr; int had = !prof_load(tid, &pr); if (g.ps5 && (!had || wants(tid))) { scr_pid = pid > 0 ? pid : -1; int bad = scr_study(tid, tree, lay, why, sizeof why); scr_pid = 0; if (!bad && !had) { char w2[200]; again |= on > 0; if (wants(tid)) scr_refresh(tid, w2, sizeof w2); } snprintf(o, sizeof o, UEDIR "/%s/study.txt", tid); if (bad) { mkdirs((snprintf(tree, sizeof tree, UEDIR "/%s", tid), tree)); spit(o, why, strlen(why)); } else unlink(o); }
+  ue_profile pr; int had = !prof_load(tid, &pr), eng = had && (pr.unreal || strcmp(g.engine, "Unreal")); if (g.ps5 && (!eng || wants(tid))) { scr_pid = pid > 0 ? pid : -1; int bad = scr_study(tid, tree, lay, why, sizeof why); scr_pid = 0; if (!bad && !eng && !prof_load(tid, &pr) && (!had || pr.unreal)) { char w2[200]; again |= on > 0; if (wants(tid)) scr_refresh(tid, w2, sizeof w2); } snprintf(o, sizeof o, UEDIR "/%s/study.txt", tid); if (bad) { mkdirs((snprintf(tree, sizeof tree, UEDIR "/%s", tid), tree)); spit(o, why, strlen(why)); } else unlink(o); }
   if (again && on) { redo_mark(tid, o); spit(o, "1", 1); } pthread_mutex_unlock(&l);
 }
 static void live_look(int pid, const char *tid) { live_look2(pid, tid, 0); }
@@ -527,6 +527,13 @@ static void run_job(jobt *j) {
     const char *tid = g.id; char p[P], q2[P]; char *t = slurp(TF("resume"), 1 << 16, 0); if (!t) { if (!strcmp(j->a, "play")) prep_no++; done(1, "There's nothing to turn back on"); return; } mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (strstr(t, ms[i].id)) { ms[i].on = 1; mod_save(tid, &ms[i]); } free(t);
     if (isfile(TF("resume.set"))) { snprintf(q2, sizeof q2, UEDIR "/%s", tid); mkdirs(q2); snprintf(q2, sizeof q2, UEDIR "/%s/display.set", tid); copyfile(p, q2); }
     if (reapply(&g, "Everything is back on.")) for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(tid, &ms[i]); } free(ms); if (!strcmp(j->a, "play")) prep_no++;
+  } else if (!strcmp(j->act, "clean")) {           /* back to the game alone, also for what an older version or another tool left behind */
+    const char *tid = g.id; char d[P], o[P], par[P]; int put_ = 0, bad = 0; if (game_running(tid)) { done(1, "Close %s first, then try again.", g.name); return; } forget_resume(tid); snprintf(d, sizeof d, UEDIR "/%s/display.set", tid); unlink(d); mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(tid, &ms[i]); } free(ms); if (reapply(&g, 0)) return;
+    snprintf(d, sizeof d, UEDIR "/%s", tid); { char lk[P]; snprintf(lk, sizeof lk, "%s/locked", d); char *l = slurp(lk, 400, 0); rmtree(d); if (l) { mkdirs(d); chmod(d, 0777); hard_copy(lk, l); } free(l); }
+    { DIR *x = opendir(HOME "/index"); struct dirent *e; while (x && (e = readdir(x))) if (!strncmp(e->d_name, tid, 9) && e->d_name[9] == '.' && in(ext(e->d_name), ".io|.reach|.lib|.apr|.redo")) { snprintf(d, sizeof d, HOME "/index/%s", e->d_name); if (isdir(d)) rmtree(d); else unlink(d); } if (x) closedir(x); }
+    snprintf(par, sizeof par, "%s", g.path); { char *s = strrchr(par, '/'); if (s) *s = 0; } char alt[P + 16]; snprintf(alt, sizeof alt, "%s/backports", par); const char *R[] = { LAY, ROOTFS "/data/homebrew/backports", ROOTFS "/data/GoldHEN/AFR", ROOTFS "/mnt/usb0/homebrew/backports", ROOTFS "/mnt/ext0/homebrew/backports", ROOTFS "/mnt/ext1/homebrew/backports", alt };
+    for (size_t i = 0; i < sizeof R / sizeof *R; i++) for (int k = 0; k < 8 && find_backport(R[i], tid, d); k++) { mkdirs(HOME "/put-aside"); char *b = strrchr(d, '/'); int q = 1; do snprintf(o, sizeof o, HOME "/put-aside/%.60s-%d", b + 1, q++); while (isdir(o) && q < 99); if (rename(d, o)) { snprintf(o, sizeof o, "%.*s/off-%.60s", (int)(b - d), d, b + 1); if (rename(d, o)) { bad = 1; break; } } put_++; }
+    nx_write(); mod_gen++; scan_games(); if (bad) done(1, "%s is clean, but a patch folder for it couldn't be moved: %.200s", g.name, d); else done(0, "%s is clean.%s If it still acts up, the save may hold what a mod changed: try a save from before, or a new one.", g.name, put_ ? " Other patches for it are in /data/madhouse/put-aside." : "");
   } else if (!strcmp(j->act, "stock") || !strcmp(j->act, "wipe")) {   /* off, or off and gone */
     int wipe = j->act[0] == 'w'; forget_resume(g.id); char ds[P]; snprintf(ds, sizeof ds, UEDIR "/%s/display.set", g.id); unlink(ds); scr_refresh(g.id, ds, sizeof ds);
     mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (ms[i].on) { ms[i].on = 0; mod_save(g.id, &ms[i]); }
@@ -863,7 +870,7 @@ static void *client(void *u) {
     else if (!strcmp(t, "/play")) {
       char run[16], fo[4], m2[300]; qarg(q, "force", fo, sizeof fo); big_app(run); game o; if ((!strncmp(run, "PPSA", 4) || !strncmp(run, "CUSA", 4)) && strcmp(run, tid) && !*fo) { snprintf(m2, sizeof m2, "open:%.250s", getgame(run, &o) ? o.name : "Another game"); text(s, 409, m2); goto out; }
       text(s, 200, "ok"); play_t *a = malloc(sizeof *a); if (a) { snprintf(a->tid, sizeof a->tid, "%s", tid); snprintf(a->name, sizeof a->name, "%s", g.name); pthread_t th; if (pthread_create(&th, 0, play_go, a)) free(a); else pthread_detach(th); } goto out; }
-    else if (in(t + 1, "readit|report|learn|stock|wipe|roll|good|bad|resume")) snprintf(j.act, sizeof j.act, "%s", t + 1); else { text(s, 404, "no"); goto out; }
+    else if (in(t + 1, "readit|report|learn|stock|wipe|clean|roll|good|bad|resume")) snprintf(j.act, sizeof j.act, "%s", t + 1); else { text(s, 404, "no"); goto out; }
     push(j); text(s, 200, "ok"); }
 out: free(b); shutdown(s, SHUT_WR); { char x[512]; struct timeval z = { 1, 0 }; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &z, sizeof z); for (int i = 0; i < 64 && recv(s, x, sizeof x, 0) > 0; i++); } close(s); return 0;
 }
@@ -898,7 +905,7 @@ static void ingame(const char *tid, int in) { char p[P]; if (!in) { unlink(TF("i
 static void *apr_watch(void *u) {
   (void)u; static int ps[2048]; int pid = 0, uses = 0, n, looked = 0, said = 0; char saidw[300] = ""; char tid[16] = ""; double t0 = 0; static struct { char id[16]; int k; } sh[16]; static int at;
   for (;;) { sleep(2);
-    if (pid) { if (alive(pid)) { if (!uses) uses = proc_has(pid, "libSceAmpr.sprx"); double up = s_now() - t0; if (up > 300) ingame(tid, 0); if (said < 3 && up > (said == 0 ? 25 : said == 1 ? 75 : 240)) { said++; pop_state(tid, saidw, sizeof saidw); } if (!looked) { looked = 1; live_look(0, tid); } else if (looked < 2 && proc_ready(pid)) { looked = 2; live_look(pid, tid); } continue; }      /* first what the files give, as a game can stop early */
+    if (pid) { if (alive(pid)) { if (!uses) uses = proc_has(pid, "libSceAmpr.sprx"); double up = s_now() - t0; if (up > 300) ingame(tid, 0); if (looked == 2 && up > 90) { looked = 3; scr_late = 1; live_look(pid, tid); scr_late = 0; } if (said < 3 && up > (said == 0 ? 25 : said == 1 ? 75 : 240)) { said++; pop_state(tid, saidw, sizeof saidw); } if (!looked) { looked = 1; live_look(0, tid); } else if (looked < 2 && proc_ready(pid)) { looked = 2; live_look(pid, tid); } continue; }      /* first what the files give, as a game can stop early */
       ingame(tid, 0); double ran = s_now() - t0; int i = 0; while (i < 16 && strcmp(sh[i].id, tid)) i++; if (i == 16) { i = at++ & 15; strcpy(sh[i].id, tid); sh[i].k = 0; }
       if (!uses || ran > 90) sh[i].k = 0; else if (++sh[i].k >= 2) { char fl[P]; snprintf(fl, sizeof fl, HOME "/active/%s", tid); int f = apr_flag(tid); sh[i].k = 0; if ((isfile(fl) || isdir(fl)) && (f == 0 || f == 1)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "aprfix"); strcpy(o.tid, tid); strcpy(o.a, f ? "-1" : "1"); push(o); } }
       pid = 0; continue; }

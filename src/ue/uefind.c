@@ -73,6 +73,23 @@ static int list_by_ref(const uint8_t *p,int *st){
     if((x&8)&&(q[0]==3||q[0]==0x8B)&&(q[1]&0xC7)==4&&(q[2]>>6)==3)pick=1; }
   if(!num||!obj||!pick||!s16||!sh)return 0; *st=(mul?mul:1)<<sh; return *st>=16&&*st<=48;
 }
+/* ---- the same two tables, found by their contents ---- */
+typedef struct { ue_reader mem; void *u; uint64_t base; } lrd;
+static int lget(lrd *l,uint64_t a,void*o,uint64_t n){ return a<0x10000||a>>47||l->mem(l->u,a-l->base,o,n)?-1:0; }
+/* list -> blocks of 65536 entries -> entry -> object, and an object knows its own place in the list (at 0xC) */
+static int live_items(lrd*l,uint64_t list,uint32_t num,int*st,int*at){
+  static const int ST[]={24,32,20,16,40,48},AT[]={0,8}; uint64_t c0; if(lget(l,list,&c0,8)||!c0||c0&7)return 0; uint8_t b[48*48]; if(lget(l,c0,b,sizeof b))return 0;
+  for(int a=0;a<2;a++)for(int s=0;s<6;s++){ int good=0,bad=0; if(AT[a]+8>ST[s])continue; for(uint32_t i=0;i<48&&i<num&&bad<3;i++){ uint64_t o; memcpy(&o,b+i*ST[s]+AT[a],8); if(!o)continue; uint8_t h[16]; if(o&7||lget(l,o,h,16)){bad++;continue;} if(r32(h+12)==i&&r64(h))good++; else bad++; } if(good>=12&&!bad){*st=ST[s];*at=AT[a];return 1;} }
+  return 0; }
+int ue_live(ue_reader mem,void*u,uint64_t base,uint64_t lo,uint64_t hi,ue_profile*o){
+  lrd l={mem,u,base}; enum{W=1<<20}; uint8_t*b=malloc(W+64); if(!b)return -1; int gi=o->items!=0&&o->stride,gn=o->names!=0; uint64_t items=0,names=0; int st=0,at=0;
+  for(uint64_t v=lo&~7ull;v<hi&&!(items&&names);v+=W){ uint64_t n=hi-v<W+64?hi-v:W+64; if(mem(u,v,b,n)){ if(n<=64)break; continue; }
+    for(uint64_t k=0;k+48<=n&&k<W;k+=8){ uint64_t p=r64(b+k); if(p<0x10000||p>>47||p&7)continue;
+      if(!items){ uint32_t mx=r32(b+k+16),nu=r32(b+k+20),mc=r32(b+k+24),nc=r32(b+k+28); /* list, spare, most, now, most blocks, blocks now */
+        if(nu>=1000&&mx>=nu&&mx<=1u<<27&&mc==((mx+65535)>>16)&&nc<=mc&&nc>=((nu+65535)>>16)&&nc<=((nu+65535)>>16)+1&&live_items(&l,p,nu,&st,&at))items=v+k; }
+      if(!names&&!(p&0xF)){ uint8_t h[24]; uint32_t cb=r32(b+(k>=8?k-8:0)),cu=r32(b+(k>=8?k-4:0)); if(k>=8&&cb<8192&&cu<=131072&&!(cu&1)&&!lget(&l,p,h,24)){ for(int z=2;z<=6&&!names;z+=2) if(!memcmp(h+z,"None",4)&&(r16(h+z-2)>>6)==4&&!(r16(h+z-2)&1)){ int e=z+4; e+=e&1; while(e&1)e++; if(!memcmp(h+e+2,"Byte",4)||!memcmp(h+e+4,"Byte",4))names=v+k; } } } } }
+  free(b); if(items){o->items=items;o->stride=st;o->obj_at=at;o->items_v=1000;} if(names&&names>=0x10){o->names=names-0x10;o->nblk=0x10;o->names_v=1000;}
+  return (items||gi)&&(names||gn)?0:-1; }
 #define FAIL(...) do{snprintf(err,errn,__VA_ARGS__);goto done;}while(0)
 int ue_find(const char *path,ue_profile *o,char *err,int errn){return ue_find_in(path,0,0,o,err,errn);}
 /* The head of eboot.bin can always be read, also when the rest is locked. mem reads the running program instead, by its own addresses */
@@ -146,6 +163,8 @@ int ue_find_in(const char *path,ue_reader mem,void *u,ue_profile *o,char *err,in
   tally a,b; top2(&A,&a,&b); o->items=a.key>>8;o->stride=a.key&255;o->items_v=a.n;o->items_v2=b.n;
   top2(&N,&a,&b); o->names=a.key>>8;o->nblk=a.key&255;o->names_v=a.n;o->names_v2=b.n;
   top2(&F,&a,&b); o->fmem_free=a.key;o->free_v=a.n;o->free_v2=b.n;
+  int li=!(o->items_v<40||o->items_v<o->items_v2*3),ln=!(o->names_v<4||o->names_v<o->names_v2*3);
+  if(mem&&!(li&&ln)){ if(!li)o->items=o->stride=0; if(!ln)o->names=0; ue_live(mem,u,mem_base,wlo,whi,o); }
   if(o->items_v<40||o->items_v<o->items_v2*3) FAIL("this doesn't look like an Unreal Engine game");
   if(o->names_v<4||o->names_v<o->names_v2*3) FAIL("Unreal's name table wasn't clear in this game");
 
@@ -164,7 +183,7 @@ done:
 }
 int ue_profile_write(const char*path,const ue_profile*p){
   FILE*f=fopen(path,"w"); if(!f)return -1;
-  fprintf(f,"madhouse-ue 2\nunreal %d\ntext %llx\nitems %llx\nstride %d\nnames %llx\nnblk %d\nfree %llx\npe %d\nfflags %d\nfunc %d\n",p->unreal,(unsigned long long)p->text,(unsigned long long)p->items,p->stride,(unsigned long long)p->names,p->nblk,(unsigned long long)p->fmem_free,p->pe_slot,p->fflags,p->func);
+  fprintf(f,"madhouse-ue 2\nunreal %d\ntext %llx\nitems %llx\nstride %d\nnames %llx\nnblk %d\nobjat %d\nfree %llx\npe %d\nfflags %d\nfunc %d\n",p->unreal,(unsigned long long)p->text,(unsigned long long)p->items,p->stride,(unsigned long long)p->names,p->nblk,p->obj_at,(unsigned long long)p->fmem_free,p->pe_slot,p->fflags,p->func);
   for(int i=0;i<p->nck;i++)fprintf(f,"check %llx %llx\n",(unsigned long long)p->ck_at[i],(unsigned long long)p->ck_to[i]);
   for(int i=0;i<GOT_N;i++)if(p->got[i])fprintf(f,"got %d %llx\n",i,(unsigned long long)p->got[i]);
   return fclose(f);
@@ -172,7 +191,7 @@ int ue_profile_write(const char*path,const ue_profile*p){
 int ue_profile_parse(const char*t,ue_profile*p){
   memset(p,0,sizeof*p); if(strncmp(t,"madhouse-ue 2\n",14))return -1;
   for(const char*l=t;l&&*l;l=strchr(l,'\n'),l=l?l+1:0){unsigned long long a,b;int d;
-    if(sscanf(l,"text %llx",&a)==1)p->text=a; else if(sscanf(l,"unreal %d",&d)==1)p->unreal=d; else if(sscanf(l,"got %d %llx",&d,&a)==2){if(d>=0&&d<GOT_N)p->got[d]=a;} else if(sscanf(l,"items %llx",&a)==1)p->items=a; else if(sscanf(l,"stride %d",&d)==1)p->stride=d;
+    if(sscanf(l,"text %llx",&a)==1)p->text=a; else if(sscanf(l,"unreal %d",&d)==1)p->unreal=d; else if(sscanf(l,"got %d %llx",&d,&a)==2){if(d>=0&&d<GOT_N)p->got[d]=a;} else if(sscanf(l,"items %llx",&a)==1)p->items=a; else if(sscanf(l,"stride %d",&d)==1)p->stride=d; else if(sscanf(l,"objat %d",&d)==1)p->obj_at=d==8?8:0;
     else if(sscanf(l,"names %llx",&a)==1)p->names=a; else if(sscanf(l,"nblk %d",&d)==1)p->nblk=d; else if(sscanf(l,"free %llx",&a)==1)p->fmem_free=a;
     else if(sscanf(l,"pe %d",&d)==1)p->pe_slot=d; else if(sscanf(l,"fflags %d",&d)==1)p->fflags=d; else if(sscanf(l,"func %d",&d)==1)p->func=d;
     else if(sscanf(l,"check %llx %llx",&a,&b)==2&&p->nck<8){p->ck_at[p->nck]=a;p->ck_to[p->nck++]=b;}}

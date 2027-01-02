@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.42_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.43_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,17 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.42
+## What's new in 0.9.43
+
+- **Newer Unreal games:** MADHOUSE can now find Unreal's tables in the running game by what's in them, not only by how the program looks. This is for games like LEGO Batman (Unreal 5.6), where scripts, graphics tweaks and menus couldn't start. Play such a game once for two minutes, close it, and start it again.
+- **ReShade colour tables (LUT):** presets that come with a `.png` table now show its colours.
+- **Stronger looks:** set a preset to 150% or 200%, also live in the menu inside the game.
+- **Clean up this game:** for a game that still acts up after removing mods. Under **Take it back to original**. It clears what MADHOUSE and older versions left, and puts other patches aside instead of deleting them.
+- **Fewer refusals:** Unreal mods made under another project name go in.
+
+**Tested on a PC only, not on a PS5 yet.**
+
+## What was new in 0.9.42
 
 - **Call of Duty on PS4 games:** Black Ops III, Ghosts, Advanced Warfare and Modern Warfare Remastered. MADHOUSE gets [CoD-x](https://github.com/ItsJokerZz/CoD-x) by ItsJokerZz, puts your files where it wants them and has nexHEN or GoldHEN start it with the game.
   - **Black Ops III:** maps and mods made for PC go in as they are. CoD-x converts them while they load. They also need [files from your own PC copy](docs/GUIDE.md#call-of-duty) of the game.
@@ -29,14 +39,6 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 - **Play brings your mods back.** Mods turn off when the PS5 restarts. Press Play in MADHOUSE and they come along, unless the console went down right after the game opened with them.
 - **Keep mods on every time** works again. In earlier versions that switch changed another setting, so mods, DLLs and menus were off after every restart.
 - **GTA VI mods with Luau scripts,** like PsychokinesisVI: MADHOUSE gets the one file of [VISE](https://github.com/letilav0/VISE) they need.
-
-**Tested on a PC only, not on a PS5 yet.**
-
-## What was new in 0.9.41
-
-- ReShade presets in one list, switched while the game runs. Each effect has its own switch.
-- The menu in the game has pages, and you choose the buttons that open it.
-- Messages at the top right, when the console can show them.
 
 ## What was new in 0.9.40
 

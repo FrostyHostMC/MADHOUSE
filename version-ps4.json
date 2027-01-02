@@ -1,11 +1,11 @@
 {
- "version": "0.9.42",
- "sha256": "0c1b5e856114709afa039b3bc05b0c8d557e41d9d77cf4848c9d237dff9ce420",
- "size": 7014880,
+ "version": "0.9.43",
+ "sha256": "1ea8da1ec658d0a47d9e77b25798cebf5f1439f1549c7e33b4a3ca08a7a8d34b",
+ "size": 7031304,
  "notes": [
-  "Call of Duty on PS4 games: PC maps and mods for Black Ops III, and scripts for Ghosts, Advanced Warfare and Modern Warfare Remastered",
-  "PC characters, cars and clothes in Unreal games no longer look like a checkerboard",
-  "Play turns your mods back on after a PS5 restart, and Keep mods on every time works again",
-  "GTA VI Luau scripts get the VISE file they need"
+  "Newer Unreal games like LEGO Batman: a new way to find what scripts, tweaks and menus need",
+  "ReShade colour tables (LUT), and looks up to 200% strong",
+  "Clean up this game: clears what older versions left behind",
+  "Fewer Unreal mods refused"
  ]
 }

@@ -129,7 +129,7 @@ static void settings(void){
   if(!X.mem){X.mem=plat_gpumem(MEM,2<<20);if(!X.mem){X.why="The game left no graphics memory free";free(p);return;}memset(X.mem,0,0x10000);memcpy(PROG,fx_shader,sizeof fx_shader);}
   if(!fx){X.pl[X.bank].cb.mix=1;X.why="Off";X.fx=1;return;}
   while(plat_now()-X.swapped<0.5)usleep(50000);
-  int k=!X.bank; static fx_plan pl; int n=fx_parse(p,&pl,(uint16_t*)LUTS(k)); free(p); if(!n){X.look=0;X.fx=hud||O.want;X.why="None of this preset's effects are supported yet";return;}
+  int k=!X.bank; static fx_plan pl; extern float fx_boost; fx_boost=st>200?2:st>100?st/100.f:1; int n=fx_parse(p,&pl,(uint16_t*)LUTS(k)); free(p); if(!n){X.look=0;X.fx=hud||O.want;X.why="None of this preset's effects are supported yet";return;}
   pl.cb.mix=(st<0?0:st>100?100:st)/100.f; X.pl[k]=pl; __asm__ volatile("sfence":::"memory"); __atomic_store_n(&X.bank,k,__ATOMIC_RELEASE); X.swapped=plat_now(); if(X.fx!=1||!strcmp(X.why,"Off")){X.fx=1;if(!strcmp(X.why,"Off")||!strncmp(X.why,"No ",3))X.why="Starting";}
   eng_log("effects: %d ready%s%s",n,pl.nmiss?", not supported: ":"",pl.miss);
 }

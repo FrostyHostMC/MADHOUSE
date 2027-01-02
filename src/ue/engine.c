@@ -69,11 +69,13 @@ static int name_text(const void *fn,char *o,int cap){
 #define O_NAME(o)  ((u8*)(o)+0x18)
 #define O_OUTER(o) PTR(o,0x20)
 static int nobj(void){ u8 *a=G.base+G.f.items; int mx=RD(int,a,0x10),n=RD(int,a,0x14); return PTR(a,0)&&n>0&&n<=mx?n:0; }
+#define OAT G.f.obj_at
+#define IFL (OAT?4:8)       /* an entry: object, flags; since 5.6 count, flags, object. The serial number stays at 0x10 */
 static u8 *item(int i){ u8 *c=((u8**)PTR(G.base,G.f.items))[i>>16]; return c?c+(size_t)(i&0xFFFF)*G.f.stride:0; }
-static u8 *obj_at(int i){ u8*t=item(i); if(!t||!ok(t,16))return 0; u8*o=PTR(t,0); return o&&ok(o,0x28)?o:0; }
+static u8 *obj_at(int i){ u8*t=item(i); if(!t||!ok(t,16))return 0; u8*o=PTR(t,OAT); return o&&ok(o,0x28)?o:0; }
 #define DEADFLAGS 0x10200000u   /* unreachable, or marked as garbage */
 static int alive(void *o,int i){
-  if(!o||i<0||i>=nobj()) return 0; u8*t=item(i); return t&&PTR(t,0)==(u8*)o&&!(RD(u32,t,8)&DEADFLAGS);
+  if(!o||i<0||i>=nobj()) return 0; u8*t=item(i); return t&&PTR(t,OAT)==(u8*)o&&!(RD(u32,t,IFL)&DEADFLAGS);
 }
 static int is_named(u8*o,const char*s){char b[256];if(!ok(o,0x28))return 0;name_text(O_NAME(o),b,sizeof b);return !strcmp(b,s);}
 static int cls_named(u8*o,const char*s){return ok(o,0x28)&&ok(O_CLASS(o),0x28)&&is_named(O_CLASS(o),s);}
@@ -219,7 +221,7 @@ static void chk_owner(lua_State*L,int i){
   lua_settop(L,top);
 }
 static US*chk2(lua_State*L,int i,const char*mt){US*u=luaL_checkudata(L,i,mt);chk_owner(L,i);return u;}
-static u8*weak(const u8*a){int i=RD(int,a,0),s=RD(int,a,4);if(i<0||i>=nobj()||!s)return 0;u8*t=item(i);return t&&RD(int,t,0x10)==s?PTR(t,0):0;}
+static u8*weak(const u8*a){int i=RD(int,a,0),s=RD(int,a,4);if(i<0||i>=nobj()||!s)return 0;u8*t=item(i);return t&&RD(int,t,0x10)==s?PTR(t,OAT):0;}
 
 static void push_val(lua_State*L,u8*p,u8*a,int own){
   int sz=RD(int,p,G.esz); own=own?lua_absindex(L,own):0;
@@ -333,7 +335,7 @@ static int o_class(lua_State*L){push_obj(L,O_CLASS(chk(L,1)));return 1;}
 static int o_outer(lua_State*L){push_obj(L,O_OUTER(chk(L,1)));return 1;}
 static int o_addr(lua_State*L){UO*u=luaL_checkudata(L,1,MO);lua_pushinteger(L,(lua_Integer)(u64)u->p);return 1;}
 static int o_isa(lua_State*L){u8*o=chk(L,1),*c=0; if(lua_type(L,2)==LUA_TSTRING){lua_getglobal(L,"StaticFindObject");lua_pushvalue(L,2);lua_call(L,1,1);UO*u=luaL_testudata(L,-1,MO);if(u)c=u->p;}else{UO*u=luaL_checkudata(L,2,MO);c=u->p;}lua_pushboolean(L,c&&child_of(O_CLASS(o),c));return 1;}
-static int o_flags(lua_State*L){u8*o=chk(L,1);int w=lua_tointeger(L,lua_upvalueindex(1));u32 m=(u32)luaL_checkinteger(L,2),f=w<2?O_FLAGS(o):RD(u32,item(O_INDEX(o)),8);lua_pushboolean(L,w==0?(f&m)==m:(f&m)!=0);return 1;}
+static int o_flags(lua_State*L){u8*o=chk(L,1);int w=lua_tointeger(L,lua_upvalueindex(1));u32 m=(u32)luaL_checkinteger(L,2),f=w<2?O_FLAGS(o):RD(u32,item(O_INDEX(o)),IFL);lua_pushboolean(L,w==0?(f&m)==m:(f&m)!=0);return 1;}
 static int o_super(lua_State*L){push_obj(L,super_of(chk(L,1)));return 1;}
 static int o_cdo(lua_State*L){u8*c=chk(L,1);push_obj(L,PTR(c,G.cdo));return 1;}
 static int o_iscls(lua_State*L){u8*o=chk(L,1);char b[128];name_text(O_NAME(O_CLASS(o)),b,sizeof b);size_t n=strlen(b);lua_pushboolean(L,n>=5&&!strcmp(b+n-5,"Class"));return 1;}
@@ -422,7 +424,7 @@ static int l_find(lua_State*L){
 static int l_findof(lua_State*L){              /* FindFirstOf / FindAllOf by short class name, subclasses included */
   size_t n;const char*s=luaL_checklstring(L,1,&n);int all=lua_tointeger(L,lua_upvalueindex(1)),c=0;u8 id[8];name_make(s,n,id);if(!RD(u32,id,0)){if(all)lua_pushnil(L);else push_obj(L,0);return 1;}
   struct{u8*c;int y;}memo[1024]; memset(memo,0,sizeof memo); if(all)lua_newtable(L);
-  for(int i=0,m=nobj();i<m;i++){u8*o=obj_at(i);if(!o||(O_FLAGS(o)&0x30)||(RD(u32,item(i),8)&DEADFLAGS))continue;u8*k=O_CLASS(o);u32 h=((u64)k>>4)&1023;if(memo[h].c!=k){memo[h].c=k;memo[h].y=0;for(u8*q=k;q;q=super_of(q))if(!memcmp(O_NAME(q),id,8)){memo[h].y=1;break;}}
+  for(int i=0,m=nobj();i<m;i++){u8*o=obj_at(i);if(!o||(O_FLAGS(o)&0x30)||(RD(u32,item(i),IFL)&DEADFLAGS))continue;u8*k=O_CLASS(o);u32 h=((u64)k>>4)&1023;if(memo[h].c!=k){memo[h].c=k;memo[h].y=0;for(u8*q=k;q;q=super_of(q))if(!memcmp(O_NAME(q),id,8)){memo[h].y=1;break;}}
     if(memo[h].y){push_obj(L,o);if(!all)return 1;lua_rawseti(L,-2,++c);}}
   if(!all)push_obj(L,0);else if(!c)lua_pushnil(L); return 1;
 }
@@ -464,8 +466,8 @@ static int l_hook(lua_State*L){                /* returns the hook's slot; Lua k
 static u8**snap;static int snapn,snapat; static int watch;
 static void look_new(lua_State*L){
   int n=nobj(); if(n>snapn){int c=n+65536;u8**m=realloc(snap,(size_t)c*8);if(!m)return;memset(m+snapn,0,(size_t)(c-snapn)*8);
-    int fresh=!snap;snap=m;for(int i=0;fresh&&i<n;i++){u8*t=item(i);snap[i]=t?PTR(t,0):0;} snapn=c; if(fresh)return;}
-  int todo=n/6+1; for(int k=0;k<todo;k++){ if(snapat>=n)snapat=0; int i=snapat++; u8*t=item(i);u8*o=t?PTR(t,0):0; if(o==snap[i])continue; snap[i]=o; if(!o||!watch||(O_FLAGS(o)&0x30)||!ok(O_CLASS(o),8))continue;
+    int fresh=!snap;snap=m;for(int i=0;fresh&&i<n;i++){u8*t=item(i);snap[i]=t?PTR(t,OAT):0;} snapn=c; if(fresh)return;}
+  int todo=n/6+1; for(int k=0;k<todo;k++){ if(snapat>=n)snapat=0; int i=snapat++; u8*t=item(i);u8*o=t?PTR(t,OAT):0; if(o==snap[i])continue; snap[i]=o; if(!o||!watch||(O_FLAGS(o)&0x30)||!ok(O_CLASS(o),8))continue;
     if(O_FLAGS(o)&0x600){snap[i]=0;continue;}   /* still loading: look again next time round */
     lua_getfield(L,LUA_REGISTRYINDEX,"mh.onnew");push_obj(L,O_CLASS(o));push_obj(L,o);run(L,2,0,2.0);}
 }
