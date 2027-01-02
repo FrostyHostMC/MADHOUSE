@@ -20,7 +20,7 @@
 #define SMP_PORT 10101
 #define MAXG 512
 
-typedef struct { char id[16], name[160], ver[24], path[P], tree[P], src[12], engine[32]; int ps5, mounted, files; } game;
+typedef struct { char id[16], name[160], ver[24], path[P], tree[P], src[12], engine[32]; int ps5, mounted, files, app; } game;
 static game GM[MAXG]; static int NG, smp_up; static char smp_ver[32];
 static pthread_mutex_t GL = PTHREAD_MUTEX_INITIALIZER;
 static char job_text[256] = "", last_msg[400] = ""; static int job_pct = -1, last_bad, msg_no;
@@ -43,6 +43,7 @@ static int read_sfo(const char *b, size_t n, game *g) {
       if (k >= n || v > n || l > n - v) continue;
       if (!strcmp(b + k, "TITLE_ID")) snprintf(g->id, 16, "%.*s", (int)l, b + v);
       if (!strcmp(b + k, "TITLE")) snprintf(g->name, sizeof g->name, "%.*s", (int)l, b + v);
+      if (!strcmp(b + k, "CATEGORY") && l > 2) g->app = !strncmp(b + v, "gda", 3) || !strncmp(b + v, "gdc", 3) || !strncmp(b + v, "gdd", 3) || !strncmp(b + v, "gde", 3);   /* apps */
       if (!strcmp(b + k, "APP_VER")) snprintf(g->ver, sizeof g->ver, "%.*s", (int)l, b + v);
     }
     g->ps5 = 0; return okid(g->id);
@@ -53,7 +54,7 @@ static int read_param(const char *dir, game *g) {
   if ((b = slurp(p, 1 << 20, &n))) {
     J *j = jparse(b), *l = jg(j, "localizedParameters"), *t = jg(l, js(l, "defaultLanguage"));
     if (!t && l) for (J *c = l->c; c && !t; c = c->next) if (c->t == 'o') t = c;
-    if (okid(js(j, "titleId")) && jnum(j, "applicationCategoryType") < 65536) {   /* 65536 and up are apps, not games */ snprintf(g->id, 16, "%s", js(j, "titleId")); snprintf(g->name, sizeof g->name, "%s", *js(t, "titleName") ? js(t, "titleName") : g->id); snprintf(g->ver, sizeof g->ver, "%s", js(j, "contentVersion")); g->ps5 = 1; ok = 1; }
+    if (okid(js(j, "titleId"))) { snprintf(g->id, 16, "%s", js(j, "titleId")); snprintf(g->name, sizeof g->name, "%s", *js(t, "titleName") ? js(t, "titleName") : g->id); snprintf(g->ver, sizeof g->ver, "%s", js(j, "contentVersion")); g->ps5 = 1; ok = 1; }
     jfree(j); free(b); if (ok) return 1;
   }
   snprintf(p, sizeof p, "%s/param.sfo", dir);
@@ -102,6 +103,7 @@ static void scan_dir(game *a, int *n, const char *dir, int pkg, int deep) {
   }
   closedir(d);
 }
+#include "kinds.h"
 static void disc_scan(game *a, int *n); static void disc_dir(const game *g, char *o); static int disc_learn(game *g);
 static void scan_games(void) {
   static game a[MAXG]; int n = 0; memset(a, 0, sizeof a); job(-1, "Looking for games");
@@ -126,7 +128,7 @@ static void scan_games(void) {
   /* a folder for games on a drive, whatever it's called, two deep */
   for (size_t i = 1; i < sizeof R / sizeof *R; i++) { char d[P]; snprintf(d, sizeof d, ROOTFS "%s", R[i]); DIR *o = opendir(d); struct dirent *e; while (o && (e = readdir(o))) { if (e->d_name[0] == '.' || in(e->d_name, "user|system|homebrew|games|etaHEN|madhouse|payloads") || snprintf(d, sizeof d, ROOTFS "%s/%s", R[i], e->d_name) >= (int)sizeof d || !isdir(d)) continue; scan_dir(a, &n, d, 0, 1); } if (o) closedir(o); }
   scan_dir(a, &n, ROOTFS "/user/app", 1, 0); for (int i = 0; i < 8; i++) { char d[P]; snprintf(d, sizeof d, ROOTFS "/mnt/ext%d/user/app", i); scan_dir(a, &n, d, 1, 0); }
-  disc_scan(a, &n);
+  disc_scan(a, &n); n = kinds_split(a, n);
   for (int i = 0; i < n; i++) idx_head(&a[i]);
   qsort(a, n, sizeof *a, cmpg);
   pthread_mutex_lock(&GL); memcpy(GM, a, sizeof a); NG = n; smp_up = up; strcpy(smp_ver, ver); pthread_mutex_unlock(&GL);

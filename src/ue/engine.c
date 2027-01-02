@@ -56,6 +56,7 @@ static struct {
   pthread_t tid; int ready;
   lua_State *L; int busy; double t0,limit;
 } G;
+volatile int ld_at=-1; char ld_what[64]; void ld_step(int at,const char*w){if(at<=ld_at)return;snprintf(ld_what,sizeof ld_what,"%s",w);__sync_synchronize();ld_at=at;}
 const char *eng_why=""; volatile int eng_lifted;
 static int logged; static double log0;
 void eng_openlog(void){ if(!log0)log0=plat_now(); }
@@ -563,7 +564,7 @@ static void frame(void){
   if(!st){ G.tid=pthread_self(); G.safe=0; if(!is_unity)find_libs(); if(!is_unity&&(!Lb.lib||!Lb.pad||!Lb.toname)){eng_log("stopped: Unreal's string library isn't in this game");st=-1;return;}
     if(!is_unity&&!is_gta){ static double w0; if(!w0){w0=plat_now();u4_n=pe_state?u4_any():0;} if(u4_n){int q=pe_state();if(!q&&plat_now()-w0<60){st=0;return;}if(q==1)u4_start();else{u4_n=0;eng_log("c++ mods: nothing of a PC mod can run here");}} }
     st=start_lua()||(is_gta?gta_lua(G.L):is_unity&&unity_lua(G.L))?-1:1; if(st>0&&!is_gta)crash_watch(); if(st<0){eng_log("stopped: scripts couldn't start");plat_notify("MADHOUSE: script mods couldn't start. See the game's log in MADHOUSE.");} return; }
-  if(G.busy)return; lua_State*L=G.L; int top=lua_gettop(L); if(!is_unity)look_new(L); static int fn; if(u4_n){u4_frame(frame_dt);lua_settop(L,top);} lua_getfield(L,LUA_REGISTRYINDEX,"mh.onframe"); run(L,0,0,is_unity&&fn<2?60.0:5.0); if(fn<2)fn++; lua_settop(L,top);
+  if(G.busy)return; lua_State*L=G.L; int top=lua_gettop(L); if(!is_unity)look_new(L); static int fn; if(fn==1)ld_step(100,""); if(u4_n){u4_frame(frame_dt);lua_settop(L,top);} lua_getfield(L,LUA_REGISTRYINDEX,"mh.onframe"); run(L,0,0,is_unity&&fn<2?60.0:5.0); if(fn<2)fn++; lua_settop(L,top);
 }
 __attribute__((used)) void *slot_entry(u64 n,float dt){
   void*go=vt_old[n];
@@ -583,7 +584,7 @@ static int hook_frame(u8*o){
   for(int tries=0;tries<12000;tries++){ usleep(100000); int best=-1; double err=1;
     for(int i=0;i<vt_n;i++)if(__atomic_load_n(&sl[i].good,__ATOMIC_ACQUIRE)>=2&&sl[i].err<err){err=sl[i].err;best=i;}
     if(tries==300||tries==1200){int used=0,top=0;for(int i=0;i<vt_n;i++){used+=sl[i].calls>0;if(sl[i].calls>sl[top].calls)top=i;}eng_log("still looking for the frame signal: %d of %d used, busiest %d (%d calls, off by %.0f%%)",used,vt_n,top,sl[top].calls,sl[top].err*100);}
-    if(best>=0){ for(int i=0;i<vt_n;i++)if(i!=best)vt_new[i+2]=vt_old[i]; G.ready=1; __atomic_store_n(&tick_slot,best,__ATOMIC_RELEASE); eng_log("frame signal: slot %d of %d, its clock is within %.1f%% of real time",best,vt_n,err*100); return 0; } }
+    if(best>=0){ for(int i=0;i<vt_n;i++)if(i!=best)vt_new[i+2]=vt_old[i]; G.ready=1; __atomic_store_n(&tick_slot,best,__ATOMIC_RELEASE); ld_step(70,"Starting scripts"); eng_log("frame signal: slot %d of %d, its clock is within %.1f%% of real time",best,vt_n,err*100); return 0; } }
   __atomic_store_n((void**)o,(void*)vt_old,__ATOMIC_RELEASE); return -2;
 }
 int eng_boot(u8*base,const ue_profile*p){
@@ -593,7 +594,7 @@ int eng_boot(u8*base,const ue_profile*p){
   if(!p->unreal){eng_why="this game doesn't use Unreal";eng_log("this game doesn't use Unreal, so scripts stay off");return -5;}
   int r=-1; for(int t=0;t<600;t++){ if(nobj()>5000&&!(r=probe_layout()))break; usleep(500000); }
   if(r){eng_log("refused: Unreal's layout couldn't be worked out (step %d)",-r);static char w[80];snprintf(w,sizeof w,"Unreal's layout couldn't be worked out (step %d)",-r);eng_why=w;return -3;}
-  eng_log("layout: super %x children %x props %x size %x default %x | name %x next %x dim %x flags %x offset %x type %x",G.super,G.children,G.cprops,G.size,G.cdo,G.ffname,G.ffnext,G.dim,G.pflags,G.poff,G.sub);
+  ld_step(45,"The game's objects are found"); eng_log("layout: super %x children %x props %x size %x default %x | name %x next %x dim %x flags %x offset %x type %x",G.super,G.children,G.cprops,G.size,G.cdo,G.ffname,G.ffnext,G.dim,G.pflags,G.poff,G.sub);
   u8*ec=slow_find("Engine","Class"),*en=0; for(int t=0;t<1200&&!en;t++){for(int i=0,n=nobj();ec&&i<n;i++){u8*o=obj_at(i);if(o&&!(O_FLAGS(o)&0x30)&&ok(O_CLASS(o),0x80)&&child_of(O_CLASS(o),ec)){en=o;break;}} if(!en)usleep(250000);}
   if(!en){eng_log("refused: the game's engine object never appeared");eng_why="the game's engine object never appeared";return -4;}
   r=hook_frame(en); if(r){eng_log("refused: no once-a-frame signal was found (%d)",r);eng_why="the game's frame clock wasn't found";return -6;} return 0;

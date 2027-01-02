@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.46_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.49_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,16 +20,13 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.46
+## What's new in 0.9.49
 
-- **UE4SS is built in now, for C++ mods too.** Unreal mods that come as a `dlls` folder with `main.dll` used to be left out. MADHOUSE has its own console version of UE4SS for them. Add the mod like any other. You don't need UE4SS itself.
-- **Lua mods with a C++ part** get both halves, and the two can talk to each other.
-- **If a C++ mod crashes inside its own code,** only that mod is stopped, not your game.
-- **If a mod needs something MADHOUSE's UE4SS doesn't have yet,** the app says so before you play, and names it.
-- **Keys** that C++ mods ask for get controller buttons, like all others. You see them under **Buttons**.
-- **Lua scripts** that list the files in a folder, or look up where they are installed, work now.
+- **CoD-x stays current.** For your Call of Duty mods, MADHOUSE gets the latest [CoD-x](https://github.com/ItsJokerZz/CoD-x), checks it against GitHub's checksum and replaces older versions by itself, on PS5 and PS4. If a new version makes the game close early twice, the one before it comes back.
+- **Modern Warfare 2 Campaign Remastered** (version 1.00) works through CoD-x 5.00: scripts, and whole h2-mod mods in the game's MODS menu.
+- **PS5 firmware 14.00 or newer:** CoD-x needs [kstuff-ng 1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06) or newer there.
 
-**Tested on a PC only, not on a PS5 yet.** Three real C++ mods start and run in the test program, which stands in for an Unreal game. Mods that change the PC game's own program at fixed places can start, but that part stays off.
+**Tested on a PC only, not on a PS5 yet.**
 
 ## The PS4 version
 
@@ -46,6 +43,36 @@ MADHOUSE also runs on a jailbroken PS4 with GoldHEN, as a **first test version**
 The goal is that the PS4 version does everything the PS5 version does. The PS5 version comes first: once that works well, its parts move over to PS4. Until then the PS4 version gets each update, but no big new parts.
 
 **Do you have a jailbroken PS4?** Trying it helps a lot. [Open an issue](https://github.com/FrostyHostMC/MADHOUSE/issues) and say which system version you have, which game and mod you tried, and what happened. "It doesn't even start" is useful too.
+
+## What was new in 0.9.48
+
+- **Mods stop being mixed up between games.** MADHOUSE now reads which engine a mod was made for, the game's name and its short forms (BO3, GTA 4), and the kinds of files in it. Common files such as a license or `main.lua` no longer count. When it isn't sure, it says "probably for" instead of deciding.
+- **Games and homebrew are kept apart.** Only games are listed, scanned and announced. If it gets one wrong, change it at the bottom of the **Library**. Your choice is kept over restarts and updates.
+- **Warns about Unreal mods made for another version of your game.** After you open a game once, MADHOUSE compares what each mod needs with what your version has. Mismatched mods are a common reason for a crash while loading.
+- **Says why a mod can't be used** right on the mod, not only in its details.
+- **Lo-fi background music,** made for MADHOUSE. Volume and switch under **Settings > Look and sound**.
+
+## What was new in 0.9.47
+
+- **Mods come in before the game begins.** nexHEN 2.00 can hold a game at its start until its mods are inside. MADHOUSE uses that now and shows up in nexHEN's plugin list. Scripts, ReShade, the frame rate counter and the menu should all be there from the first picture. **With an older nexHEN, update it:** open nexHEN's toolbox and choose **Update nexHEN**.
+- **A slow nexHEN no longer costs you your mods.** MADHOUSE gave up after 12 seconds and told you nexHEN wasn't running. Now it keeps asking while the game is open, and joins as soon as it gets an answer.
+- **Less closing and reopening.** Turn on a script while you play, and it joins the open game. Mods that replace files (`.pak`, textures, models) still need a fresh start, because games read those files once. ReShade and the menu may need one too.
+- **A loading bar** at the top right shows how far your scripts, plugins and looks are. You can switch it off under **Settings > Messages**.
+- **The menu never traps your controller.** If it can't be drawn, it closes by itself and says so.
+- **If a game closes within a minute,** the log names the mods that were on and says what to try.
+- **Sounds on the PS5:** a new way that goes through the PS5's own video player. If you still hear nothing, go through **Settings > Look and sound > Test**.
+- **PC game's `.exe`:** the app says more clearly which file it needs. Only the `.exe`, never the whole folder. Add it like a mod.
+
+## What was new in 0.9.46
+
+- **UE4SS is built in now, for C++ mods too.** Unreal mods that come as a `dlls` folder with `main.dll` used to be left out. MADHOUSE has its own console version of UE4SS for them. Add the mod like any other. You don't need UE4SS itself.
+- **Lua mods with a C++ part** get both halves, and the two can talk to each other.
+- **If a C++ mod crashes inside its own code,** only that mod is stopped, not your game.
+- **If a mod needs something MADHOUSE's UE4SS doesn't have yet,** the app says so before you play, and names it.
+- **Keys** that C++ mods ask for get controller buttons, like all others. You see them under **Buttons**.
+- **Lua scripts** that list the files in a folder, or look up where they are installed, work now.
+
+Three real C++ mods start and run in the test program, which stands in for an Unreal game. Mods that change the PC game's own program at fixed places can start, but that part stays off.
 
 ## What was new in 0.9.45
 
@@ -73,7 +100,7 @@ The goal is that the PS4 version does everything the PS5 version does. The PS5 v
 
 ## What was new in 0.9.42
 
-- **Call of Duty on PS4 games:** Black Ops III, Ghosts, Advanced Warfare and Modern Warfare Remastered. MADHOUSE gets [CoD-x](https://github.com/ItsJokerZz/CoD-x) by ItsJokerZz, puts your files where it wants them and has nexHEN or GoldHEN start it with the game.
+- **Call of Duty on PS4 games:** Black Ops III, Ghosts, Advanced Warfare, Modern Warfare Remastered and Modern Warfare 2 Campaign Remastered. MADHOUSE gets [CoD-x](https://github.com/ItsJokerZz/CoD-x) by ItsJokerZz, puts your files where it wants them and has nexHEN or GoldHEN start it with the game.
   - **Black Ops III:** maps and mods made for PC go in as they are. CoD-x converts them while they load. They also need [files from your own PC copy](docs/GUIDE.md#call-of-duty) of the game.
   - **The other three:** a mod's scripts (`.gsc`). Maps and weapon packs for PC can't run there yet.
 - **PC textures in Unreal mods** are put in the PS5's own order. Characters, cars and clothes made for PC showed up as a checkerboard before.

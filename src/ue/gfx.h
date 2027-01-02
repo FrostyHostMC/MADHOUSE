@@ -10,6 +10,7 @@ int   plat_poke(void *at, uint64_t v);                    /* write one pointer i
 void *plat_gpumem(size_t n, size_t align);                /* memory both CPU and GPU can use */
 /* a picture over the game: ask for a page to draw on (w by h, red first, multiplied by its alpha), then show it. 0: not possible here */
 uint32_t *gfx_page(int *w, int *h); void gfx_show(int on);
+unsigned gfx_passes(void); const char *gfx_why(void);      /* pictures drawn into so far, and what stands in the way */
 int   gfx_now(void);                                       /* frames a second */
 void  menu_start(void); extern volatile int menu_open;     /* MADHOUSE's own menu */
 void  gfx_start(uint8_t *base, const ue_profile *p);

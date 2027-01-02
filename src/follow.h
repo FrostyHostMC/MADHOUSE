@@ -174,5 +174,5 @@ static void follow_auto(void) {                    /* put on what is certain, on
 }
 static void *follow_watch(void *u) {
   (void)u; { char *t = slurp(HOME "/followed", 30, 0); mu_last = t ? (time_t)atoll(t) : 0; free(t); } for (int i = 0; i < MU_FIRST && running; i++) sleep(1); time_t miss = 0;
-  while (running) { int all = MU.want || ((time(0) - mu_last > 43200 || mu_last > time(0)) && time(0) - miss > 1800); if (all) { MU.want = 0; miss = time(0); } follow_round(all); follow_auto(); for (int i = 0; i < MU_STEP && running && !MU.want; i++) sleep(1); } return 0;
+  while (running) { int all = MU.want || ((time(0) - mu_last > 43200 || mu_last > time(0)) && time(0) - miss > 1800); if (all) { MU.want = 0; miss = time(0); } follow_round(all); follow_auto(); codx_keep(); for (int i = 0; i < MU_STEP && running && !MU.want; i++) sleep(1); } return 0;
 }

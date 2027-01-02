@@ -104,6 +104,7 @@ static void idle(uint8_t*d){ memset(d,0,4); memset(d+4,128,4); d[8]=d[9]=0; }
 static int on_padstate(int h,void*d){ int r=((int(*)(int,void*))X.orig[GOT_PADSTATE])(h,d); if(menu_open&&!r&&d)idle(d); return r; }
 static int on_pad(int h,void*d,int n){ int r=((int(*)(int,void*,int))X.orig[GOT_PAD])(h,d,n); if(menu_open&&d)for(int i=0;i<r&&i<n&&i<64;i++)idle((uint8_t*)d+i*120); return r; }
 int gfx_now(void){return X.now;}
+unsigned gfx_passes(void){return X.passes;} const char*gfx_why(void){return X.why;} int gfx_late(void){return X.frames>30&&!X.passes&&!strncmp(X.why,"The game's screen was already",29);}
 static int on_rate(int h,int r){ X.handle=h; X.game_rate=r; X.force=-1; if(X.fps||X.hz==120){apply_rate();return 0;} return ((rate_t)X.orig[GOT_RATE])(h,r); }
 static void on_attr(void*at,uint64_t fmt,uint32_t tile,uint32_t w,uint32_t h,uint64_t opt,uint32_t dcc,uint64_t clr){
   int i=0;for(;i<X.na;i++)if(X.a[i].at==at)break; if(i==X.na){if(X.na<8)X.na++;else i=0;} X.a[i].at=at;X.a[i].fmt=fmt;X.a[i].w=w;X.a[i].h=h;X.a[i].dcc=dcc;X.a[i].tile=tile; ((attr_t)X.orig[GOT_ATTR])(at,fmt,tile,w,h,opt,dcc,clr);

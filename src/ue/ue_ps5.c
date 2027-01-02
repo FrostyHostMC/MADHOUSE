@@ -68,14 +68,14 @@ int plat_gs(void*t){static int(*f)(int,void*);if(!f)f=krn("sysarch");if(!f)retur
 int pe_start(uint8_t*game,size_t n,const char*dir);
 static void*plugins(void*x){(void)x;sleep(3);int r=pe_start(base_,0x30000000,"PC");eng_log("[pc] %s (%d)",r?"no Windows plugin runs":"Windows plugins are running",r);return 0;}
 static int readable(const void*p,size_t n){static int f[2]={-1,-1};if(f[0]<0&&pipe(f))return 0;char j[64];if(n>64)n=64;ssize_t w=write(f[1],p,n);if(w<=0)return 0;read(f[0],j,w);return 1;}
-static void tell(const char*m){box_say(m);plat_notify(m);}
+static void tell(const char*m){ld_step(101,m);box_say(m);plat_notify(m);}
 int eng_boot_unity(void),eng_boot_gta(void); static int is_x4;
 static void*unity(void*x){(void)x;char m[220];int r=is_x4?eng_boot_gta():eng_boot_unity();if(r){snprintf(m,sizeof m,"Script mods didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}return 0;}
 static void*engine(void*x){
   (void)x; char m[220]; int e=box_open(30);
   if(e==1)return 0;                                       /* MADHOUSE doesn't want us in this game */
   if(e){klog_printf("[madhouse] no link (%d)\n",-e);snprintf(m,sizeof m,"MADHOUSE is in the game, but couldn't reach the app (code %d). Nothing was changed.",-e);plat_notify(m);return 0;}
-  box_run();
+  box_run(); ld_step(8,"MADHOUSE is in the game");
   int menus=0; if(plat_mtime("pc")>=0){menus=1;eng_openlog();eng_log("MADHOUSE's part is in the game");keep_pipe();pad_find();pthread_t pt;pthread_attr_t pa;pthread_attr_init(&pa);pthread_attr_setstacksize(&pa,1<<20);pthread_attr_setdetachstate(&pa,PTHREAD_CREATE_DETACHED);pthread_create(&pt,&pa,plugins,0);if(plat_mtime("scripts-on")<0&&plat_mtime("files/display.txt")<0){if(plat_mtime("profile.txt")<0){eng_log("no notes about this game, so mod menus can't be drawn");return 0;} menus=2;}}   /* plugins draw their menus through the picture part */
   /* Only go on when the notes match the game in memory. It may still be settling, so look for a while.
    * A different version agrees nowhere; one pointer the game changed itself is no reason to stop. */
@@ -84,7 +84,7 @@ static void*engine(void*x){
   int same=0; for(int go=0;go<60;go++){ if(go)usleep(500000); same=0; for(int i=0;i<p.nck;i++)same+=readable(base_+p.ck_at[i],8)&&*(uint8_t**)(base_+p.ck_at[i])==base_+p.ck_to[i]; if(same*4>=p.nck*3)break; }
   if(!p.nck||same*4<p.nck*3){if(menus==2){eng_log("this game doesn't match the notes (%d of %d), so mod menus can't be drawn",same,p.nck);return 0;}snprintf(m,sizeof m,"This game doesn't match MADHOUSE's notes (%d of %d). In MADHOUSE, press Read again on the game's page.",same,p.nck);tell(m);return 0;}
   if(!uni)eng_openlog(); eng_log("MADHOUSE's part is in the game (%d of %d points match)",same,p.nck); if(!uni){keep_pipe(); pad_find();} if(menus||plat_mtime("files/display.txt")>=0){eng_log("picture and frame rate: starting");gfx_start(base_,&p);eng_log("picture and frame rate: listening");}
-  if(uni||plat_mtime("scripts-on")<0)return 0;                 /* nothing here needs the script engine */
+  if(uni||plat_mtime("scripts-on")<0){ld_step(100,"");return 0;} ld_step(20,"Waiting for the game's own objects");                 /* nothing here needs the script engine */
   int r=eng_boot(base_,&p);if(r){snprintf(m,sizeof m,"Script mods and Unreal graphics settings didn't start: %s (step %d).",*eng_why?eng_why:"no reason given",-r);tell(m);}
   return 0;
 }

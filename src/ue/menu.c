@@ -30,11 +30,11 @@ static void load(void) {
   for (int i = 0; i < nt; i++) { if (T[i].sl >= T[i].n_) T[i].sl = T[i].n_ - 1; if (T[i].sl < 0) T[i].sl = 0; int q = T[i].sl; while (q < T[i].n_ && !pick(&R[T[i].at + q])) q++; if (q >= T[i].n_) for (q = T[i].n_ - 1; q > 0 && !pick(&R[T[i].at + q]); q--) {} T[i].sl = q < 0 ? 0 : q; }
 }
 /* the buttons that open it: the player's choice, in display.txt with the rest */
-static uint32_t want = B_L3 | B_R3; static int wtouch, off;
+static int noload; static uint32_t want = B_L3 | B_R3; static int wtouch, off;
 static void chord(void) {
   static const struct { const char *n; uint32_t b; } K[] = { { "Up", B_UP }, { "Down", B_DOWN }, { "Left", B_LEFT }, { "Right", B_RIGHT }, { "Cross", B_CROSS }, { "Circle", B_CIRCLE }, { "Square", B_SQUARE }, { "Triangle", B_TRIANGLE }, { "L1", B_L1 }, { "R1", B_R1 }, { "L2", B_L2 }, { "R2", B_R2 }, { "L3", B_L3 }, { "R3", B_R3 }, { "Options", B_OPTIONS } };
-  char *t = plat_get("files/display.txt", 0), *p = t; uint32_t w = 0; int to = 0, no = 0; for (char *l; (l = cut(&p, '\n'));) { l[strcspn(l, "\r")] = 0; if (!strncmp(l, "menuoff 1", 9)) no = 1; if (strncmp(l, "menukey ", 8)) continue; char *q = l + 8; for (char *k; (k = cut(&q, '+'));) { if (!strcmp(k, "Touch")) to = 1; for (size_t i = 0; i < sizeof K / sizeof *K; i++) if (!strcmp(K[i].n, k)) w |= K[i].b; } }
-  free(t); if (!w) { w = B_L3 | B_R3; to = 0; } want = w; wtouch = to; off = no; }
+  char *t = plat_get("files/display.txt", 0), *p = t; uint32_t w = 0; int to = 0, no = 0, nl = 0; for (char *l; (l = cut(&p, '\n'));) { l[strcspn(l, "\r")] = 0; if (!strncmp(l, "menuoff 1", 9)) no = 1; if (strncmp(l, "menukey ", 8)) continue; char *q = l + 8; for (char *k; (k = cut(&q, '+'));) { if (!strcmp(k, "Touch")) to = 1; for (size_t i = 0; i < sizeof K / sizeof *K; i++) if (!strcmp(K[i].n, k)) w |= K[i].b; } }
+  free(t); if (!w) { w = B_L3 | B_R3; to = 0; } want = w; wtouch = to; off = no; noload = nl || plat_mtime("files/nobar") >= 0; }
 #define INK 0xFFF4F7
 #define DIM 0xD9AEBB
 #define PUR 0xFF3474
@@ -51,13 +51,25 @@ static int draw(void) {
   if (rows < n) { int bh = rows * rh, k = bh * rows / n; box(x + pw - 6, y0 + hh + 4 + (bh - k) * top / (n - rows), 3, k, INK, 120); } text(&body, x + 22, y0 + ph - rh, pw - 44, W < 760 ? "L1/R1: pages   Circle: close" : "L1 / R1: pages    D-pad: move and change    Circle: back to the game", DIM, 255);
   memcpy(pg, B, (size_t)W * H * 4); gfx_show(1); return 0;
 }
+/* While the mods come in, a small bar at the top right says how far they are. It goes away by itself */
+static int loading; 
+static void bar(int at, const char *what) {
+  int w, h; uint32_t *pg = gfx_page(&w, &h); if (!pg) return; if (!B || w != W || h != H) { free(B); B = malloc((size_t)w * h * 4); W = w; H = h; if (!B) return; } memset(B, 0, (size_t)W * H * 4);
+  int pw = W < 760 ? 260 : 380, x = W - pw - W / 40, y = H / 24, ph = body.h * 2 + 34; char t[80]; snprintf(t, sizeof t, "%s", at >= 100 ? *what ? what : "Your mods are in" : "Loading your mods");
+  box(x, y, pw, ph, 0x2B0A14, 226); box(x, y, 5, ph, PUR, 255); text(&body, x + 20, y + 8, pw - 90, t, INK, 255); if (at < 100) { char p[8]; snprintf(p, sizeof p, "%d%%", at); text(&body, x + pw - 16 - width(&body, p), y + 8, 60, p, INK, 255); } text(&body, x + 20, y + 10 + body.h, pw - 36, at < 100 ? what : "MADHOUSE", DIM, 255);
+  box(x + 20, y + ph - 14, pw - 36, 5, 0x5A2038, 255); box(x + 20, y + ph - 14, (pw - 36) * (at > 100 ? 100 : at) / 100, 5, PUR, 255); memcpy(pg, B, (size_t)W * H * 4); gfx_show(1); }
+/* 1: still at it */
+static int load_bar(double t) { static double t0, done, next; static int shown, last = -1, cur; if (loading < 0) return 0; if (!t0) { t0 = t; loading = 1; } int at = ld_at; if (noload || menu_open || t - t0 > 90 || (at < 0 && t - t0 > 6)) { if (shown) gfx_show(0); loading = -1; return 0; }
+  if (at >= 100 && !done) done = t; if (done && t - done > (at > 100 ? 7 : 3.5)) { if (shown) gfx_show(0); loading = -1; return 0; } if (at < 0) return 1; if (cur < at) cur += at - cur > 12 ? 4 : 1; if (cur > at) cur = at; if (cur != last || t > next) { last = cur; next = t + .5; bar(cur, ld_what); shown = 1; } return 1; }
 static void ask(const char *a, const char *b, const char *c) { char t[120]; int n = snprintf(t, sizeof t, "%s %s %s\n", a, b, *c ? c : "-"); plat_put("files/ask.txt", t, (size_t)n); }
 static mrow *late; static double lt;             /* leafing through a list tells the app only where it stops */
 static void tell(void) { if (late) ask("set", late->key, late->o[late->cur].v); late = 0; }
 static void change(int d) { if (sel >= T[tab].n_) return; mrow *r = &R[T[tab].at + sel]; if (r->kind == 'M' || r->kind == 'X') { r->cur = !r->cur; ask(r->kind == 'M' ? "mod" : "tech", r->key, r->cur ? "on" : "off"); } else if (r->kind == 'O') { if (late && late != r) tell(); r->cur = (r->cur + d + r->n) % r->n; late = r; lt = plat_now() + .35; } }
 static void move(int d) { tell(); for (int i = sel + d; i >= 0 && i < T[tab].n_; i += d) if (pick(&R[T[tab].at + i])) { sel = i; return; } if (d < 0) top = 0; }
 static void *run(void *u) {
-  (void)u; me = pthread_self(); running = 1; uint32_t was = 0; double held = 0, rep = 0, drawn = 0; long mt = -2, ct = -2; int arm = 1, waits = 0; for (;;) { usleep(menu_open ? 16000 : 60000); double t = plat_now(); { static double ck; if (t > ck) { ck = t + .5; long c = plat_mtime("files/display.txt"); if (c != ct) { ct = c; chord(); arm = 0; if (off && menu_open) { tell(); menu_open = 0; gfx_show(0); } } } } if (off) { usleep(300000); continue; }
+  (void)u; me = pthread_self(); running = 1; uint32_t was = 0; double held = 0, rep = 0, drawn = 0; long mt = -2, ct = -2; int arm = 1, waits = 0; for (;;) { usleep(menu_open ? 16000 : loading > 0 ? 33000 : 60000); double t = plat_now(); { static double ck; if (t > ck) { ck = t + .5; long c = plat_mtime("files/display.txt"); if (c != ct) { ct = c; chord(); arm = 0; if (off && menu_open) { tell(); menu_open = 0; gfx_show(0); } } } } if (loading >= 0) load_bar(t); if (off) { if (loading < 0) usleep(300000); continue; }
+    /* a menu nobody can see must never keep the controller */
+    { static double op; static unsigned p0; if (!menu_open) op = 0; else if (!op) { op = t; p0 = gfx_passes(); } else if (t - op > 1.6 && gfx_passes() == p0) { op = 0; menu_open = 0; gfx_show(0); eng_log("menu: it can't be seen (%s), so the game has its controller back", gfx_why()); plat_notify("MADHOUSE's menu can't be drawn this time. Close the game and start it again. Until then, change settings in MADHOUSE itself."); continue; } }
     eng_pad p; if (plat_pad(&p)) { usleep(400000); continue; } uint32_t b = p.buttons, hit = b & ~was; was = b; int both = (b & want) == want && (!wtouch || p.touch || b & B_PAD); if (!both) { held = 0; arm = 1; } else if (!held) held = t;
     if (both && arm && t - held > .45) { arm = 0; if (menu_open) { tell(); menu_open = 0; gfx_show(0); continue; } if (plat_mtime("files/menu.txt") < 0) continue; load(); if (!nt) continue; menu_open = 1; mt = plat_mtime("files/menu.txt"); drawn = 0; waits = 0; }
     if (!menu_open) continue; if (held) continue;    /* the buttons that opened it aren't a choice yet */

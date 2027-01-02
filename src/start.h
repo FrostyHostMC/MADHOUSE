@@ -4,6 +4,7 @@
  * command port, to start the ELF the way its toolbox does by hand. That works the same on every version. */
 #pragma once
 #define UEF HOME "/madhouse-ue.elf"
+#define EARLYOFF HOME "/index/early-off"
 #define NX_PORT 9030
 #define NX_SET_PLUGIN 5
 /* 1: started. 0: nexHEN said no (why). -1: nexHEN isn't there. */
@@ -18,6 +19,10 @@ static int nx_start(int pid, char *why, size_t wn) {
   shutdown(s, SHUT_WR); char r[512]; size_t got = 0; while (got < sizeof r - 1) { ssize_t k = recv(s, r + got, sizeof r - 1 - got, 0); if (k < 0 && errno == EINTR) continue; if (k <= 0) break; got += k; } close(s); r[got] = 0;
   if (got < 4) { snprintf(why, wn, "nexHEN didn't answer"); return 0; } memcpy(&v, r, 4); if (!v) return 1; snprintf(why, wn, "%.150s", got > 4 ? r + 4 : "nexHEN refused"); return 0;
 }
+/* nexHEN's version as 200 for 2.00, 0 when it can't be told. Its background program writes it down each time it starts */
+static int nx_ver(void) { static int was; static time_t mt; struct stat s; const char *f = NXH "/logs/daemon.txt"; if (stat(f, &s)) return was; if (s.st_mtime == mt) return was; static time_t at; if (was && time(0) - at < 20) return was; at = time(0); mt = s.st_mtime; char *t = slurp(f, 8 << 20, 0); for (const char *q = t; q && (q = strstr(q, "[Daemon] v")); q += 10) { int a, b; if (sscanf(q + 10, "%d.%d", &a, &b) == 2 && strstr(q, "starting")) was = a * 100 + b; } free(t); return was; }
+static int nx_up(void) { struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(NX_PORT); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) return 0; int r = !connect(s, (void *)&a, sizeof a); close(s); return r; }
+static int nx_here(void) { return isdir(NXH) || nx_up(); }
 #ifdef MOCK
 static int proc_tid(int pid, char *tid) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; int r = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { int p; char d[16]; if (sscanf(l, "%d %15s", &p, d) == 2 && p == pid) { strcpy(tid, d); r = 1; } } free(t); return r; }
 static int proc_all(int *o, int max) { char *t = slurp(ROOTFS "/procs", 4096, 0), *sv; int n = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l && n < max; l = strtok_r(0, "\n", &sv)) if (atoi(l) > 0) o[n++] = atoi(l); free(t); return n; }
@@ -73,7 +78,7 @@ static void lock_game(const char *tid, const char *why) {
 static int try_pid; static char try_tid[16];
 static void lock_check(void) {                    /* at start: did the last try end with the console going down? */
   char *t = slurp(TRYF, 120, 0); int p = 0; long long b = 0, now = boot_time(); char tid[16] = "";
-  if (t && sscanf(t, "%d %lld %15s", &p, &b, tid) == 3 && okid(tid)) { if (now && b && llabs(now - b) > 60) { lock_game(tid, "The PS5 turned off while MADHOUSE was running inside this game"); unlink(TRYF); } else { try_pid = p; strcpy(try_tid, tid); } } free(t);
+  if (t && sscanf(t, "%d %lld %15s", &p, &b, tid) == 3 && okid(tid)) { if (now && b && llabs(now - b) > 60) { lock_game(tid, "The PS5 turned off while MADHOUSE was running inside this game"); if (strstr(t, " early")) spit(EARLYOFF, "1", 1); unlink(TRYF); } else { try_pid = p; strcpy(try_tid, tid); } } free(t);
   if (!isfile(UEDIR "/guard")) {                  /* the version before the lock could take the console down */
     if (isfile(UEDIR "/started") || isfile(HOME "/madhouse-ue.elf")) { DIR *d = opendir(UEDIR); struct dirent *e; while (d && (e = readdir(d))) { char f[P]; snprintf(f, sizeof f, UEDIR "/%s/profile.txt", e->d_name); if (okid(e->d_name) && isfile(f)) lock_game(e->d_name, "The last version of MADHOUSE could turn the PS5 off"); } if (d) closedir(d); }
     mkdirs(UEDIR); chmod(UEDIR, 0777); hard(UEDIR "/guard", "1", 0); }
@@ -107,6 +112,7 @@ static void part_link(int s) {
     ssize_t k = recv(s, b + n, cap - n, 0); if (!k) break; if (k < 0) { if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) break; k = 0; if (!pid && ++quiet > 20) break; } n += k; size_t at = 0; int bad = 0;
     while (!bad && n - at >= 12) { uint32_t h[3]; memcpy(h, b + at, 12); if (h[1] > 1000 || h[2] > 8 << 20) { bad = 1; break; } if (n - at - 12 < (size_t)h[1] + h[2]) break; char nm[1001]; memcpy(nm, b + at + 12, h[1]); nm[h[1]] = 0; const char *d = b + at + 12 + h[1]; size_t dn = h[2]; at += 12 + h[1] + h[2];
       if (h[0] == 'H' && !pid) { char t[40]; snprintf(t, sizeof t, "%.*s", (int)(dn < 39 ? dn : 39), d); int who = 0, again = 0; sscanf(t, "%d %d", &who, &again); snprintf(tid, sizeof tid, "%s", try_tid);
+        for (int w8 = 0; w8 < 25 && (!try_pid || !alive(try_pid)); w8++) usleep(100000); snprintf(tid, sizeof tid, "%s", try_tid);   /* it can be faster than my own look at what runs */
         if (!try_pid || !okid(tid) || !alive(try_pid) || !wants(tid)) { part_frame(s, 'N', "", "", 0); bad = 1; break; } pid = try_pid; if (who != pid) step("it calls itself %d", who);
         snprintf(root, sizeof root, UEDIR "/%s", tid); snprintf(p, sizeof p, "%s/log.txt", root); if (!again) { char o1[P]; snprintf(o1, sizeof o1, "%s/log-before.txt", root); struct stat ls; if (!stat(p, &ls) && ls.st_size) rename(p, o1); } lg = fopen(p, "a"); snprintf(t, sizeof t, "%d %lld\n", pid, boot_time()); hard(UEDIR "/started", t, 0); step(again ? "it called in again" : "it called in");
         if (part_sync(s, &l, root) || part_frame(s, 'G', "", "", 0)) bad = 1; step("it has its files (%d)", l.n); next = time(0) + 1; }
@@ -129,29 +135,41 @@ static int any_wants(void) { DIR *d = opendir(UEDIR); struct dirent *e; int r = 
  * sooner now. The game closed while starting: back to the careful pace */
 static int join_wait(const char *tid) { char p[P]; snprintf(p, sizeof p, HOME "/index/%s.join", tid); char *t = slurp(p, 12, 0); int v = t ? atoi(t) : 600; free(t); return v < 0 || v > 4000 ? 600 : v; }
 static void join_set(const char *tid, int v) { char p[P], t[12]; snprintf(p, sizeof p, HOME "/index/%s.join", tid); spit(p, t, (size_t)snprintf(t, sizeof t, "%d", v)); }
-static void start_in(int pid, const char *tid) {
-  char why[200] = "", m[400]; int r = 0; 
+/* From 2.00 on nexHEN can hold a game at its very start until what belongs to it is inside. Then everything is there before the first picture.
+ * That needs one line in its list of plugins, which also makes MADHOUSE show up there. Only for games that were studied already */
+#define EARLYLINE "/data/madhouse/madhouse-ue.elf?autoload"
+static int plug_rule(const char *ini, const char *id, const char *plug, const char *bare, int on);
+static int early_has(const char *tid) { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/early", tid); return isfile(p); }
+static void early_sync(void) {
+  int ok = nx_ver() >= 200 && !isfile(EARLYOFF) && isfile(ROOTFS "/data/madhouse/madhouse-ue.elf"); DIR *d = opendir(UEDIR); struct dirent *e;
+  while (d && (e = readdir(d))) { char p[P]; if (!okid(e->d_name)) continue; snprintf(p, sizeof p, UEDIR "/%s/profile.txt", e->d_name); int want = ok && wants(e->d_name) && isfile(p), have = early_has(e->d_name); if (wants(e->d_name)) { snprintf(p, sizeof p, UEDIR "/%s/files/nobar", e->d_name); int nb = muted("bar"); if (nb != isfile(p)) { if (!nb) unlink(p); else if (!mkparent(p)) { spit(p, "1", 1); chmod(p, 0666); } } } if (want == have) continue;
+    if (plug_rule(NXH "/plugins.ini", e->d_name, EARLYLINE, "madhouse-ue.elf", want)) continue; snprintf(p, sizeof p, UEDIR "/%s/early", e->d_name); if (want) spit(p, "1", 1); else unlink(p); } if (d) closedir(d); }
+static void start_in(int pid, const char *tid, int open_) {
+  char why[200] = "", m[400]; int r = 0, early = !open_ && early_has(tid) && nx_up();
+  if (early) { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s early\n", pid, boot_time(), tid); hard(TRYF, m2, 0); unlink(UEDIR "/start.log"); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; step("%s is running as %d, nexHEN %d brings MADHOUSE in", tid, pid, nx_ver());
+    for (int i = 0; i < 120 && alive(pid); i++) { if (signed_in(pid)) { step("joined before the game began"); start_note(tid, 0); return; } usleep(100000); } if (!alive(pid)) { start_note(tid, "The game closed while its mods were starting."); sess("bad", "The game closed while its mods were starting."); return; } step("it didn't come in by itself, so I ask"); }
 #ifndef MOCK
-  usleep((useconds_t)join_wait(tid) * 1000);        /* let the program settle, but be there before it sets up its picture */
+  if (!early) usleep((useconds_t)join_wait(tid) * 1000);        /* let the program settle, but be there before it sets up its picture */
 #endif
   for (int i = 0; i < 400 && alive(pid) && !proc_ready(pid); i++) usleep(50000);
   if (signed_in(pid) || !alive(pid) || !proc_ready(pid)) return;
-  live_look(pid, tid); if (!alive(pid)) return;     /* the part inside needs the notes about the game's program */
-  { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s\n", pid, boot_time(), tid); hard(TRYF, m2, 0); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; unlink(UEDIR "/started"); unlink(UEDIR "/start.log"); step("%s is running as %d, asking nexHEN", tid, pid); }
-  start_note(tid, 0); for (int i = 0; i < 6 && alive(pid); i++) { r = nx_start(pid, why, sizeof why); step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; sleep(2); }
-  if (!alive(pid)) return; if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) return; if (!alive(pid)) { join_set(tid, 2500); start_note(tid, "The game closed while its mods were starting."); sess("bad", "The game closed while its mods were starting. Next time MADHOUSE waits longer before it joins."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }
-  if (r < 0) snprintf(m, sizeof m, "nexHEN isn't running, so script mods and picture settings didn't start. Load nexHEN, then start the game again."); else if (!r) snprintf(m, sizeof m, "nexHEN couldn't start script mods and picture settings in this game: %s.", why); else snprintf(m, sizeof m, "nexHEN put MADHOUSE in the game, but it never answered.");
+  live_look(pid, tid); if (!alive(pid) || signed_in(pid)) return;     /* the part inside needs the notes about the game's program */
+  { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s\n", pid, boot_time(), tid); hard(TRYF, m2, 0); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; unlink(UEDIR "/started"); if (!early) unlink(UEDIR "/start.log"); step("%s is running as %d, asking nexHEN", tid, pid); }
+  start_note(tid, 0); { int no = 0, told = 0; time_t t0 = time(0); while (alive(pid) && time(0) - t0 < 300) { if (signed_in(pid)) return; r = nx_start(pid, why, sizeof why); if (r > 0 || no < 4 || !(no % 20)) step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; no++; if (!r && no >= 5) break;
+      if (r < 0 && !told && time(0) - t0 >= 8) { told = 1; snprintf(m, sizeof m, nx_here() ? "nexHEN doesn't answer yet. Your scripts and picture settings join as soon as it does." : "Scripts and picture settings need nexHEN, and it isn't on this console."); start_note(tid, m); sess("bad", "%s", m); note("%s", m); if (!nx_here()) return; } usleep(r < 0 ? 700000 : 2000000); } if (told && r > 0) sess("say", "nexHEN answered after %d seconds", (int)(time(0) - t0)); }
+  if (!alive(pid)) { if (r <= 0) { snprintf(m, sizeof m, "The game closed before nexHEN let its mods in%s%s.", *why ? ": " : "", why); start_note(tid, m); sess("bad", "%s", m); } return; } if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) return; if (!alive(pid)) { join_set(tid, 2500); start_note(tid, "The game closed while its mods were starting."); sess("bad", "The game closed while its mods were starting. Next time MADHOUSE waits longer before it joins."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }
+  if (r < 0) snprintf(m, sizeof m, "nexHEN never answered, so scripts and picture settings didn't start. Load nexHEN again from your payload menu."); else if (!r) snprintf(m, sizeof m, "nexHEN couldn't start script mods and picture settings in this game: %s.%s", why, nx_ver() && nx_ver() < 200 ? " nexHEN 2.00 or newer fixes this on many consoles" : ""); else snprintf(m, sizeof m, "nexHEN put MADHOUSE in the game, but it never answered.");
   start_note(tid, m); sess("bad", "%s", m); note("%s", m);
 }
 static void *starter(void *u) {
   (void)u; static int seen[2048], now[2048]; int ns = 0; static struct { int pid, n; } wait_[64];
-  for (;;) { usleep(100000); if (try_pid && !alive(try_pid)) { try_pid = 0; unlink(TRYF); } if (!any_wants()) { ns = 0; continue; }
+  for (;;) { usleep(100000); if (try_pid && !alive(try_pid)) { try_pid = 0; unlink(TRYF); } { static int es; if (!(es++ % 20)) early_sync(); } if (!any_wants()) { ns = 0; continue; }
     int n = proc_all(now, 2048), k = 0; for (int i = 0; i < n; i++) { int p = now[i], old = 0; for (int j = 0; j < ns && !old; j++) old = seen[j] == p; if (old) { now[k++] = p; continue; }
-      char tid[16] = ""; if (!proc_tid(p, tid)) { int w = p & 63; if (wait_[w].pid != p) { wait_[w].pid = p; wait_[w].n = 0; } if (++wait_[w].n > 60) now[k++] = p; continue; }   /* a new program gets its title a moment after it starts */
+      char tid[16] = ""; static unsigned rnd; if (!i) rnd++; { int w = p & 63; if (wait_[w].pid == p && wait_[w].n > 60 && rnd % 20) continue; if (!proc_tid(p, tid)) { if (wait_[w].pid != p) { wait_[w].pid = p; wait_[w].n = 0; } wait_[w].n++; continue; } }   /* a new program gets its title a moment after it starts */
       if (!wants(tid)) continue;             /* switched on later: look again */
       now[k++] = p; if (signed_in(p)) continue;
-      { char on[P]; struct stat os; long long b = proc_start(p); snprintf(on, sizeof on, UEDIR "/%s/on", tid); if (b && !stat(on, &os) && os.st_mtime > b + 10) { start_note(tid, "The game was already open. Close it and start it again, and this starts with it."); continue; } }   /* never step into a game that's already being played */
-      start_in(p, tid); }
+      { char on[P]; struct stat os; long long b = proc_start(p); snprintf(on, sizeof on, UEDIR "/%s/on", tid); if (b && !stat(on, &os) && os.st_mtime > b + 10) { sess("say", "Joining a game that's already open"); start_in(p, tid, 1); continue; } }
+      start_in(p, tid, 0); }
     memcpy(seen, now, k * sizeof *now); ns = k; }
   return 0;
 }

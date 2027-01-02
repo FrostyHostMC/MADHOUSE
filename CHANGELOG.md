@@ -9,6 +9,37 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.49 beta (January 2, 2027)
+
+- New: CoD-x 5.00 and newer releases, by itself. `auto_update 0` in CoD-x's console turns that off here too.
+- New: Modern Warfare 2 Campaign Remastered.
+- Fixed: script mods for Black Ops III asked for the PC game's zone files, which they don't need.
+- Not yet tried on a real PS5.
+
+## 0.9.48 beta (January 2, 2027)
+
+- Fixed: mods were taken for another game because of files every mod can have. Project folders, short names and file types now decide, and Unreal mods only go to Unreal games.
+- New: apps and homebrew have their own list. What you set by hand is in `/data/madhouse/kinds.txt`.
+- New: Unreal mods are checked against the classes and files of your version of the game.
+- New: **Save a sample** for Unreal games, with the game open, holds the game's own copies of the assets your mods replace.
+- New: background music. `tools/lofi.py` makes it.
+- Not yet tried on a real PS5.
+
+## 0.9.47 beta (January 2, 2027)
+
+- New: with nexHEN 2.00 or newer, each game with scripts or picture settings gets one line in `/data/nexHEN/plugins.ini`, so nexHEN starts MADHOUSE's part while it holds the game. The line goes away when the mods are off. If the console goes down during such a start, MADHOUSE goes back to the old way. Older versions of nexHEN are left alone.
+- Fixed: "nexHEN isn't running" came after 12 seconds. MADHOUSE now asks for up to five minutes.
+- Fixed: when a game closed before nexHEN answered, nothing was written down. The log says so now.
+- Fixed: the pages said nexHEN wasn't there when only its settings files were missing.
+- Fixed: a menu that couldn't be drawn kept the controller until Circle was pressed.
+- Changed: scripts switched on while the game runs join it, instead of asking for a restart. File mods still need one.
+- Changed: after an update of MADHOUSE, the mods of all games are set up one right after the other. There was a 20 second pause between them.
+- New: loading bar in the game, with a switch.
+- New: the log names the mods that were on when a game closes within a minute.
+- New: interface sounds as MP4 and M4A files, for the PS5's browser. Your own sound files only play through the older ways.
+- Known: LEGO Batman's event system isn't found yet, so scripts and C++ mods don't run in that game.
+- Not yet tried on a real PS5.
+
 ## 0.9.46 beta (January 2, 2027)
 
 - New: MADHOUSE's own UE4SS for C++ mods in PS5 Unreal games (`src/ue/ue4ss.inc`). Mods are found by `dlls/main.dll` or `dlls/<name>.dll`. About 290 entries of UE4SS's C++ interface are there: objects, names, text, memory, properties with import and export, searching, Lua, keys and log output.

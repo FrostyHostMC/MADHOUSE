@@ -1,10 +1,13 @@
 {
- "version": "0.9.46",
- "sha256": "9c56cbef825ee87828e291083c5641280f58ec61bc227631b054410bdbc432d0",
- "size": 7211720,
+ "version": "0.9.49",
+ "sha256": "66d43245bed31197c844b986263b57160125baab4a726a8218e7282f4c97cd41",
+ "size": 8964840,
  "notes": [
-  "UE4SS built in: C++ mods for Unreal games",
-  "A mod that crashes is stopped, not the game",
-  "Lua scripts can list folders"
+  "CoD-x 5.00, kept up to date by itself, and Modern Warfare 2 Campaign Remastered",
+  "Mods no longer get mixed up between games",
+  "Games and homebrew are kept apart",
+  "Mods come in as the game starts, with nexHEN 2.00",
+  "Warns about Unreal mods made for another version of your game",
+  "New sounds for the PS5 and lo-fi background music"
  ]
 }
