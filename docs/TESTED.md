@@ -48,6 +48,9 @@ The mods' own files, as downloaded, added to MADHOUSE 0.9.35 on the test setup. 
 | Clive Barker's Hellraiser: Revival | Female Cultist Revealed | 🧪 | `.pak` `.ucas` `.utoc` |
 | Clive Barker's Hellraiser: Revival | Ketamine Menu 0.4.15 | 🧪 | One `.dll`. In a small stand-in game it starts, finds the engine and sets its hooks |
 | Clive Barker's Hellraiser: Revival | Fullscreen Cutscenes 16x9 0.2.2 | ⚠️ | `.addon64`. In a small stand-in game it gets ready and its drawing hook runs. The part for video cutscenes should work. The part for cutscenes the game draws itself probably won't, it looks for PC code |
+| LEGO Batman: Legacy of the Dark Knight | Clean HUD, Glide & Grapple Overhaul, More Traffic, No Radio Interruptions, Realistic Vehicle Handling | 🧪 | `.pak` `.ucas` `.utoc` |
+| LEGO Batman: Legacy of the Dark Knight | ArkhamCamera, Yonn's BetterCrimes | 🧪 | Lua scripts. BetterCrimes also wants LOTDK Expanded, a Windows program, so the police officers stay as they are |
+| LEGO Batman: Legacy of the Dark Knight | Heroes in Mayhem, Dimensions Pack | ❌ | Need LOTDK Expanded, which only exists for Windows |
 | 007 First Light | [Skip Intro](https://github.com/atampy25/fl-skip-intro) 1.2.0 | 🧪 | Built on the console from your own game. Checked on made-up files in the game's format, not on the real ones |
 | 007 First Light | Gore 1.0.4 | ❌ | Made for one exact PC version, and draws with PC graphics. It installs, but won't do anything |
 | Marvel's Spider-Man 2 | CheatsMenu 1.0.1 with ModSettings 1.0.6 | ❌ | Both look for the PC version's code, which is different on PS5 |

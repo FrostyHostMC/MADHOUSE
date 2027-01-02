@@ -486,6 +486,8 @@ static int l_loadf(lua_State*L){char r[1100],c[1110];relp(luaL_checkstring(L,1),
 static void ls_cb(void*u,const char*n,int d){lua_State*L=u;lua_newtable(L);lua_pushstring(L,n);lua_setfield(L,-2,"name");lua_pushboolean(L,d);lua_setfield(L,-2,"dir");lua_rawseti(L,-2,lua_rawlen(L,-2)+1);}
 static int l_list(lua_State*L){char r[1100];relp(luaL_checkstring(L,1),r,sizeof r);lua_newtable(L);plat_list(r,ls_cb,L);return 1;}
 static int l_log(lua_State*L){size_t n;const char*s=luaL_checklstring(L,1,&n);while(n&&(s[n-1]=='\n'||s[n-1]=='\r'))n--;eng_log("%.*s",(int)(n>4000?4000:n),s);return 0;}
+int pe_net(int,void*,uint64_t);uint32_t pe_net_said(uint32_t);
+static int l_net(lua_State*L){static uint32_t n;int on=lua_toboolean(L,1);int r=lua_isnoneornil(L,1)?0:pe_net(on,(void*)G.base,0x30000000);uint32_t a;while((a=pe_net_said(n))!=~0u){n++;eng_log("split screen: the game reached for something the second player doesn't have, at +%x",a);}lua_pushboolean(L,!r);return 1;}
 static int l_now(lua_State*L){lua_pushnumber(L,plat_now()-G.t0);return 1;}
 static int l_notify(lua_State*L){plat_notify(luaL_checkstring(L,1));return 0;}
 static int l_pad(lua_State*L){eng_pad p={0,0};if(plat_pad(&p))return 0;lua_pushinteger(L,p.buttons);lua_pushboolean(L,p.touch);return 2;}
@@ -507,7 +509,7 @@ static int start_lua(void){
   meta(L,MT,(luaL_Reg[]){{"__tostring",t_str},{0,0}},(luaL_Reg[]){{"ToString",t_str},{0,0}});
   meta(L,MR,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"Get",r_get},{"get",r_get},{"GetWeakPtr",r_get},{0,0}});luaL_getmetatable(L,MR);lua_getfield(L,-1,"m");lua_setglobal(L,"__Raw");lua_pop(L,1);
   lua_settop(L,0);
-  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"lifted",l_lifted},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{0,0}};
+  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"lifted",l_lifted},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{"net",l_net},{0,0}};
   lua_pushglobaltable(L);luaL_setfuncs(L,g,0);lua_pushinteger(L,0);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindFirstOf");lua_pushinteger(L,1);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindAllOf");lua_pop(L,1);
   luaL_newlib(L,h); lua_setglobal(L,"__mh");
   if(luaL_loadbufferx(L,eng_prelude,eng_prelude_len,"=madhouse","t")){eng_log("engine script: %s",lua_tostring(L,-1));return -1;}

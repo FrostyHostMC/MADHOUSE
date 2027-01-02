@@ -530,8 +530,9 @@ local function splitscreen()
   local how, who = (settext or ""):match("%f[%w]split (%a+) (%a+)"); if not how and not sp.on then return end
   local w = H.GetWorld(); if not alive(w) then return end; local gs = lib("GameplayStatics"); if not alive(gs) then return end
   local two = try(function() return gs:GetPlayerController(w, 1) end)
-  if not how then sp.on = nil; if alive(two) then try(function() gs:RemovePlayer(two, true) end) end; sp.made, sp.body, sp.given = 0, 0, nil; mh.log("split screen: off"); return end
+  if not how then sp.on = nil; if mh.net then mh.net(false); sp.net = nil end; if alive(two) then try(function() gs:RemovePlayer(two, true) end) end; sp.made, sp.body, sp.given = 0, 0, nil; mh.log("split screen: off"); return end
   local p1 = H.GetPlayer(); if not alive(p1) then return end; sp.on = how
+  if mh.net then if not sp.net then sp.net = true; if not mh.net(true) then mh.log("split screen: no safety net here") end else mh.net() end end
   if sp.how ~= how then sp.how = how; local m = H.GetGameMapsSettings(); if alive(m) then try(function() m.bUseSplitscreen = true end); try(function() m.TwoPlayerSplitscreenLayout = how == "side" and 1 or 0 end) end; try(function() gs:SetForceDisableSplitscreen(w, false) end)
     local v = H.GetGameViewportClient(); if alive(v) then try(function() v.MaxSplitscreenPlayers = 4 end) end end
   if not alive(two) then

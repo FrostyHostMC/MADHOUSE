@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.38_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.39_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,13 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.38
+## What's new in 0.9.39
+
+- **Unreal mods for installed games**: the console only lets an installed game see swapped files, not new ones, so a mod's `.pak` `.ucas` `.utoc` was never found. MADHOUSE now builds the mod into containers the game already has. Your real files stay as they are. Not yet tried on a real PS5.
+- **Split screen**: some games crashed on things only player 1 has. A safety net now catches that while split screen is on.
+- **ReShade**: Selective Color and Letterbox are new. HDR tools are left out, as the console does that part, and the rest of the preset runs.
+
+## What was new in 0.9.38
 
 - **Installed games** (packages) can only be read while they're open. MADHOUSE now studies their program by itself when you start them, so picture settings, script mods and Windows plugins get what they need. Tested on a stand-in, not yet on a real PS5.
 - **Picture choices** can be made while such a game is closed. They join at the next start.
@@ -268,6 +274,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **Tkachov** for Overstrike, which showed how Spider-Man 2 mods are built
 - **ThirteenAG** for [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader), which MADHOUSE adds to Windows games
 - **elripalda**, **OZORDI** and **ReXGlue** for the open source of the GTA IV port, which showed how to reach the game's script functions
+- **prod80** (Bas Veth) for the [Selective Color](https://github.com/prod80/prod80-ReShade-Repository) effect
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **bt-rs** for [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding), which documents what the PS5 version of Skyrim accepts
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes

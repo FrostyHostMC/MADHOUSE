@@ -252,6 +252,7 @@ static void tree_close(const game *g, int mounted) {
 static void arcs_index(gmap *m, const char *root, const char *id); static int ins_toc(gmap *m);
 /* The libraries a game brings along (fakelib) can only be read while it's open, and are needed when the other file loader joins them.
  * 1: copies were made now that weren't there. A library from our own layer isn't the game's, and one of another size isn't either */
+static void io_keep(gmap *m, const char *id, const char *root, const char *src);
 static int lib_keep(const gmap *m, const char *id, const char *root, const char *layer) {
   int made = 0; for (int i = 0; i < m->n; i++) { if (strncmp(m->e[i].low, "fakelib/", 8)) continue; char a[P], b[P]; struct stat s; snprintf(b, sizeof b, HOME "/index/%s.lib/%.500s", id, m->e[i].path + 8); if (isfile(b)) continue;
     if (*layer) { snprintf(a, sizeof a, "%s/%.500s", layer, m->e[i].path); if (isfile(a)) continue; } snprintf(a, sizeof a, "%s/%.500s", root, m->e[i].path); if (stat(a, &s) || (long long)s.st_size != (long long)m->e[i].size || mkparent(b)) continue; if (copyfile(a, b)) unlink(b); else made = 1; }
@@ -261,7 +262,7 @@ static int learn(game *g) {
   char root[P]; int mounted = tree_open(g, root);
   int rc = -1;
   if (root[0]) { char app[P]; find_app(g, app); int win = 0; if (app[0]) { side_learn(g->id, app); win_learn(g->id); if ((win = win_get(g->id, root))) strcpy(app, root); else { strcpy(root, app); side_view(g->id, root); } } else if (!(win = win_get(g->id, app))) strcpy(app, root);
-    ixc c = { map_new(), g->name, 0 }; wix wx = { ix_file, &c, app }; win_jr[0] = 0; walk(app, "", 0, win ? win_ix : ix_file, win ? (void *)&wx : &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); if (win) strcpy(c.m->engine, "Windows"); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); gl_learn(c.m, root, g->id); { int k = ins_toc(c.m); char a[P], q[P]; snprintf(q, sizeof q, HOME "/index/%s.toc", g->id); if (k >= 0) { snprintf(a, sizeof a, "%s/" WKEEP "/keep/%.500s", root, c.m->e[k].path); if (!isfile(a)) snprintf(a, sizeof a, "%s/%.500s", root, c.m->e[k].path); copyfile(a, q); } else unlink(q); snprintf(q, sizeof q, HOME "/index/%s.lib", g->id); rmtree(q); lib_keep(c.m, g->id, root, ""); } { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
+    ixc c = { map_new(), g->name, 0 }; wix wx = { ix_file, &c, app }; win_jr[0] = 0; walk(app, "", 0, win ? win_ix : ix_file, win ? (void *)&wx : &c); if (strcmp(app, root)) { sidep sd[32]; int ns = side_load(g->id, sd, 32, 0); for (int i = 0; i < ns; i++) { int h = 0; for (int k = 0; k < i; k++) h |= !strcmp(sd[k].name, sd[i].name) && side_here(&sd[k]); if (!h && side_here(&sd[i])) walk(root, sd[i].name, 0, ix_file, &c); } } if (c.m->n) { find_engine(c.m); if (win) strcpy(c.m->engine, "Windows"); arcs_index(c.m, root, g->id); rc = map_save(c.m, g->id); gl_learn(c.m, root, g->id); { int k = ins_toc(c.m); char a[P], q[P]; snprintf(q, sizeof q, HOME "/index/%s.toc", g->id); if (k >= 0) { snprintf(a, sizeof a, "%s/" WKEEP "/keep/%.500s", root, c.m->e[k].path); if (!isfile(a)) snprintf(a, sizeof a, "%s/%.500s", root, c.m->e[k].path); copyfile(a, q); } else unlink(q); snprintf(q, sizeof q, HOME "/index/%s.lib", g->id); rmtree(q); lib_keep(c.m, g->id, root, ""); if (!win) io_keep(c.m, g->id, root, g->src); } { char a[P], b[P]; snprintf(a, sizeof a, "%s/ampr_emu.index", root); snprintf(b, sizeof b, HOME "/index/%s.ampr", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); snprintf(a, sizeof a, "%s/package.manifest", root); snprintf(b, sizeof b, HOME "/index/%s.pman", g->id); if (isfile(a)) copyfile(a, b); else unlink(b); } idx_head(g); putgame(g); } map_free(c.m); }
   tree_close(g, mounted); return rc;
 }
 
@@ -598,6 +599,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
   }
   free(twin);
   /* leftovers from the author (work files, checksums, notes) are not a missing part of the mod */
+  if (unreal && !win) for (int i = 0; i < p->n; i++) { item *it = &p->v[i]; if (!it->dst || it->scr || it->st == SKIP || !in(ext(it->src), ".txt|.md|.rtf|.pdf|.html|.url|.docx")) continue; char l[P]; snprintf(l, sizeof l, "%s", it->dst); lower(l); if (map_exact(m, l) < 0) { it->st = SKIP; it->why = "An extra from the author, not used by the game"; } }
   { int in_ = 0, pk = 0; for (int i = 0; i < p->n; i++) if (p->v[i].dst && p->v[i].st != NO) { in_++; pk |= in(ext(p->v[i].src), ".pak|.utoc") != 0; }
     for (int i = 0; in_ && i < p->n; i++) { item *it = &p->v[i]; if (it->st != NO || it->dst || !it->why || strcmp(it->why, "The game has nothing that matches this file")) continue; char x[32]; snprintf(x, sizeof x, "%s", ext(it->src)); lower(x);
       if ((unreal && pk && !in(x, ".pak|.utoc|.ucas|.sig")) || in(x, ".txt|.md|.rtf|.doc|.docx|.pdf|.html|.url|.xaml|.psd|.xcf|.kra|.blend|.max|.fbx|.obj|.spp|.sbs|.uasset_source|.sha256|.sha1|.md5|.sfv|.bak|.log|.nfo|.diz")) { it->st = SKIP; it->why = "An extra from the author, not used by the game"; } } }
@@ -747,7 +749,7 @@ static int apr_fill(const char *id, gmap *m, const char *tree, const char *build
     snprintf(s, sizeof s, "%s/%.600s", tree, m->e[i].path); if (!tree[0] || !isfile(s)) snprintf(s, sizeof s, HOME "/index/%s.lib/%.600s", id, m->e[i].path + 8); if (!isfile(s) || mkparent(q) || copyfile(s, q)) { snprintf(q, sizeof q, "%s/fakelib", build); rmtree(q); return 2; } }
   if (mkparent(d)) return 2; return copyfile(e, d) ? 2 : 0;
 }
-static char apr_said[300], win_said[300], made_no[420], made_who[200];                          /* loaders a mod wants that couldn't be had */
+static char uc_said[300], apr_said[300], win_said[300], made_no[420], made_who[200];                          /* loaders a mod wants that couldn't be had */
 static slist lo_list;                                             /* files for a loader outside the game */
 /* Blueprint mods ("LogicMods"): a pak holding an actor of its own, /Game/Mods/<name of the pak>/ModActor. On a PC a loader puts it
  * into every level. Ours does the same: it only needs to know the names */
@@ -758,6 +760,8 @@ static void bp_mod(const game *g, item *it, const char *src, slist *scr, char *t
   ue_profile pr; char w[200] = "this game's files aren't readable right now"; if (prof_load(g->id, &pr) && tree[0]) scr_study(g->id, tree, build, w, sizeof w);
   if (!prof_load(g->id, &pr) && pr.unreal) it->why = "Blueprint mod. MADHOUSE puts it into every level"; else { char *q = why_buf(); snprintf(q, 220, "Blueprint mod, but it can't start: %s", w); it->why = q; }
 }
+#include "ucmerge.h"
+static void io_keep(gmap *m, const char *id, const char *root, const char *src) { char d[P]; snprintf(d, sizeof d, HOME "/index/%s.io", id); rmtree(d); if (!strcmp(src, "pkg") && !strcmp(m->engine, "Unreal")) uc_keep(m, id, root); }
 static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, slist *scr, sb *cv) {
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
   { char r[P]; snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); if (isdir(r)) { snprintf(why, wn, "Close %s first, then try again", g->name); free(ms); return -1; } }
@@ -810,7 +814,7 @@ made_no[0] = 0;
 #ifdef MH_GLACIER
   if (!bad && gl_finish(&GLB, m, g->id, tree, build, aw_, sizeof aw_)) bad = 3;
 #endif
-  free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; apr_said[0] = 0; if (!bad && !win && apr_flag(g->id) >= 0 && (inn || apr_flag(g->id) > 0)) { int ar = apr_fill(g->id, m, tree, build); if (ar) snprintf(apr_said, sizeof apr_said, "%s", ar == 1 ? "But this game also needs a file loader (libSceAmpr.sprx), and MADHOUSE couldn't download it. Check the internet connection, then switch the mod off and on." : "But one step is missing: open the game once and close it again. MADHOUSE does the rest by itself."); } int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
+  free(plug.s); if (!bad && nw.n) bl_lists(&B, &nw); free(nw.s); if (!bad && bl_archives(&B, aw_, sizeof aw_)) bad = 2; apr_said[0] = 0; if (!bad && !win && apr_flag(g->id) >= 0 && (inn || apr_flag(g->id) > 0)) { int ar = apr_fill(g->id, m, tree, build); if (ar) snprintf(apr_said, sizeof apr_said, "%s", ar == 1 ? "But this game also needs a file loader (libSceAmpr.sprx), and MADHOUSE couldn't download it. Check the internet connection, then switch the mod off and on." : "But one step is missing: open the game once and close it again. MADHOUSE does the rest by itself."); } uc_said[0] = 0; if (!bad && !win && uc_fit(g, m, build, uc_said, sizeof uc_said)) bad = 1; if (!bad && !win) uc_lost(g, m, build, uc_said, sizeof uc_said); if (!bad && !win && !strcmp(g->src, "pkg")) { int o_, l_, s_; if (!reach(g->id, &o_, &l_, &s_) || o_ < 0) { char pf[P]; snprintf(pf, sizeof pf, "%s/" PROBE, build); spit(pf, "MADHOUSE looks here to see whether this console shows a game new files.\n", 72); } } int lists = !bad && (pm_update(g->id, tree, build) || ax_update(g->id, tree, build)); bl_end(&B); map_done(m); free(ms);
   if (lists) { rmtree(build); snprintf(why, wn, "This game's file lists couldn't be updated, so I left the game as it was"); return -1; }
 #ifdef MH_PS4
   if (!bad && afr_on(g->id)) { rmtree(build); snprintf(why, wn, "%s", afr_err); return -1; }

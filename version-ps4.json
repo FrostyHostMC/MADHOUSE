@@ -1,10 +1,10 @@
 {
- "version": "0.9.38",
- "sha256": "00cb09691b06d95f8b3bb35576e61186c098988b62545b722f6ec2e9239d2159",
- "size": 6687008,
+ "version": "0.9.39",
+ "sha256": "c1cec26016bbba2848429cc14636b0c9c960e415d21a29d6e89a957e512f643e",
+ "size": 6736160,
  "notes": [
-  "Installed games are studied by themselves when they start, so picture settings, script mods and Windows plugins can reach them",
-  "The file loader keeps the libraries a game brings along",
-  "Picture choices can be made while an installed game is closed"
+  "Unreal mods for installed games go into the game's own containers, because the console doesn't show them new files. Start the game once first",
+  "Split screen: a safety net for games that crash on things only player 1 has",
+  "ReShade: Selective Color and Letterbox"
  ]
 }

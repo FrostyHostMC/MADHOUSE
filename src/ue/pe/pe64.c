@@ -239,6 +239,30 @@ static int signals(void) {
   static const int S[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE }; struct sigaction a; memset(&a, 0, sizeof a); a.sa_sigaction = on_sig; a.sa_flags = SA_SIGINFO | SA_NODEFER | SA_RESTART; sigemptyset(&a.sa_mask); for (int i = 0; i < 4; i++) if (sigaction(S[i], &a, &old_[S[i]])) return -1;
   for (int i = 0; i < 16; i++) { pin.reg[i] = 0x5A17000000000000ull + i * 0x1111; pin.xmm[i].lo = 0x5A18000000000000ull + i * 0x1111; pin.xmm[i].hi = ~pin.xmm[i].lo; } pe_x_probe(&pin, 0, &psp); return SL.ok ? 0 : -1;
 }
+/* ---- a net under the game ----
+ * With a second player some games reach for things only the first one has, and go down on the empty pointer. While split screen is
+ * on, such a read or write goes to a blank page instead, and a call to nowhere returns nothing. Anything else is a crash as always */
+static u8 *net_pg; static u64 net_g, net_z; static volatile int net_up; static volatile u32 net_n; static u32 net_at[24]; static volatile u32 net_k; static struct sigaction net_was[2];
+static int net_base(const u8 *p, const pe_regs *r, u64 *v) {       /* the register an instruction's address starts from */
+  int rex = 0, b3 = 0, x3 = 0, op = 0, vex = 0; for (int i = 0; i < 6 && (*p == 0x66 || *p == 0xF2 || *p == 0xF3 || *p == 0xF0); i++) p++; if (*p == 0x64 || *p == 0x65 || *p == 0x67) return -1; if ((*p & 0xF0) == 0x40) { rex = *p++; b3 = (rex & 1) << 3; x3 = (rex & 2) << 2; }
+  if (!rex && *p == 0xC5) { p += 2; vex = 1; } else if (!rex && *p == 0xC4) { b3 = p[1] & 0x20 ? 0 : 8; x3 = p[1] & 0x40 ? 0 : 8; p += 3; vex = 1; } else if (!rex && *p == 0x62) { b3 = p[1] & 0x20 ? 0 : 8; x3 = p[1] & 0x40 ? 0 : 8; p += 4; vex = 1; }
+  op = *p++; if (!vex && op == 0x0F) { op = *p++; if (op == 0x38 || op == 0x3A) p++; } else if (!vex && ((op & 0xF0) == 0x50 || (op & 0xF0) == 0x70 || (op >= 0xA0 && op < 0xC0) || (op & 0xC4) == 0x04 || op == 0xE8 || op == 0xE9 || op == 0xEB)) { if (op == 0xA4 || op == 0xA5) { *v = r->reg[6] < 0x10000 ? r->reg[6] : r->reg[7]; return r->reg[6] < 0x10000 ? 6 : 7; } if (op == 0xAA || op == 0xAB) { *v = r->reg[7]; return 7; } return -1; }
+  int md = *p >> 6, rm = *p & 7; if (md == 3) return -1; if (rm == 4) { int s = p[1], bs = (s & 7) | b3, ix = (s >> 3 & 7) | x3; if ((s & 7) == 5 && !md) bs = -1; if (bs >= 0 && r->reg[bs] < 0x10000) { *v = r->reg[bs]; return bs; } if (ix != 4 && bs < 0) { *v = r->reg[ix]; return ix; } return -1; }
+  if (rm == 5 && !md) return -1; *v = r->reg[rm | b3]; return rm | b3;
+}
+static void net_sig(int sig, siginfo_t *si, void *uc) {
+  u8 *c = uc; if (net_up && net_n < 20000) { pe_regs r; take(c, &r); u64 fa = (u64)si->si_addr, ip = r.rip;
+    if (ip < 0x10000 && r.reg[4] > 0x10000) { u64 to = *(u64 *)r.reg[4]; if (to - net_g < net_z) { r.rip = to; r.reg[4] += 8; r.reg[0] = 0; net_n++; u32 a = (u32)(to - net_g), q = 0; while (q < net_k && net_at[q] != a) q++; if (q == net_k && net_k < 24) net_at[net_k++] = a; give(c, &r); return; } }
+    else if (ip - net_g < net_z && fa < 0x20000) { u8 b[24]; u64 v; if (!plat_code_read((void *)ip, b, sizeof b)) { int k = net_base(b, &r, &v); if (k >= 0 && k != 4 && v < 0x10000) { r.reg[k] = (u64)net_pg + 0x10000 + v; net_n++; u32 a = (u32)(ip - net_g); if (net_k < 24) { u32 q = 0; while (q < net_k && net_at[q] != a) q++; if (q == net_k) net_at[net_k++] = a; } give(c, &r); return; } } } }
+  struct sigaction *o = &net_was[sig == SIGBUS]; if (o->sa_flags & SA_SIGINFO && o->sa_sigaction) o->sa_sigaction(sig, si, uc); else if (o->sa_handler != SIG_DFL && o->sa_handler != SIG_IGN) o->sa_handler(sig); else sigaction(sig, o, 0);
+}
+int pe_net(int on, void *game, u64 n) {
+  static int set; if (!on) { net_up = 0; return 0; } if (!SL.ok) { static const int S[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE }; struct sigaction w[4]; for (int i = 0; i < 4; i++) sigaction(S[i], 0, &w[i]); int r = signals(); for (int i = 0; i < 4; i++) sigaction(S[i], &w[i], 0); if (r) return -1; }
+  if (!net_pg) { net_pg = mmap(0, 0x50000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); if (net_pg == MAP_FAILED) { net_pg = 0; return -1; } } net_g = (u64)game; net_z = n;
+  if (!set) { struct sigaction a; memset(&a, 0, sizeof a); a.sa_sigaction = net_sig; a.sa_flags = SA_SIGINFO | SA_NODEFER | SA_RESTART; sigemptyset(&a.sa_mask); if (sigaction(SIGSEGV, &a, &net_was[0]) || sigaction(SIGBUS, &a, &net_was[1])) return -1; set = 1; }
+  net_up = 1; return 0;
+}
+u32 pe_net_said(u32 i) { return i < net_k ? net_at[i] : ~0u; }
 /* ---- start ---- */
 static int map_in(size_t gn) {
   size_t n = 0; u8 *d = (u8 *)plat_get("game.map", &n); if (!d) pu_start((u8 *)pe_game_at, &d, &n); gm_head *h = (gm_head *)d; if (!d) { char *t = (char *)plat_get("profile.txt", 0); int ue = t && strstr(t, "unreal 1"); pe_log(!t ? "MADHOUSE hasn't read this game's program yet, so plugins can start, but not reach the game. Close the game and start it again" : ue ? "plugins can start, but not reach the game itself" : "this game has no map yet. Plugins can start, but they won't reach the game itself. Add the game's PC program in MADHOUSE to make one"); free(t); return -1; }

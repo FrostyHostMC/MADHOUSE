@@ -9,6 +9,15 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.39 beta (January 1, 2027)
+
+- New: `.utoc` `.ucas` mods for installed games (packages) go into the game's own containers. Needs one start of the game first, so MADHOUSE can copy what it needs. Checked piece by piece on a stand-in with 6 real mods, including one of 270 MB. Not yet tried on a real PS5.
+- Limits: containers that are locked, or where none is small enough to copy (1.5 GB), can't take mods this way. Mods that are only a `.pak` can't either. The same mods can work with the game in folder form. MADHOUSE says so when it happens.
+- New: MADHOUSE looks at what the console shows an installed game, and puts it in the report (`reach.txt`, `containers.txt`).
+- New: a safety net under split screen. Seen on a real PS5 in Mafia: The Old Country, where making the second player crashed the game. Not yet tried on a console.
+- Fixed: readme and license files of Unreal mods were laid over the game.
+- New ReShade effects: prod80 Selective Color v2, Letterbox. Lilium's HDR tools are skipped, and the other effects of the preset run.
+
 ## 0.9.38 beta (January 1, 2027)
 
 - Fixed: installed games (packages) never had their program studied, because they're closed and locked when a mod is switched on. The message was "MADHOUSE has no notes about this game yet". It now happens when the game starts: from its files, or from memory when the file is locked. What had to wait is finished when the game closes.
