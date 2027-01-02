@@ -1,9 +1,10 @@
 {
- "version": "0.9.37",
- "sha256": "2a77c4401f5237c1360b3efc9581d0f80df9e00877496e178a8b91e6c82b1352",
- "size": 6686976,
+ "version": "0.9.38",
+ "sha256": "00cb09691b06d95f8b3bb35576e61186c098988b62545b722f6ec2e9239d2159",
+ "size": 6687008,
  "notes": [
-  "Crash notes say where in the game it happened",
-  "Reports list what MADHOUSE laid over the game"
+  "Installed games are studied by themselves when they start, so picture settings, script mods and Windows plugins can reach them",
+  "The file loader keeps the libraries a game brings along",
+  "Picture choices can be made while an installed game is closed"
  ]
 }

@@ -128,6 +128,7 @@ static void start_in(int pid, const char *tid) {
 #endif
   for (int i = 0; i < 20 && alive(pid) && !proc_ready(pid); i++) sleep(1);
   if (signed_in(pid) || !alive(pid) || !proc_ready(pid)) return;
+  live_look(pid, tid); if (!alive(pid)) return;     /* the part inside needs the notes about the game's program */
   { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s\n", pid, boot_time(), tid); hard(TRYF, m2, 0); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; unlink(UEDIR "/started"); unlink(UEDIR "/start.log"); step("%s is running as %d, asking nexHEN", tid, pid); }
   start_note(tid, 0); for (int i = 0; i < 6 && alive(pid); i++) { r = nx_start(pid, why, sizeof why); step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; sleep(2); }
   if (!alive(pid)) return; if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) return; if (!alive(pid)) { start_note(tid, "The game closed while its mods were starting."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }

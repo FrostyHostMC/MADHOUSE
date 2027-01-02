@@ -94,12 +94,16 @@ static int scr_sync_at(const char *dir, const char *man, slist *want, int game) 
   free(keep); if (b.n) bad |= spit(man, b.s, b.n) != 0; else unlink(man); free(b.s); return bad ? -1 : 0;
 }
 static int scr_sync(const char *tid, slist *want) { char dir[P], man[P]; snprintf(dir, sizeof dir, UEDIR "/%s", tid); snprintf(man, sizeof man, "%s/installed.txt", dir); return scr_sync_at(dir, man, want, 1); }
+/* While a game runs, its program can be read from memory. Installed games are often locked on the disk, but never there */
+static __thread int scr_pid;                      /* the running game, when there is one to read */
+static int live_rd(void *u, uint64_t off, void *to, uint64_t n);
 /* Study the program the game will really run: a patched one in the mod layer wins over the original */
 static int scr_study(const char *tid, const char *tree, const char *layer, char *why, size_t wn) {
-  char e[P], f[P], st[P], now[64]; struct stat s; snprintf(e, sizeof e, "%s/eboot.bin", layer); if (!isfile(e)) snprintf(e, sizeof e, "%s/eboot.bin", tree); if (!*tree || stat(e, &s)) { snprintf(why, wn, "I can't open this game's files yet. Start the game, press the PS button, set this again, then close the game and start it once more"); return -1; }
+  char e[P], f[P], st[P], now[64]; struct stat s; snprintf(e, sizeof e, "%s/eboot.bin", layer); if (!isfile(e)) snprintf(e, sizeof e, "%s/eboot.bin", tree); if (!*tree || stat(e, &s)) { snprintf(why, wn, "I haven't read this game's program yet. Start the game once and close it again, and I'll do the rest"); return -1; }
   snprintf(f, sizeof f, UEDIR "/%s", tid); mkdirs(f); chmod(UEDIR, 0777); chmod(f, 0777); snprintf(f, sizeof f, UEDIR "/%s/profile.txt", tid); snprintf(st, sizeof st, UEDIR "/%s/studied.txt", tid); snprintf(now, sizeof now, "3 %lld %lld", (long long)s.st_mtime, (long long)s.st_size);
   char *old = slurp(st, 100, 0); int same = old && !strcmp(old, now) && isfile(f); free(old); if (same) return 0;
-  job(-1, "Studying the game's engine"); ue_profile pr; char err[160]; if (ue_find(e, &pr, err, sizeof err)) { snprintf(why, wn, "This game can't be adjusted: %s", err); return -1; }
+  if (!scr_pid) job(-1, "Studying the game's engine"); ue_profile pr; char err[160]; int no = ue_find(e, &pr, err, sizeof err); if (no && scr_pid) { uint64_t at[2] = { 0, (uint64_t)scr_pid }; if (!live_rd(at, ~0ull, 0, 0)) no = ue_find_in(e, live_rd, at, &pr, err, sizeof err); }
+  if (no) { snprintf(why, wn, "This game can't be adjusted: %s", err); return -1; }
   if (ue_profile_write(f, &pr)) { snprintf(why, wn, "Couldn't save the script engine's notes"); return -1; } chmod(f, 0666); spit(st, now, strlen(now)); return 0;
 }
 static int prof_load(const char *tid, ue_profile *p) { char f[P]; snprintf(f, sizeof f, UEDIR "/%s/profile.txt", tid); char *t = slurp(f, 1 << 16, 0); int r = t ? ue_profile_parse(t, p) : -1; free(t); return r; }
@@ -134,7 +138,7 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
   int lua = isfile(FN("lua")), cv = isfile(FN("files/cvars.txt")), modp = isfile(FN("files/preset-mod.ini")); const char *look = DV("look"); if (!*look && modp) look = "mod"; if (!strcmp(look, "mod") && !modp) look = "";
   int fx = *look && strcmp(DV("fx"), "0"), fps = atoi(DV("fps")), hz = atoi(DV("hz120")); sb b = { 0 }; if (fps) sbf(&b, "fps %d\n", fps); if (hz) sbs(&b, "hz120 1\n"); if (fps && *DV("counter")) sbs(&b, "counter 1\n"); if (fx) sbf(&b, "fx 1\nstrength %s\n", *DV("strength") ? DV("strength") : "100"); size_t plain = b.n;
   if (ue) { if (fps) { int iv = (hz ? 120 : 60) / (fps > 0 ? fps : 120); sbf(&b, "cvar t.MaxFPS=%d\ncvar rhi.SyncInterval=%d\n", fps > 0 ? fps : 0, iv < 1 ? 1 : iv); } if (*DV("res")) sbf(&b, "cvar r.DynamicRes.OperationMode=0\ncvar r.ScreenPercentage=%s\n", DV("res")); for (size_t i = 0; i < sizeof SETS / sizeof *SETS; i++) if (!strcmp(DV(SETS[i].k), SETS[i].v)) sbs(&b, SETS[i].cv); if (*DV("split")) sbf(&b, "split %s %s\n", DV("split"), *DV("second") ? DV("second") : "copy"); }
-  int x4 = isfile(FN("gta4")) && lua, uni = (isfile(FN("unity")) || x4) && lua; int cvd = b.n > plain, on = uni || isfile(FN("pc")) || (known && (lua || cv || b.n)), was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
+  int x4 = isfile(FN("gta4")) && lua, uni = (isfile(FN("unity")) || x4) && lua; int cvd = b.n > plain, on = uni || isfile(FN("pc")) || (known && (lua || cv)) || b.n, was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
   mkdirs(FN("files")); chmod(dir, 0777); chmod(f, 0777);
   if (fx) { snprintf(g, sizeof g, "%s/files/preset.ini", dir); const char *t = 0; char *own = 0; if (!strcmp(look, "mod")) t = own = slurp(FN("files/preset-mod.ini"), 1 << 18, 0); else for (size_t i = 0; i < sizeof LOOK / sizeof *LOOK; i++) if (!strcmp(LOOK[i].id, look)) t = LOOK[i].ini;
     if (t) { char *old = slurp(g, 1 << 18, 0); if (!old || strcmp(old, t)) bad |= spit(g, t, strlen(t)); chmod(g, 0666); free(old); } free(own); }

@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.37"
+#define MH_VERSION "0.9.38"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -233,6 +233,34 @@ static void restudy(game *g) {
   own_file(g->id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, g->id, lay)) lay[0] = 0;
   int opened = 0; find_tree(g, tree); if (!tree[0]) opened = tree_open(g, tree); scr_study(g->id, tree, lay, why, sizeof why); tree_close(g, opened);
 }
+/* A game's program, read from where it runs. off ~0: find out where that is */
+#ifdef MOCK
+static int live_rd(void *u, uint64_t off, void *to, uint64_t n) { uint64_t *w = u; static int f = -1; if ((int)w[1] <= 0) return -1; if (off == ~0ull) { if (f >= 0) close(f); f = open(ROOTFS "/memory", O_RDONLY); w[0] = 0x900000000ull; return f < 0 ? -1 : 0; } return pread(f, to, n, (off_t)off) == (ssize_t)n ? 0 : -1; }
+#elif defined MH_PS4
+static int live_rd(void *u, uint64_t off, void *to, uint64_t n) { (void)u; (void)off; (void)to; (void)n; return -1; }
+#else
+#include <ps5/mdbg.h>
+static int live_rd(void *u, uint64_t off, void *to, uint64_t n) {
+  uint64_t *w = u; int pid = (int)w[1]; if (pid <= 0) return -1; if (off == ~0ull) { pthread_mutex_lock(&KL); uint32_t h; w[0] = !kernel_dynlib_handle(pid, "libkernel.sprx", &h) ? (uint64_t)kernel_dynlib_mapbase_addr(pid, 0) : 0; pthread_mutex_unlock(&KL); return w[0] ? 0 : -1; }
+  for (uint64_t at = 0; at < n;) { uint64_t z = n - at < 1 << 20 ? n - at : 1 << 20; pthread_mutex_lock(&KL); int r = mdbg_copyout(pid, (intptr_t)(w[0] + off + at), (char *)to + at, z); pthread_mutex_unlock(&KL); if (r) return -1; at += z; } return 0;
+}
+#endif
+/* Installed games can only be read while they're open, and mods can only change while they're closed. So everything that needs the
+ * open game is done as soon as it runs: its own libraries are kept, its program is studied. What waited for that is done at closing. */
+static int game_running(const char *tid); static int part_running(void); static int wants(const char *tid);
+static void redo_mark(const char *id, char *o) { snprintf(o, P, HOME "/index/%s.redo", id); }
+static void live_look(int pid, const char *tid) {
+  static pthread_mutex_t l = PTHREAD_MUTEX_INITIALIZER; game g; char tree[P], lay[P] = "", o[P], why[300] = ""; if (!getgame(tid, &g) || !g.ps5 || win_get(tid, tree)) return; mod *ms; int n = mods_of(tid, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on; free(ms); if (!n && !wants(tid)) return;
+  pthread_mutex_lock(&l); find_tree(&g, tree); if (!tree[0]) { pthread_mutex_unlock(&l); return; }
+  own_file(tid, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, tid, lay)) lay[0] = 0;
+  int again = 0; if (strcmp(g.src, "folder")) { gmap *m = map_load(tid); if (m) { again = lib_keep(m, tid, tree, lay) && apr_flag(tid) > 0; map_done(m); } }
+  ue_profile pr; int had = !prof_load(tid, &pr); if (!had || wants(tid)) { scr_pid = pid > 0 ? pid : -1; int bad = scr_study(tid, tree, lay, why, sizeof why); scr_pid = 0; if (!bad && !had) { char w2[200]; again |= on > 0; if (wants(tid)) scr_refresh(tid, w2, sizeof w2); } snprintf(o, sizeof o, UEDIR "/%s/study.txt", tid); if (bad) { mkdirs((snprintf(tree, sizeof tree, UEDIR "/%s", tid), tree)); spit(o, why, strlen(why)); } else unlink(o); }
+  if (again && on) { redo_mark(tid, o); spit(o, "1", 1); } pthread_mutex_unlock(&l);
+}
+static void redo(game *g) {                       /* act "redo" */
+  char p[P]; redo_mark(g->id, p); if (!isfile(p) || game_running(g->id)) return; unlink(p); mod *ms; int n = mods_of(g->id, &ms), on = 0; for (int i = 0; i < n; i++) { on += ms[i].on; if (!replan(g, &ms[i])) mod_save(g->id, &ms[i]); } free(ms); if (!on) return;
+  char m[300]; snprintf(m, sizeof m, "I've read %.120s's own program now, and set its mods up again with it. Start it again.", g->name); if (!reapply(g, m)) note("MADHOUSE has read %s. Start it again and everything joins in.", g->name);
+}
 /* The game can't be read yet: keep the mod in the inbox and finish the job once the game has been opened */
 static void park(const game *g, const char *file, const char *name, const char *src) {
   char f[P], p[P]; snprintf(f, sizeof f, "%s", file); if (!strncmp(f, HOME "/tmp/", strlen(HOME "/tmp/"))) { mkdirs(HOME "/inbox"); snprintf(p, sizeof p, HOME "/inbox/%.200s", base(f)); for (int i = 2; isfile(p) && i < 99; i++) snprintf(p, sizeof p, HOME "/inbox/%d %.200s", i, base(f)); if (rename(f, p)) { if (copyfile(f, p)) return; unlink(f); } snprintf(f, sizeof f, "%s", p); }
@@ -248,7 +276,8 @@ static void unpark(game *g) {                      /* act "waiting" */
 }
 static void waiting_look(void) {                   /* every few seconds */
   pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); if (k) return; static game a[MAXG]; pthread_mutex_lock(&GL); int n = NG; memcpy(a, GM, sizeof a); pthread_mutex_unlock(&GL);
-  for (int i = 0; i < n; i++) { char p[P], r[P]; snprintf(p, sizeof p, HOME "/mods/%s/waiting", a[i].id); int w = isfile(p); if (!w && !strcmp(a[i].src, "folder")) continue; int st = stale(&a[i]); if (st) { find_tree(&a[i], r); if (!r[0]) continue; } else if (!w) continue;
+  for (int i = 0; i < n; i++) { char p[P], r[P]; redo_mark(a[i].id, p); if (isfile(p)) { snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", a[i].id); if (!isdir(r) && !game_running(a[i].id)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "redo"); strcpy(o.tid, a[i].id); push(o); return; } }
+    snprintf(p, sizeof p, HOME "/mods/%s/waiting", a[i].id); int w = isfile(p); if (!w && !strcmp(a[i].src, "folder")) continue; int st = stale(&a[i]); if (st) { find_tree(&a[i], r); if (!r[0]) continue; } else if (!w) continue;
     if (w && !st && game_running(a[i].id)) { snprintf(p, sizeof p, HOME "/mods/%s/told", a[i].id); if (isfile(p)) continue; }
     static char tried[MAXG][16]; static int nt; if (st && !w) { int seen = 0; for (int q = 0; q < nt; q++) seen |= !strcmp(tried[q], a[i].id); if (seen) continue; if (nt < MAXG) strcpy(tried[nt++], a[i].id); }
     jobt o; memset(&o, 0, sizeof o); strcpy(o.act, w ? "waiting" : "learnq"); strcpy(o.tid, a[i].id); push(o); return; }
@@ -345,7 +374,7 @@ static int report_make(game *g) {
   { char lay[P] = ""; own_file(g->id, p); char *t = slurp(p, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, g->id, lay)) lay[0] = 0;   /* what lies over the game right now, and the file loader */
     sbf(&b, "\nfile loader: %s (setting %d)\n", apr_used(g) ? "in place" : "not used", apr_flag(g->id)); if (lay[0]) { sbf(&b, "laid over the game (%s):\n", t ? "by MADHOUSE" : "not by MADHOUSE"); walk(lay, "", 0, rep_cb, &b); } else sbs(&b, "nothing is laid over the game\n"); }
   sm_put(z, "about.txt", b.s, b.n); free(b.s);   /* versions look like addresses, so this one stays as it is */
-  static const char *F[] = { "log.txt", "log-before.txt", "files/keys.txt", "files/stats.txt", "files/display.txt", "studied.txt", "start.txt" }; int nf = sizeof F / sizeof *F; snprintf(d, sizeof d, UEDIR "/%s", g->id); for (int i = 0; i <= nf + 1; i++) { size_t k = 0; if (i > nf) snprintf(p, sizeof p, HOME "/page.txt"); else if (i < nf) snprintf(p, sizeof p, "%.1000s/%s", d, F[i]); else snprintf(p, sizeof p, UEDIR "/start.log"); char *t = slurp(p, 4 << 20, &k); if (t && k) { no_ips(t, k); sm_put(z, base(p), t, k); } free(t); }
+  static const char *F[] = { "log.txt", "log-before.txt", "files/keys.txt", "files/stats.txt", "files/display.txt", "studied.txt", "study.txt", "start.txt" }; int nf = sizeof F / sizeof *F; snprintf(d, sizeof d, UEDIR "/%s", g->id); for (int i = 0; i <= nf + 1; i++) { size_t k = 0; if (i > nf) snprintf(p, sizeof p, HOME "/page.txt"); else if (i < nf) snprintf(p, sizeof p, "%.1000s/%s", d, F[i]); else snprintf(p, sizeof p, UEDIR "/start.log"); char *t = slurp(p, 4 << 20, &k); if (t && k) { no_ips(t, k); sm_put(z, base(p), t, k); } free(t); }
   int bad = archive_write_close(z) != ARCHIVE_OK; archive_write_free(z); if (bad || rename(HOME "/report.zip.part", HOME "/report.zip")) return -1; chmod(HOME "/report.zip", 0666); return 0;
 }
 static int pc_prog(const char *file); static int pc_make(const game *g, char *why, size_t wn); static int pc_fetch(const game *g); static int pc_plugins(const char *tid);
@@ -372,6 +401,7 @@ static void run_job(jobt *j) {
   } else if (!strcmp(j->act, "loader")) { int on = atoi(j->a) > 0; apr_mark(g.id, on ? 2 : -2); if (reapply(&g, on ? "The file loader is on for this game." : "The file loader is off for this game.") == 0 && on && !apr_used(&g)) done(1, "The file loader will be used once a mod that swaps files is on.");
   } else if (!strcmp(j->act, "lo")) { const plo *l = lo_game(g.name); if (!l) return; char op[P]; lo_offp(l, op); mkdirs(HOME "/index"); if (atoi(j->a)) unlink(op); else spit(op, "1", 1); mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (!replan(&g, &ms[i])) mod_save(g.id, &ms[i]); free(ms); char t2[90]; snprintf(t2, sizeof t2, "%s is %s for this game.", l->name, atoi(j->a) ? "on" : "off"); reapply(&g, t2);
   } else if (!strcmp(j->act, "aprfix")) { apr_mark(g.id, atoi(j->a)); reapply(&g, atoi(j->a) > 0 ? "The game stopped twice right after it started, and it uses the PS5's fast file loader. I gave it one that can read mods. Start it again." : "The other file loader didn't help this game, so I took it out again. Try it with fewer mods on.");
+  } else if (!strcmp(j->act, "redo")) { redo(&g);
   } else if (!strcmp(j->act, "waiting")) { unpark(&g);
   } else if (!strcmp(j->act, "learnq")) { learn_now(&g);
   } else if (!strcmp(j->act, "url")) {
@@ -394,8 +424,8 @@ static void run_job(jobt *j) {
   } else if (!strcmp(j->act, "display")) {         /* a choice in the Picture tab; takes effect in a running game too */
     disp d, was; disp_load(g.id, &d); was = d; if (!j->a[0]) memset(&d, 0, sizeof d); else snprintf(d.v[dk(j->a)], 16, "%.15s", j->name); char why[220] = "", tree[P], lay[P] = "", o[P]; int any = 0; for (int i = 0; i < NDK; i++) any |= d.v[i][0]; ue_profile pr;
     own_file(g.id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, g.id, lay)) lay[0] = 0; int opened = 0; find_tree(&g, tree); if (any && !tree[0] && prof_load(g.id, &pr)) opened = tree_open(&g, tree);
-    int sr = any ? scr_study(g.id, tree, lay, why, sizeof why) : 0; tree_close(&g, opened); if (sr && prof_load(g.id, &pr)) { done(1, "%s", why); return; }
-    if (any && prof_load(g.id, &pr)) { done(1, "Couldn't study this game"); return; }
+    int sr = any ? scr_study(g.id, tree, lay, why, sizeof why) : 0; tree_close(&g, opened); int later = sr && !tree[0] && g.ps5; if (sr && !later && prof_load(g.id, &pr)) { done(1, "%s", why); return; }
+    if (any && !later && prof_load(g.id, &pr)) { done(1, "Couldn't study this game"); return; }
     where_is(&g); forget_resume(g.id); if (disp_save(g.id, &d) || scr_refresh(g.id, why, sizeof why)) { disp_save(g.id, &was); done(1, "%s", *why ? why : "Couldn't save the setting"); return; } done(0, any ? part_running() ? "Saved. You'll see it in the game in a moment." : "Saved. It starts the next time you open the game." : "Picture settings are back to the game's own.");
   } else if (!strcmp(j->act, "resume")) {          /* back to how it was before the restart */
     const char *tid = g.id; char p[P], q2[P]; char *t = slurp(TF("resume"), 1 << 16, 0); if (!t) { done(1, "There's nothing to turn back on"); return; } mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (strstr(t, ms[i].id)) { ms[i].on = 1; mod_save(tid, &ms[i]); } free(t);
@@ -755,13 +785,13 @@ static void *lookout(void *u) {                    /* restarts, and MADHOUSE its
  * PS5's fast loader is in the program, and the game stops soon after its start with mods on. Twice in a row, and it gets the
  * stand-in; if that doesn't help twice either, it goes again and isn't tried a second time. */
 static void *apr_watch(void *u) {
-  (void)u; static int ps[2048]; int pid = 0, uses = 0, n; char tid[16] = ""; double t0 = 0; static struct { char id[16]; int k; } sh[16]; static int at;
+  (void)u; static int ps[2048]; int pid = 0, uses = 0, n, looked = 0; char tid[16] = ""; double t0 = 0; static struct { char id[16]; int k; } sh[16]; static int at;
   for (;;) { sleep(2);
-    if (pid) { if (alive(pid)) { if (!uses) uses = proc_has(pid, "libSceAmpr.sprx"); continue; }
+    if (pid) { if (alive(pid)) { if (!uses) uses = proc_has(pid, "libSceAmpr.sprx"); if (!looked) { looked = 1; live_look(0, tid); } else if (looked < 2 && proc_ready(pid)) { looked = 2; live_look(pid, tid); } continue; }      /* first what the files give, as a game can stop early */
       double ran = s_now() - t0; int i = 0; while (i < 16 && strcmp(sh[i].id, tid)) i++; if (i == 16) { i = at++ & 15; strcpy(sh[i].id, tid); sh[i].k = 0; }
       if (!uses || ran > 90) sh[i].k = 0; else if (++sh[i].k >= 2) { char fl[P]; snprintf(fl, sizeof fl, HOME "/active/%s", tid); int f = apr_flag(tid); sh[i].k = 0; if ((isfile(fl) || isdir(fl)) && (f == 0 || f == 1)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "aprfix"); strcpy(o.tid, tid); strcpy(o.a, f ? "-1" : "1"); push(o); } }
       pid = 0; continue; }
-    n = proc_all(ps, 2048); for (int i = n - 1; i >= 0 && !pid; i--) { char t[16] = "", fl[P]; if (!proc_tid(ps[i], t) || strncmp(t, "PPSA", 4)) continue; snprintf(fl, sizeof fl, HOME "/active/%s", t); if (!isfile(fl) && !isdir(fl)) continue; pid = ps[i]; strcpy(tid, t); uses = 0; t0 = s_now(); } }
+    n = proc_all(ps, 2048); for (int i = n - 1; i >= 0 && !pid; i--) { char t[16] = "", fl[P]; if (!proc_tid(ps[i], t) || strncmp(t, "PPSA", 4)) continue; snprintf(fl, sizeof fl, HOME "/active/%s", t); if (!isfile(fl) && !isdir(fl)) { snprintf(fl, sizeof fl, HOME "/mods/%s", t); if (!isdir(fl)) continue; } pid = ps[i]; strcpy(tid, t); uses = looked = 0; t0 = s_now(); } }
   return 0;
 }
 /* nexHEN and other launchers know a program by its process name: without one they show MADHOUSE as stopped after it has restarted itself */

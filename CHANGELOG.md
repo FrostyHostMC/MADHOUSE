@@ -9,6 +9,15 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.38 beta (January 1, 2027)
+
+- Fixed: installed games (packages) never had their program studied, because they're closed and locked when a mod is switched on. The message was "MADHOUSE has no notes about this game yet". It now happens when the game starts: from its files, or from memory when the file is locked. What had to wait is finished when the game closes.
+- Fixed: the file loader stopped at "one step is missing" in games that bring their own libraries, because those were only kept for some games.
+- Fixed: Unreal games were told to add the PC program when it was MADHOUSE's own notes that were missing.
+- A picture choice can be made while an installed game is closed.
+- Save a report: says why a program couldn't be read.
+- Checked on a stand-in console with a locked program, not yet on a real PS5.
+
 ## 0.9.37 beta (December 30, 2026)
 
 - Crash notes: where in the game it happened is written first, so it's there even when the rest fails.

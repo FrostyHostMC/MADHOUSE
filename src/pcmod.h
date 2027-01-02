@@ -33,6 +33,6 @@ static void pc_serve(int s) {
 }
 /* what the page shows */
 static void pc_json(sb *b, const char *tid) {
-  gm_head h; char p[P]; ue_profile pr; int ue = !prof_load(tid, &pr) && pr.unreal; snprintf(p, sizeof p, UEDIR "/%s/pc.exe", tid); int ex = isfile(p), m = pc_head(tid, &h); sbf(b, ",\"pc\":{\"on\":%d,\"exe\":%d,\"ue\":%d,\"busy\":%d,\"map\":%u,\"vars\":%u,\"name\":", pc_plugins(tid), ex, ue, !strcmp(pc_now, tid), m ? h.nf : 0, m ? h.nv : 0); sbj(b, m ? h.pc : "");
+  gm_head h; char p[P]; ue_profile pr; game eg; int k0 = !prof_load(tid, &pr), ue = k0 ? pr.unreal : getgame(tid, &eg) && !strcmp(eg.engine, "Unreal"); snprintf(p, sizeof p, UEDIR "/%s/pc.exe", tid); int ex = isfile(p), m = pc_head(tid, &h); sbf(b, ",\"pc\":{\"on\":%d,\"exe\":%d,\"ue\":%d,\"busy\":%d,\"map\":%u,\"vars\":%u,\"name\":", pc_plugins(tid), ex, ue, !strcmp(pc_now, tid), m ? h.nf : 0, m ? h.nv : 0); sbj(b, m ? h.pc : "");
   static const char *F[1][2] = { { "ran", "pc-status.txt" } }; for (int i = 0; i < 1; i++) { snprintf(p, sizeof p, UEDIR "/%s/files/%s", tid, F[i][1]); char *t = slurp(p, 8192, 0); sbf(b, ",\"%s\":", F[i][0]); sbj(b, t ? t : ""); free(t); } sbs(b, "}");
 }

@@ -17,5 +17,8 @@ typedef struct {
 /* 0 ok, and then: p->unreal says if scripts can run, p->got[GOT_FLIP] if picture effects can.
  * err explains a missing part in plain words, also when the result is 0 */
 int ue_find(const char *eboot, ue_profile *p, char *err, int errn);
+/* the same for a program that is running. off is counted from where it was loaded; u begins with that address (8 bytes) */
+typedef int (*ue_reader)(void *u, uint64_t off, void *to, uint64_t n);
+int ue_find_in(const char *eboot, ue_reader mem, void *u, ue_profile *p, char *err, int errn);
 int ue_profile_write(const char *path, const ue_profile *p);
 int ue_profile_parse(const char *text, ue_profile *p);

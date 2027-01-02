@@ -29,8 +29,9 @@ static void top2(votes *v,tally *a,tally *b){
   memset(a,0,sizeof*a);memset(b,0,sizeof*b);
   for(int i=0;i<v->cap;i++){tally*t=&v->t[i];if(t->n>a->n){*b=*a;*a=*t;}else if(t->n>b->n)*b=*t;}
 }
-static int rd(int fd,uint64_t off,void *dst,uint64_t n){
-  uint8_t*d=dst;
+typedef struct { int fd; ue_reader fn; void *u; } src;      /* a file, or the program as it lies in memory */
+static int rd(const src*S,uint64_t off,void *dst,uint64_t n){
+  uint8_t*d=dst; int fd=S->fd; if(S->fn)return S->fn(S->u,off,dst,n);
   while(n){ssize_t k=pread(fd,d,n>8<<20?8<<20:n,off);if(k<=0)return -1;d+=k;off+=k;n-=k;}
   return 0;
 }
@@ -73,11 +74,13 @@ static int list_by_ref(const uint8_t *p,int *st){
   if(!num||!obj||!pick||!s16||!sh)return 0; *st=(mul?mul:1)<<sh; return *st>=16&&*st<=48;
 }
 #define FAIL(...) do{snprintf(err,errn,__VA_ARGS__);goto done;}while(0)
-int ue_find(const char *path,ue_profile *o,char *err,int errn){
-  int fd=open(path,O_RDONLY),rc=-1; uint8_t *text=0,*dyn=0,*rel=0; uint64_t *ptr=0; votes A={0},N={0},F={0},P={0};
+int ue_find(const char *path,ue_profile *o,char *err,int errn){return ue_find_in(path,0,0,o,err,errn);}
+/* The head of eboot.bin can always be read, also when the rest is locked. mem reads the running program instead, by its own addresses */
+int ue_find_in(const char *path,ue_reader mem,void *u,ue_profile *o,char *err,int errn){
+  int fd=open(path,O_RDONLY),rc=-1; src S={fd,0,0}; uint64_t mem_base=u?*(uint64_t*)u:0; uint8_t *text=0,*dyn=0,*rel=0; uint64_t *ptr=0; votes A={0},N={0},F={0},P={0};
   memset(o,0,sizeof*o); err[0]=0;
   if(fd<0) FAIL("the game's eboot.bin can't be opened");
-  uint8_t h[0x1000]; if(rd(fd,0,h,sizeof h)) FAIL("eboot.bin is too small");
+  uint8_t h[0x1000]; if(rd(&S,0,h,sizeof h)) FAIL("eboot.bin is too small");
   uint64_t eh=0; int selfn=0;
   if(memcmp(h,"\x7f""ELF",4)){ selfn=r16(h+0x18); eh=0x20+(uint64_t)selfn*32;
     if(selfn>64||eh+0x40>sizeof h||memcmp(h+eh,"\x7f""ELF",4)) FAIL("eboot.bin isn't a PS5 program MADHOUSE can read"); }
@@ -85,31 +88,35 @@ int ue_find(const char *path,ue_profile *o,char *err,int errn){
   if(eh+pho+pn*56>sizeof h) FAIL("eboot.bin has an unexpected header");
   for(int i=0;i<pn;i++){const uint8_t*q=h+eh+pho+i*56; s[i]=(seg){r64(q+16),r64(q+32),r64(q+40),r64(q+8),r32(q),r32(q+4)};
     if(selfn){int ok=0; for(int k=0;k<selfn;k++){const uint8_t*z=h+0x20+k*32;uint64_t pr=r64(z);
-      if((pr&0x800)&&((pr>>20)&0xfff)==(uint64_t)i){ if(pr&0xA&&s[i].type==1) FAIL("eboot.bin is still encrypted or packed; this needs a decrypted copy"); s[i].fo=r64(z+8);ok=1;break;}}
+      if((pr&0x800)&&((pr>>20)&0xfff)==(uint64_t)i){ if(pr&0xA&&s[i].type==1&&!mem) FAIL("eboot.bin is still encrypted or packed; this needs a decrypted copy"); s[i].fo=r64(z+8);ok=1;break;}}
       if(!ok&&s[i].type!=1)s[i].fo=~0ull; } }
+  if(mem){S.fn=mem;S.u=u;for(int i=0;i<pn;i++)s[i].fo=s[i].type==1?s[i].va:~0ull;}
   seg *tx=0,*dy=0; uint64_t wlo=~0ull,whi=0; int nload=0; seg ld[8];
   for(int i=0;i<pn;i++){ if(s[i].type==1&&nload<8){ld[nload++]=s[i]; if(!tx&&(s[i].fl&1))tx=&s[i]; if(s[i].fl&2){if(s[i].va<wlo)wlo=s[i].va;if(s[i].va+s[i].ms>whi)whi=s[i].va+s[i].ms;}} if(s[i].type==2)dy=&s[i]; }
   if(!tx||!dy||!whi) FAIL("eboot.bin has no code to study");
-  { struct stat z; if(fstat(fd,&z)) FAIL("the game's eboot.bin can't be read"); uint64_t mx=(uint64_t)z.st_size;
+  { struct stat z; if(fstat(fd,&z)) FAIL("the game's eboot.bin can't be read"); uint64_t mx=mem?1ull<<30:(uint64_t)z.st_size;
     if(tx->va||tx->fs>mx||dy->fs>1<<20||whi<wlo||whi-wlo>1ull<<30) FAIL("eboot.bin has an unexpected layout"); }
 #define FO(VA,out) fo_of(ld,nload,(VA),&(out))
   uint64_t dfo; if(dy->fo==~0ull){ if(!FO(dy->va,dfo)) FAIL("no link table"); } else dfo=dy->fo;
-  dyn=malloc(dy->fs); if(!dyn||rd(fd,dfo,dyn,dy->fs)) FAIL("couldn't read the link table");
+  dyn=malloc(dy->fs); if(!dyn||rd(&S,dfo,dyn,dy->fs)) FAIL("couldn't read the link table");
   uint64_t ra=0,rn=0,ja=0,jn=0,sy=0,sr=0; for(uint64_t i=0;i+16<=dy->fs;i+=16){uint64_t t=r64(dyn+i),v=r64(dyn+i+8); if(t==7)ra=v; if(t==8)rn=v; if(t==0x17)ja=v; if(t==2)jn=v; if(t==6)sy=v; if(t==5)sr=v;}
   uint64_t rfo; if(!ra||!rn||rn>1ull<<30||!FO(ra,rfo)) FAIL("the game has no relocation list to read");
   /* 0. which system calls the game uses, and where it keeps their addresses */
   for(int pass=0;pass<2;pass++){ uint64_t a=pass?ra:ja,n=pass?rn:jn,fo,f1,f2; if(!a||!n||n>1ull<<30||!FO(a,fo)||!sy||!sr||!FO(sy,f1)||!FO(sr,f2))continue; uint8_t*q=malloc(24*4096);if(!q)break;
-    for(uint64_t at=0;at<n;){uint64_t z=n-at;if(z>24*4096)z=24*4096;if(rd(fd,fo+at,q,z))break; for(uint64_t k=0;k+24<=z;k+=24){uint64_t w=r64(q+k),i=r64(q+k+8);uint32_t t=(uint32_t)i;if(t!=7&&t!=6)continue; uint8_t e[4];char nm[16]; if((i>>32)>1u<<20||rd(fd,f1+(i>>32)*24,e,4)||rd(fd,f2+r32(e),nm,12))continue; for(int g=0;g<GOT_N;g++)if(!memcmp(nm,got_nid[g],11)&&nm[11]=='#'&&!o->got[g]&&w>=wlo&&w+8<=whi)o->got[g]=w;} at+=z;} free(q);}
+    for(uint64_t at=0;at<n;){uint64_t z=n-at;if(z>24*4096)z=24*4096;if(rd(&S,fo+at,q,z))break; for(uint64_t k=0;k+24<=z;k+=24){uint64_t w=r64(q+k),i=r64(q+k+8);uint32_t t=(uint32_t)i;if(t!=7&&t!=6)continue; uint8_t e[4];char nm[16]; if((i>>32)>1u<<20||rd(&S,f1+(i>>32)*24,e,4)||rd(&S,f2+r32(e),nm,12))continue; for(int g=0;g<GOT_N;g++)if(!memcmp(nm,got_nid[g],11)&&nm[11]=='#'&&!o->got[g]&&w>=wlo&&w+8<=whi)o->got[g]=w;} at+=z;} free(q);}
   uint64_t tn=tx->fs; text=malloc(tn+64); if(!text) FAIL("not enough free memory"); memset(text+tn,0,64);
-  if(rd(fd,tx->fo,text,tn)) FAIL("couldn't read the game's code");
+  if(rd(&S,tx->fo,text,tn)) FAIL("couldn't read the game's code");
 
   uint64_t cells=(whi-wlo)/8+1; ptr=calloc(cells,8); if(!ptr) FAIL("not enough free memory");
   rel=malloc(24*65536); if(!rel) FAIL("not enough free memory");
-  for(uint64_t at=0;at<rn;){uint64_t n=rn-at;if(n>24*65536)n=24*65536;if(rd(fd,rfo+at,rel,n))FAIL("couldn't read the relocation list");
+  for(uint64_t at=0;at<rn;){uint64_t n=rn-at;if(n>24*65536)n=24*65536;if(rd(&S,rfo+at,rel,n)){if(mem)break;FAIL("couldn't read the relocation list");}
     for(uint64_t k=0;k+24<=n;k+=24){uint64_t w=r64(rel+k),i=r64(rel+k+8),v=r64(rel+k+16); if((uint32_t)i==8&&w>=wlo&&w<whi&&!(w&7)&&v&&v<tn)ptr[(w-wlo)/8]=v;} at+=n;}
   /* a few pointers the running game must agree with, so a different version is refused */
   for(uint64_t i=cells/7;i<cells&&o->nck<8;i++) if(ptr[i]){o->ck_at[o->nck]=wlo+i*8;o->ck_to[o->nck++]=ptr[i];i+=cells/11;}
-  o->text=tn; if(!o->nck) FAIL("eboot.bin has nothing to recognise it by"); rc=0;
+  o->text=tn;
+  if(mem&&!o->nck){ uint8_t*q=(uint8_t*)rel; for(int l=0;l<nload;l++)if(ld[l].fl&2)for(uint64_t at=0;at<ld[l].fs;){uint64_t n=ld[l].fs-at;if(n>24*65536)n=24*65536; if(!rd(&S,ld[l].va+at,q,n))for(uint64_t k=0;k+8<=n;k+=8){uint64_t v=r64(q+k)-mem_base;if(v&&v<tn)ptr[(ld[l].va+at+k-wlo)/8]=v;} at+=n;}      /* its own list is gone: the pointers themselves are still there */
+    for(uint64_t i=cells/7;i<cells&&o->nck<8;i++) if(ptr[i]){o->ck_at[o->nck]=wlo+i*8;o->ck_to[o->nck++]=ptr[i];i+=cells/11;} }
+  if(!o->nck) FAIL("eboot.bin has nothing to recognise it by"); rc=0;
   /* 1. object list and names: count what the code itself does */
   if(vinit(&A,1<<18)||vinit(&N,1<<16)||vinit(&F,1<<20)) FAIL("not enough free memory");
   for(uint64_t i=0;i+64<tn;i++){
