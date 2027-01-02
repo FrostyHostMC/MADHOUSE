@@ -9,6 +9,11 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.50 beta (January 2, 2027)
+
+- Fixed: the update check could say "latest version" for up to five minutes after a release. It now reads the newest commit on GitHub, and falls back to the old way if GitHub doesn't answer.
+- Changed: MADHOUSE looks for its own updates every hour.
+
 ## 0.9.49 beta (January 2, 2027)
 
 - New: CoD-x 5.00 and newer releases, by itself. `auto_update 0` in CoD-x's console turns that off here too.

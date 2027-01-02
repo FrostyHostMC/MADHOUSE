@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.49_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.50_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,8 +20,9 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.49
+## What's new in 0.9.50
 
+- **Updates show up right away.** MADHOUSE could say you had the latest version for a few minutes after a release, because GitHub still gave it the old answer. It now asks for the newest one directly, and looks every hour instead of every six. **On 0.9.49 or older, wait about five minutes after a release, then press Check again.**
 - **CoD-x stays current.** For your Call of Duty mods, MADHOUSE gets the latest [CoD-x](https://github.com/ItsJokerZz/CoD-x), checks it against GitHub's checksum and replaces older versions by itself, on PS5 and PS4. If a new version makes the game close early twice, the one before it comes back.
 - **Modern Warfare 2 Campaign Remastered** (version 1.00) works through CoD-x 5.00: scripts, and whole h2-mod mods in the game's MODS menu.
 - **PS5 firmware 14.00 or newer:** CoD-x needs [kstuff-ng 1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06) or newer there.

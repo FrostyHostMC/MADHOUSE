@@ -1,13 +1,13 @@
 {
- "version": "0.9.49",
- "sha256": "66d43245bed31197c844b986263b57160125baab4a726a8218e7282f4c97cd41",
- "size": 8964840,
+ "version": "0.9.50",
+ "sha256": "6d0ac69aef02b6ed69d3c4361a9c0b1ed30909f660d7f38faa0583724ecf9823",
+ "size": 8964968,
  "notes": [
+  "New versions of MADHOUSE show up right away",
   "CoD-x 5.00, kept up to date by itself, and Modern Warfare 2 Campaign Remastered",
   "Mods no longer get mixed up between games",
   "Games and homebrew are kept apart",
   "Mods come in as the game starts, with nexHEN 2.00",
-  "Warns about Unreal mods made for another version of your game",
   "New sounds for the PS5 and lo-fi background music"
  ]
 }

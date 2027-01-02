@@ -10,7 +10,7 @@ static void note(const char *f, ...); static void join_set(const char *tid, int 
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.49"
+#define MH_VERSION "0.9.50"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -21,7 +21,7 @@ static void note_out(const char *f, ...) { va_list a; va_start(a, f); printf("[T
 static int fetchp(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en);
 static int fetchm(const char *url, const char *post, sb *mem, const char *file, double want, char *err, size_t en) {
   char pf[] = "/tmp/mhpXXXXXX", px[80] = ""; if (post) { int k = mkstemp(pf); if (write(k, post, strlen(post)) < 0) {} close(k); snprintf(px, sizeof px, "--data-binary @%s", pf); }
-  char c[2600], t[] = "/tmp/mhfXXXXXX", u[1024]; const char *b = getenv("GB_BASE"); snprintf(u, sizeof u, "%s", url); if (b && !strncmp(url, "https://gamebanana.com", 22)) snprintf(u, sizeof u, "%s%s", b, url + 22); if (b && !strncmp(url, UPSITE_, sizeof UPSITE_ - 1)) snprintf(u, sizeof u, "%s/up/%s", b, url + sizeof UPSITE_ - 1); if (b && !strncmp(url, "https://api.github.com", 22)) snprintf(u, sizeof u, "%s%s", b, url + 22); if (b && !strncmp(url, "https://github.com/ItsJokerZz/", 30)) snprintf(u, sizeof u, "%s/gh/%s", b, url + 30); if (b && !strncmp(url, "https://api.nexusmods.com", 25)) snprintf(u, sizeof u, "%s%s", b, url + 25); (void)want;
+  char c[2600], t[] = "/tmp/mhfXXXXXX", u[1024]; const char *b = getenv("GB_BASE"); snprintf(u, sizeof u, "%s", url); if (b && !strncmp(url, "https://gamebanana.com", 22)) snprintf(u, sizeof u, "%s%s", b, url + 22); if (b && !strncmp(url, "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/", 56)) snprintf(u, sizeof u, "%s/upsha/%s", b, url + 56); if (b && !strncmp(url, UPSITE_, sizeof UPSITE_ - 1)) snprintf(u, sizeof u, "%s/up/%s", b, url + sizeof UPSITE_ - 1); if (b && !strncmp(url, "https://api.github.com", 22)) snprintf(u, sizeof u, "%s%s", b, url + 22); if (b && !strncmp(url, "https://github.com/ItsJokerZz/", 30)) snprintf(u, sizeof u, "%s/gh/%s", b, url + 30); if (b && !strncmp(url, "https://api.nexusmods.com", 25)) snprintf(u, sizeof u, "%s%s", b, url + 25); (void)want;
   int fd = mkstemp(t); close(fd); if (strchr(u, '\'')) return -1; snprintf(c, sizeof c, "curl -gsSfL --noproxy '*' %s -o '%s' '%s'", px, file ? file : t, u);
   int bad = system(c); if (post) unlink(pf); if (bad) { snprintf(err, en, "Couldn't download that"); unlink(t); return -1; }
   if (mem) { size_t n; char *s = slurp(t, 16 << 20, &n); if (s) sbn(mem, s, n); free(s); } unlink(t); return 0;
@@ -618,7 +618,7 @@ static void *who_loop(void *u) { (void)u; for (;;) { sleep(1); if (!who_go || bu
 #define VERF "version.json"
 #endif
 #define UPSITE "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/main/"
-#define UPTAG UPSITE "builds/"
+#define UPROOT "https://raw.githubusercontent.com/FrostyHostMC/MADHOUSE/"
 /* nexHEN's own list of what starts with the console: one name a line, ?autoload behind the ones that do. -1 no nexHEN here, 0 off, 1 on */
 #define NXPL NXH "/payloads.ini"
 static int nx_auto(int set) {
@@ -637,8 +637,11 @@ static int nx_boot(int on, char *why, size_t wn) {
 enum { UP_IDLE, UP_LOAD, UP_CHECK, UP_WRITE, UP_START, UP_FAIL, UP_MANUAL };
 static struct { char v[24], sha[72], notes[2000], err[300]; double size; int stage, looked; } UPD; static pthread_mutex_t UL = PTHREAD_MUTEX_INITIALIZER;
 static int newer(const char *a, const char *b) { int x[4] = { 0 }, y[4] = { 0 }; sscanf(a, "%d.%d.%d.%d", x, x + 1, x + 2, x + 3); sscanf(b, "%d.%d.%d.%d", y, y + 1, y + 2, y + 3); for (int i = 0; i < 4; i++) if (x[i] != y[i]) return x[i] > y[i]; return 0; }
+/* The plain address can be five minutes behind a release. An address with the newest commit in it never is, and GitHub tells which that is */
+static char up_at[120] = UPSITE;
+static void up_where(char *o, size_t n) { sb b = { 0 }; char e[200]; int got = 0; if (!fetch("https://api.github.com/repos/FrostyHostMC/MADHOUSE/git/ref/heads/main", &b, 0, 0, e, sizeof e)) { sbn(&b, "", 1); J *j = jparse(b.s); const char *h = js(jg(j, "object"), "sha"); if (strlen(h) == 40 && strspn(h, "0123456789abcdef") == 40) { snprintf(o, n, UPROOT "%s/", h); got = 1; } jfree(j); } free(b.s); if (!got) snprintf(o, n, UPSITE); pthread_mutex_lock(&UL); snprintf(up_at, sizeof up_at, "%s", o); pthread_mutex_unlock(&UL); }
 static int up_look(char *err, size_t en) {          /* 1 there is a newer one, 0 up to date, -1 couldn't look */
-  char u[200]; sb b = { 0 }; snprintf(u, sizeof u, UPSITE VERF "?t=%lld", (long long)time(0) / 60); if (fetch(u, &b, 0, 0, err, en)) { free(b.s); return -1; } sbn(&b, "", 1);
+  char u[200]; sb b = { 0 }; char at[120]; up_where(at, sizeof at); snprintf(u, sizeof u, "%s" VERF "?t=%lld", at, (long long)time(0) / 60); if (fetch(u, &b, 0, 0, err, en)) { free(b.s); memset(&b, 0, sizeof b); snprintf(u, sizeof u, UPSITE VERF); if (!strcmp(at, UPSITE) || fetch(u, &b, 0, 0, err, en)) { free(b.s); return -1; } } sbn(&b, "", 1);
   J *j = jparse(b.s); const char *v = js(j, "version"), *s = js(j, "sha256"); double z = jnum(j, "size"); int ok = *v && strlen(v) < 24 && strspn(v, "0123456789.") == strlen(v) && strlen(s) == 64 && strspn(s, "0123456789abcdef") == 64 && z > 100000 && z < 256e6, r = -1;
   if (ok) { pthread_mutex_lock(&UL); UPD.looked = 1; r = newer(v, MH_VERSION); if (r) { snprintf(UPD.v, sizeof UPD.v, "%s", v); snprintf(UPD.sha, sizeof UPD.sha, "%s", s); UPD.size = z; sb n = { 0 }; int c = 0; J *l = jg(j, "notes"); for (J *x = l ? l->c : 0; x && c < 8; x = x->next) if (x->s) { if (c++) sbs(&n, "\n"); sbs(&n, x->s); } snprintf(UPD.notes, sizeof UPD.notes, "%s", n.s ? n.s : ""); free(n.s); } else UPD.v[0] = 0; pthread_mutex_unlock(&UL); }
   else snprintf(err, en, "GitHub's answer didn't make sense"); jfree(j); free(b.s); return r;
@@ -650,7 +653,7 @@ static int up_auto(void) {
   if (isfile(UPHAND) || !*UPD.v) return 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); char run[16]; big_app(run); if (k || part_running() || !strncmp(run, "PPSA", 4) || !strncmp(run, "CUSA", 4)) return 1;
   pthread_mutex_lock(&UL); int go = UPD.stage == UP_IDLE; if (go) { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL); if (go) { NOTE("upd", "MADHOUSE %s is out. Installing it now.", UPD.v); up_go(0); } return 0;
 }
-static void *up_watch(void *u) { (void)u; char e[300]; sleep(8); { char *v = slurp(HOME "/updated", 24, 0); if (v && !strcmp(v, MH_VERSION)) { char p[P]; snprintf(p, sizeof p, HOME "/told-%.20s", v); if (!isfile(p)) { spit(p, "1", 1); note("MADHOUSE is now version %s.", v); } } free(v); } for (int wait = 0; running;) { if (!wait--) { if (UPD.stage == UP_IDLE || UPD.stage >= UP_FAIL) { int r = up_look(e, sizeof e); wait = r < 0 ? 180 : 2160; if (r > 0 && up_auto()) wait = 6; } else wait = 6; } for (int i = 0; i < 10 && running; i++) sleep(1); } return 0; }   /* every six hours, or half an hour after a miss */
+static void *up_watch(void *u) { (void)u; char e[300]; sleep(8); { char *v = slurp(HOME "/updated", 24, 0); if (v && !strcmp(v, MH_VERSION)) { char p[P]; snprintf(p, sizeof p, HOME "/told-%.20s", v); if (!isfile(p)) { spit(p, "1", 1); note("MADHOUSE is now version %s.", v); } } free(v); } for (int wait = 0; running;) { if (!wait--) { if (UPD.stage == UP_IDLE || UPD.stage >= UP_FAIL) { int r = up_look(e, sizeof e); wait = r < 0 ? 180 : 360; if (r > 0 && up_auto()) wait = 6; } else wait = 6; } for (int i = 0; i < 10 && running; i++) sleep(1); } return 0; }   /* every hour, or half an hour after a miss */
 static void up_stage(int s, const char *f, ...) { va_list a; va_start(a, f); pthread_mutex_lock(&UL); vsnprintf(UPD.err, sizeof UPD.err, f, a); UPD.stage = s; pthread_mutex_unlock(&UL); va_end(a); printf("madhouse: update step %d %s\n", s, UPD.err); fflush(stdout); }
 /* hand the new file to the ELF loader the console already runs; it starts, asks this copy to quit, and takes its place */
 static int up_start(const uint8_t *d, size_t n) {
@@ -659,12 +662,12 @@ static int up_start(const uint8_t *d, size_t n) {
 }
 static void *up_go(void *u) {
   /* look again first: what was seen hours ago may not be the newest any more, and then its checksum fits no file on the site */
-  (void)u; { char e[300] = ""; up_stage(UP_LOAD, ""); int k = up_look(e, sizeof e); if (!k) { up_stage(UP_IDLE, ""); return 0; } } char v[24], sha[72], got[72] = "", err[300] = "", url[200]; double z; pthread_mutex_lock(&UL); strcpy(v, UPD.v); strcpy(sha, UPD.sha); z = UPD.size; pthread_mutex_unlock(&UL);
+  (void)u; { char e[300] = ""; up_stage(UP_LOAD, ""); int k = up_look(e, sizeof e); if (!k) { up_stage(UP_IDLE, ""); return 0; } } char v[24], sha[72], got[72] = "", err[300] = "", url[260]; double z; pthread_mutex_lock(&UL); strcpy(v, UPD.v); strcpy(sha, UPD.sha); z = UPD.size; pthread_mutex_unlock(&UL);
   static const char T[] = HOME "/update.elf"; uint8_t *d = 0; size_t n = 0; unlink(T);
   if (freegb(HOME) >= 0 && freegb(HOME) * 1e9 < z * 3) { up_stage(UP_FAIL, "There isn't enough free space on the console."); return 0; }
   for (int i = 0; i < 4 && strcmp(got, sha); i++) {   /* every version has its own address that never changes; the plain one can be a few minutes behind */
     if (i) { sleep(4); char e[300]; if (up_look(e, sizeof e) > 0) { pthread_mutex_lock(&UL); strcpy(v, UPD.v); strcpy(sha, UPD.sha); z = UPD.size; pthread_mutex_unlock(&UL); } }
-    up_stage(UP_LOAD, ""); if (i & 1) snprintf(url, sizeof url, UPSITE ELFN "?v=%s", v); else snprintf(url, sizeof url, UPTAG "%s/" ELFN, v); if (fetch(url, 0, T, z, err, sizeof err)) { unlink(T); if (!(i & 1)) continue; up_stage(UP_FAIL, "%s.", err); return 0; }
+    up_stage(UP_LOAD, ""); if (i & 1) snprintf(url, sizeof url, UPSITE ELFN "?v=%s", v); else { pthread_mutex_lock(&UL); snprintf(url, sizeof url, "%sbuilds/%s/" ELFN, up_at, v); pthread_mutex_unlock(&UL); }; if (fetch(url, 0, T, z, err, sizeof err)) { unlink(T); if (!(i & 1)) continue; up_stage(UP_FAIL, "%s.", err); return 0; }
     up_stage(UP_CHECK, ""); free(d); d = (uint8_t *)slurp(T, 256 << 20, &n); if (d && n == (size_t)z && n > 64 && !memcmp(d, "\177ELF", 4)) sha256_hex(d, n, got); }
   if (strcmp(got, sha)) { free(d); unlink(T); up_stage(UP_FAIL, "The download didn't match the one on GitHub, so nothing was changed. GitHub can need a few minutes after a release. Try again soon."); return 0; }
   up_stage(UP_WRITE, ""); int put_ = 0, bad = 0; for (int i = 0; ELFS[i]; i++) if (isfile(ELFS[i])) { if (spit(ELFS[i], d, n)) bad++; else { chmod(ELFS[i], 0777); put_++; } }
