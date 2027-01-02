@@ -1,8 +1,8 @@
 {
- "version": "0.9.53",
- "sha256": "cc8e3bd370de6ef763d0b1e99c8ea48f999118dec80bc03f0bd1491e54339d40",
+ "version": "0.9.54",
+ "sha256": "779a07da80a299d6e2f5e213177e891556d84e503d8e8d6b934e8050861479d3",
  "size": 6703808,
  "notes": [
-  "Black Ops III: only Zombies maps ask for files from your PC copy, and MADHOUSE says exactly which"
+  "Black Ops III: character and weapon mods that bring everything no longer ask for PC files"
  ]
 }
