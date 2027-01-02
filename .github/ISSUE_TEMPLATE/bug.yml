@@ -23,4 +23,4 @@ body:
     attributes: { label: Game and title ID, if it was in a game }
   - type: textarea
     id: report
-    attributes: { label: Report, description: "If the PS5 turned off: open the game's Picture tab, then What happened, and add photos of it." }
+    attributes: { label: Report, description: "Open Logs in MADHOUSE, pick the game, and press Download or Copy. On the PS5, Open on my phone shows it on your phone." }

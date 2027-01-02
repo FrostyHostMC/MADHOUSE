@@ -9,6 +9,18 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.44 beta (January 2, 2027)
+
+- Fixed: after an update of MADHOUSE, mods set up by an older version could stop working until they were switched off and on. Every game's mods are judged and put in place again once, in the background, whether they're on or off.
+- Fixed: picture effects, the frame rate counter and the in-game menu were missing when the game had set up its screen before MADHOUSE joined. The wait before joining went from 2.5 to 0.6 seconds. It gets shorter for a game where that was still too late, and longer for one that closes while starting.
+- Changed: mods stay on over a restart. They turn off for a game if the console went down within five minutes of opening it with mods, or while the in-game part was starting.
+- New: a game that's opened while MADHOUSE runs is read by itself, also without mods. Its program is studied at the same time, so script mods can start the first time. Looks up how many mods Nexus Mods has, and again after a week.
+- New: **Logs** page. One log for each of the last 30 times a game ran, and everything MADHOUSE said. Repeated lines are counted instead of listed. Home addresses are taken out.
+- New: message switches for games opening, what runs, scans and new mods, and updates.
+- Changed: messages are at most about 80 characters. The full text is in Logs.
+- Changed: Settings, Picture and the game page are split into tabs. Split screen moved to Picture.
+- Not yet tried on a real PS5.
+
 ## 0.9.43 beta (January 2, 2027)
 
 - New: the object list and name table of an Unreal game are found by their contents while it runs, when its code doesn't show them. Also knows entries that keep the object at 0x8, as since Unreal 5.6.

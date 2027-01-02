@@ -26,7 +26,8 @@ static pthread_mutex_t GL = PTHREAD_MUTEX_INITIALIZER;
 static char job_text[256] = "", last_msg[400] = ""; static int job_pct = -1, last_bad, msg_no;
 static void job(int pct, const char *f, ...) { va_list a; pthread_mutex_lock(&GL); va_start(a, f); vsnprintf(job_text, sizeof job_text, f, a); va_end(a); job_pct = pct; pthread_mutex_unlock(&GL); }
 static char moved[200];   /* said in front of the next message: the mod went to another game than it was sent to */
-static void done(int bad, const char *f, ...) { va_list a; pthread_mutex_lock(&GL); size_t mv = strlen(moved); if (mv >= sizeof last_msg) mv = 0; memcpy(last_msg, moved, mv); moved[0] = 0; va_start(a, f); vsnprintf(last_msg + mv, sizeof last_msg - mv, f, a); va_end(a); last_bad = bad; msg_no++; pthread_mutex_unlock(&GL); printf("madhouse: %s\n", last_msg); fflush(stdout); }
+static void (*done_log)(const char *, const char *);
+static void done(int bad, const char *f, ...) { va_list a; pthread_mutex_lock(&GL); size_t mv = strlen(moved); if (mv >= sizeof last_msg) mv = 0; memcpy(last_msg, moved, mv); moved[0] = 0; va_start(a, f); vsnprintf(last_msg + mv, sizeof last_msg - mv, f, a); va_end(a); last_bad = bad; msg_no++; pthread_mutex_unlock(&GL); printf("madhouse: %s\n", last_msg); fflush(stdout); if (done_log) done_log(bad ? "bad" : "ok", last_msg); }
 static int okid(const char *t) { if (strlen(t) != 9) return 0; for (int i = 0; i < 9; i++) if (i < 4 ? !isupper((uint8_t)t[i]) : !isdigit((uint8_t)t[i])) return 0; return 1; }
 static int okmid(const char *t) { size_t n = strlen(t); if (!n || n > 30) return 0; for (; *t; t++) if (!isalnum((uint8_t)*t)) return 0; return 1; }
 static int getgame(const char *id, game *o) { int r = 0; pthread_mutex_lock(&GL); for (int i = 0; i < NG; i++) if (!strcmp(GM[i].id, id)) { *o = GM[i]; r = 1; } pthread_mutex_unlock(&GL); return r; }

@@ -21,6 +21,7 @@
 | Merging mods, OpenIV packages, FOMOD installers | 🧪 | |
 | Nexus Mods and GameBanana search, mod updates | 🧪 | |
 | Updating MADHOUSE from inside the app | ✅ | From 0.9.2 on, also where the DNS blocks GitHub |
+| Logs for each time you played | 🧪 | |
 | Save a report | 🧪 | |
 | DualShock 4 in PS5 games (MADDS4) | 🧪 | Pair it once after every start. Leave the DualSense on while it runs |
 | App sounds | ⚠️ | They play on a real PS5 since 0.9.11, but came out distorted. Rebuilt in 0.9.12, not confirmed yet |

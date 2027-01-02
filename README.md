@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.43_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.44_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,15 +20,25 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.43
+## What's new in 0.9.44
+
+- **Mods keep working after an update.** When MADHOUSE updates, it puts the mods of every game in place again by itself. You don't need to switch them off and on or install them again.
+- **Mods stay on when the PS5 restarts.** They only turn off if the console went down while that game ran with them. You can change this for each game under **Options**.
+- **ReShade, the frame rate counter and the menu in the game** were missing when MADHOUSE joined a game too late. It joins about two seconds sooner now, and learns the right moment for each game.
+- **Any game you open is scanned by itself** while MADHOUSE runs. A short message tells you it's ready and how many mods Nexus Mods has for it.
+- **Logs:** a new page shows every game you played, what ran, what didn't and why. Search it, copy it, download it, or open it on your phone with a code.
+- **Tidier pages:** Settings has tabs, Picture has parts, and a game's other choices moved to **Options**.
+- **Shorter messages,** with a switch for each kind under **Settings > Messages**.
+
+**Tested on a PC only, not on a PS5 yet.**
+
+## What was new in 0.9.43
 
 - **Newer Unreal games:** MADHOUSE can now find Unreal's tables in the running game by what's in them, not only by how the program looks. This is for games like LEGO Batman (Unreal 5.6), where scripts, graphics tweaks and menus couldn't start. Play such a game once for two minutes, close it, and start it again.
 - **ReShade colour tables (LUT):** presets that come with a `.png` table now show its colours.
 - **Stronger looks:** set a preset to 150% or 200%, also live in the menu inside the game.
 - **Clean up this game:** for a game that still acts up after removing mods. Under **Take it back to original**. It clears what MADHOUSE and older versions left, and puts other patches aside instead of deleting them.
 - **Fewer refusals:** Unreal mods made under another project name go in.
-
-**Tested on a PC only, not on a PS5 yet.**
 
 ## What was new in 0.9.42
 

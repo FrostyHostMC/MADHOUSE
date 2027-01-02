@@ -147,7 +147,7 @@ static void mod_update(game *g, mod *m, int alone) {
   int bad = fetch(u, 0, p, f.nsize, err, sizeof err); if (!bad && ((f.nsize > 0 && !stat(p, &st) && (double)st.st_size != f.nsize) || (*f.nmd5 && (md5file(p, h) || strcasecmp(h, f.nmd5))))) { bad = 1; snprintf(err, sizeof err, "The download was damaged, so nothing was changed. Try again"); }
   if (bad) { unlink(p); if (alone) { snprintf(f.fail, sizeof f.fail, "%s", f.nfid); pthread_mutex_lock(&FL); from_save(g->id, m->id, &f); pthread_mutex_unlock(&FL); } done(1, "%s: %s.", m->name, err); return; }
   char nm[220], s[160], t[400]; snprintf(nm, sizeof nm, "%.199s%s", m->name, ext(p)); snprintf(s, sizeof s, "https://gamebanana.com/dl/%s#%s", f.nfid, f.page); mod n; int r = add_mod(g, p, nm, s, &n, 1); unlink(p);
-  if (!r) { from k; if (from_load(g->id, n.id, &k)) { snprintf(k.ver, sizeof k.ver, "%s", f.nver); snprintf(k.file, sizeof k.file, "%s", f.nfile); snprintf(k.fname, sizeof k.fname, "%s", f.nname); k.date = f.ndate; from_save(g->id, n.id, &k); } if (*f.nver) snprintf(t, sizeof t, "%.150s is now version %s.", m->name, f.nver); else snprintf(t, sizeof t, "%.150s is up to date now.", m->name); r = take_place(g, m, &n, t); if (!r && alone) note("%.150s in %.80s was updated.", m->name, g->name); }
+  if (!r) { from k; if (from_load(g->id, n.id, &k)) { snprintf(k.ver, sizeof k.ver, "%s", f.nver); snprintf(k.file, sizeof k.file, "%s", f.nfile); snprintf(k.fname, sizeof k.fname, "%s", f.nname); k.date = f.ndate; from_save(g->id, n.id, &k); } if (*f.nver) snprintf(t, sizeof t, "%.150s is now version %s.", m->name, f.nver); else snprintf(t, sizeof t, "%.150s is up to date now.", m->name); r = take_place(g, m, &n, t); if (!r && alone) NOTE("upd", "%.40s was updated in %.30s", m->name, g->name); }
   if (r && alone && from_load(g->id, m->id, &f)) { snprintf(f.fail, sizeof f.fail, "%s", f.nfid); from_save(g->id, m->id, &f); }
 }
 /* the player says where a mod is from */
@@ -166,7 +166,7 @@ static void follow_round(int all) {
         MU.run = 1; MU.of = of; MU.at = ++at; char e[200]; int r = follow(&a[i], &ms[q], e, sizeof e); if (r == -1) { bad++; snprintf(err, sizeof err, "%s", e); } else good++; if (r == 1 && from_load(a[i].id, ms[q].id, &f) && strcmp(f.told, f.nfid)) { news++; snprintf(one, sizeof one, "%.199s", ms[q].name); snprintf(f.told, sizeof f.told, "%s", f.nfid); pthread_mutex_lock(&FL); from_save(a[i].id, ms[q].id, &f); pthread_mutex_unlock(&FL); }
         if (bad >= 3 && !good) { free(ms); goto end; } usleep(MU_GAP); } free(ms); if (!pass && i == n - 1 && !of) goto end; }
 end: if (all) { snprintf(MU.err, sizeof MU.err, "%s", bad ? err : ""); if (good || !of) { mu_last = time(0); char t[24]; snprintf(t, sizeof t, "%lld", (long long)mu_last); spit(HOME "/followed", t, strlen(t)); } }
-  MU.run = 0; if (news && !isfile(AUTOUP)) { if (news == 1) note("There's a newer version of %s. Open MADHOUSE to update it.", one); else note("%d of your mods have updates. Open MADHOUSE to see them.", news); }
+  MU.run = 0; if (news && !isfile(AUTOUP)) { if (news == 1) NOTE("upd", "Update out: %.60s", one); else NOTE("upd", "%d of your mods have updates", news); }
 }
 static void follow_auto(void) {                    /* put on what is certain, one at a time, never while the game is open */
   if (!isfile(AUTOUP)) return; static game a[MAXG]; pthread_mutex_lock(&GL); int n = NG, k = busy || jq; memcpy(a, GM, sizeof a); pthread_mutex_unlock(&GL); if (k) return;

@@ -1,11 +1,11 @@
 {
- "version": "0.9.43",
- "sha256": "1ea8da1ec658d0a47d9e77b25798cebf5f1439f1549c7e33b4a3ca08a7a8d34b",
- "size": 7031304,
+ "version": "0.9.44",
+ "sha256": "d929ce7ac5b39293f8c633638185d5ef1515616fbd7f6f02355db43e72ca6e3c",
+ "size": 7064104,
  "notes": [
-  "Newer Unreal games like LEGO Batman: a new way to find what scripts, tweaks and menus need",
-  "ReShade colour tables (LUT), and looks up to 200% strong",
-  "Clean up this game: clears what older versions left behind",
-  "Fewer Unreal mods refused"
+  "Mods keep working after an update, and stay on when the PS5 restarts",
+  "ReShade and the menu in the game join sooner",
+  "Any game you open is scanned by itself, with a count of its Nexus mods",
+  "New Logs page, tidier settings and shorter messages"
  ]
 }

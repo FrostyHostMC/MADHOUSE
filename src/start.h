@@ -125,25 +125,29 @@ static void part_link(int s) {
 static int game_running(const char *tid) { static int ps[2048]; static pthread_mutex_t ml = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&ml); int n = proc_all(ps, 2048), r = 0; for (int i = 0; i < n && !r; i++) { char t[16] = ""; r = proc_tid(ps[i], t) && !strcmp(t, tid); } pthread_mutex_unlock(&ml); return r; }
 static int wants(const char *tid) { if (locked(tid)) return 0; char p[P]; snprintf(p, sizeof p, UEDIR "/%s/on", tid); return isfile(p); }
 static int any_wants(void) { DIR *d = opendir(UEDIR); struct dirent *e; int r = 0; while (d && !r && (e = readdir(d))) r = okid(e->d_name) && wants(e->d_name); if (d) closedir(d); return r; }
+/* How long to wait before joining, in ms. Picture effects and the menu need to be there before the game sets up its screen. Too late last time:
+ * sooner now. The game closed while starting: back to the careful pace */
+static int join_wait(const char *tid) { char p[P]; snprintf(p, sizeof p, HOME "/index/%s.join", tid); char *t = slurp(p, 12, 0); int v = t ? atoi(t) : 600; free(t); return v < 0 || v > 4000 ? 600 : v; }
+static void join_set(const char *tid, int v) { char p[P], t[12]; snprintf(p, sizeof p, HOME "/index/%s.join", tid); spit(p, t, (size_t)snprintf(t, sizeof t, "%d", v)); }
 static void start_in(int pid, const char *tid) {
   char why[200] = "", m[400]; int r = 0; 
 #ifndef MOCK
-  usleep(2500000);                               /* let the program finish loading before anything looks at it */
+  usleep((useconds_t)join_wait(tid) * 1000);        /* let the program settle, but be there before it sets up its picture */
 #endif
-  for (int i = 0; i < 20 && alive(pid) && !proc_ready(pid); i++) sleep(1);
+  for (int i = 0; i < 400 && alive(pid) && !proc_ready(pid); i++) usleep(50000);
   if (signed_in(pid) || !alive(pid) || !proc_ready(pid)) return;
   live_look(pid, tid); if (!alive(pid)) return;     /* the part inside needs the notes about the game's program */
   { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s\n", pid, boot_time(), tid); hard(TRYF, m2, 0); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; unlink(UEDIR "/started"); unlink(UEDIR "/start.log"); step("%s is running as %d, asking nexHEN", tid, pid); }
   start_note(tid, 0); for (int i = 0; i < 6 && alive(pid); i++) { r = nx_start(pid, why, sizeof why); step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; sleep(2); }
-  if (!alive(pid)) return; if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) return; if (!alive(pid)) { start_note(tid, "The game closed while its mods were starting."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }
+  if (!alive(pid)) return; if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) return; if (!alive(pid)) { join_set(tid, 2500); start_note(tid, "The game closed while its mods were starting."); sess("bad", "The game closed while its mods were starting. Next time MADHOUSE waits longer before it joins."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }
   if (r < 0) snprintf(m, sizeof m, "nexHEN isn't running, so script mods and picture settings didn't start. Load nexHEN, then start the game again."); else if (!r) snprintf(m, sizeof m, "nexHEN couldn't start script mods and picture settings in this game: %s.", why); else snprintf(m, sizeof m, "nexHEN put MADHOUSE in the game, but it never answered.");
-  start_note(tid, m); note("%s", m);
+  start_note(tid, m); sess("bad", "%s", m); note("%s", m);
 }
 static void *starter(void *u) {
   (void)u; static int seen[2048], now[2048]; int ns = 0; static struct { int pid, n; } wait_[64];
-  for (;;) { usleep(300000); if (try_pid && !alive(try_pid)) { try_pid = 0; unlink(TRYF); } if (!any_wants()) { ns = 0; continue; }
+  for (;;) { usleep(100000); if (try_pid && !alive(try_pid)) { try_pid = 0; unlink(TRYF); } if (!any_wants()) { ns = 0; continue; }
     int n = proc_all(now, 2048), k = 0; for (int i = 0; i < n; i++) { int p = now[i], old = 0; for (int j = 0; j < ns && !old; j++) old = seen[j] == p; if (old) { now[k++] = p; continue; }
-      char tid[16] = ""; if (!proc_tid(p, tid)) { int w = p & 63; if (wait_[w].pid != p) { wait_[w].pid = p; wait_[w].n = 0; } if (++wait_[w].n > 20) now[k++] = p; continue; }   /* a new program gets its title a moment after it starts */
+      char tid[16] = ""; if (!proc_tid(p, tid)) { int w = p & 63; if (wait_[w].pid != p) { wait_[w].pid = p; wait_[w].n = 0; } if (++wait_[w].n > 60) now[k++] = p; continue; }   /* a new program gets its title a moment after it starts */
       if (!wants(tid)) continue;             /* switched on later: look again */
       now[k++] = p; if (signed_in(p)) continue;
       { char on[P]; struct stat os; long long b = proc_start(p); snprintf(on, sizeof on, UEDIR "/%s/on", tid); if (b && !stat(on, &os) && os.st_mtime > b + 10) { start_note(tid, "The game was already open. Close it and start it again, and this starts with it."); continue; } }   /* never step into a game that's already being played */

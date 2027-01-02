@@ -44,7 +44,7 @@ It knows where a mod is from by its download, by the zip itself, or by the name 
 - **All mods:** press **Back to original**, then choose **Turn everything off** to keep them in the list, or **Delete everything** to erase them.
 
 
-Mods turn themselves off after the PS5 restarts, so a bad one can't follow you. Press **Play** in MADHOUSE and they come back. To leave them on, use **Keep mods on every time** for that game.
+Mods stay on when the PS5 restarts. Start MADHOUSE before the game, so script mods and picture settings can join. If the PS5 goes down while a game runs with mods, they turn off for that game: switch them on one at a time to find the one that did it. To turn them off at every restart, open the game and go to **Options**.
 
 ## Update MADHOUSE
 
@@ -86,7 +86,8 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | The mod sites don't load | Check the PS5's internet and DNS. A DNS that blocks Sony may block other sites too |
 | The update says it can't reach the site | Your DNS blocks GitHub. From 0.9.2 MADHOUSE goes around that. On an older version, load the newest `madhouse.elf` once by hand |
 | The app has no sound | In **Settings**, press **Test** next to **Sounds**. It tries every way and keeps the one you can hear |
-| A game crashed with script mods on | Open the game, press **Save** next to **Save a report**, and attach the zip to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
+| A mod doesn't do anything | Open **Logs**, pick the game and look under **Problems** |
+| A game crashed with mods on | Open **Logs**, pick the game and press **Download** (or **Open on my phone**). Attach it to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 
 ## GTA VI mods
@@ -163,7 +164,7 @@ Other buttons, or no menu at all: open the game in MADHOUSE, then **Picture > Me
 - Picture and frame rate change right away.
 - Mods change when you close the game.
 
-It needs nexHEN and a PS5 game. It comes along when a picture setting or script mod is on. To always have it, open the game in MADHOUSE, then **Picture > Show the menu > Always on**, and start the game again.
+It needs nexHEN and a PS5 game. It comes along when a picture setting or script mod is on. To always have it, open the game in MADHOUSE, then **Picture > Menu in the game > Show the menu > Always on**, and start the game again.
 
 You can also keep MADHOUSE open on your phone or PC while the game runs. The same changes work there.
 
@@ -203,7 +204,7 @@ Installed games can only be read while they're open. Open the game in MADHOUSE a
 An experiment, for games built on Unreal Engine.
 
 1. Save your game. Connect a second controller and sign in a second user on it.
-2. Open the game in MADHOUSE, go to **Split screen** and choose side by side or one above the other.
+2. Open the game in MADHOUSE, go to **Picture > Split screen** and choose side by side or one above the other.
 3. Start the game and load a save. Player 2 joins once you're playing.
 
 The tab says what happened last time if player 2 didn't join.
