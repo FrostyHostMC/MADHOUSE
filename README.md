@@ -7,27 +7,31 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.54_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.55_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
 </div>
 
 > [!WARNING]
-> **Updates are paused. Don't install or update to 0.9.54 for now.** On one PS5 the whole console crashed during the update from inside MADHOUSE, and it then had to be reset in Safe Mode, which erased everything on it. The cause isn't known yet. If MADHOUSE is running on your PS5, leave it as it is or close it, and back up your saves. This note goes away when a checked version is out.
+> **Updating from inside MADHOUSE is paused. Don't use 0.9.54 or older to update itself.** On one PS5 the whole console crashed during that, and it then had to be reset in Safe Mode, which erased everything on it. The exact cause isn't confirmed.
+>
+> 0.9.55 changes how updating works, but **nobody has tried it on a real PS5 yet**. If you don't want to take a risk, wait. If you do want it: back up your saves, copy the new `madhouse.elf` over the old one, **restart the PS5**, and only then load it. Don't load it while an older MADHOUSE is running.
 
 > [!CAUTION]
-> **Always check that you have the newest version.** Updates come out often. In MADHOUSE, open **Settings** and look at **Version**. If a new one is out, press **Update**. From 0.9.40 on it does this by itself.
+> **Always check that you have the newest version.** Updates come out often. In MADHOUSE, open **Settings** and look at **Version**. Updating from inside the app is paused for now, see above.
 >
 > On 0.7.0 or older there is no Update button: [download madhouse.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) once more, copy it over the old one and run it.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.54
+## What's new in 0.9.55
 
-- **Black Ops III character and weapon mods that bring everything they need are no longer told to get PC files.** MADHOUSE reads the mod and only warns when something is really missing. Checked with a big model replacement mod for Zombies: nothing missing.
+- **Updating no longer swaps MADHOUSE while it runs.** The new version is saved and starts the next time you load MADHOUSE. Before, the old copy closed itself and the new one took over, and a PS5 crashed during that.
+- **Closing MADHOUSE is safer.** The way it reads system memory could make the console free memory that something else was using. Newer nexHEN loaders guard against this. Now MADHOUSE does it itself, on any loader.
+- **It writes down each step of its start.** If the console ever goes down, the next start says in **Logs** where it was.
 
-**Tested on a PC only, not on a PS5 yet.**
+We don't know for sure which of these caused the crash. **Tested on a PC only, not on a PS5 yet.**
 
 ## The PS4 version
 
@@ -44,6 +48,10 @@ MADHOUSE also runs on a jailbroken PS4 with GoldHEN, as a **first test version**
 The goal is that the PS4 version does everything the PS5 version does. The PS5 version comes first: once that works well, its parts move over to PS4. Until then the PS4 version gets each update, but no big new parts.
 
 **Do you have a jailbroken PS4?** Trying it helps a lot. [Open an issue](https://github.com/FrostyHostMC/MADHOUSE/issues) and say which system version you have, which game and mod you tried, and what happened. "It doesn't even start" is useful too.
+
+## What was new in 0.9.54
+
+- **Black Ops III character and weapon mods that bring everything they need are no longer told to get PC files.** MADHOUSE reads the mod and only warns when something is really missing. Checked with a big model replacement mod for Zombies: nothing missing.
 
 ## What was new in 0.9.53
 

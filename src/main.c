@@ -10,7 +10,7 @@ static void note(const char *f, ...); static void join_set(const char *tid, int 
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.54"
+#define MH_VERSION "0.9.55"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -648,11 +648,12 @@ static void *up_go(void *u); static int part_running(void);
 /* A new version goes in by itself when nothing is open or being done. 1: not now, ask again soon */
 static int up_auto(void) {
   if (isfile(UPHAND) || !*UPD.v) return 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); char run[16]; big_app(run); if (k || part_running() || !strncmp(run, "PPSA", 4) || !strncmp(run, "CUSA", 4)) return 1;
-  pthread_mutex_lock(&UL); int go = UPD.stage == UP_IDLE; if (go) { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL); if (go) { NOTE("upd", "MADHOUSE %s is out. Installing it now.", UPD.v); up_go(0); } return 0;
+  pthread_mutex_lock(&UL); int go = UPD.stage == UP_IDLE; if (go) { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL); if (go) { NOTE("upd", "MADHOUSE %s is out. Getting it now.", UPD.v); up_go(0); } return 0;
 }
-static void *up_watch(void *u) { (void)u; char e[300]; sleep(8); { char *v = slurp(HOME "/updated", 24, 0); if (v && !strcmp(v, MH_VERSION)) { char p[P]; snprintf(p, sizeof p, HOME "/told-%.20s", v); if (!isfile(p)) { spit(p, "1", 1); note("MADHOUSE is now version %s.", v); } } free(v); } for (int wait = 0; running;) { if (!wait--) { if (UPD.stage == UP_IDLE || UPD.stage >= UP_FAIL) { int r = up_look(e, sizeof e); wait = r < 0 ? 180 : 360; if (r > 0 && up_auto()) wait = 6; } else wait = 6; } for (int i = 0; i < 10 && running; i++) sleep(1); } return 0; }   /* every hour, or half an hour after a miss */
+static void trail(const char *w);
+static void *up_watch(void *u) { (void)u; char e[300]; sleep(30); trail("is ready"); { char *v = slurp(HOME "/updated", 24, 0); if (v && !strcmp(v, MH_VERSION)) { char p[P]; snprintf(p, sizeof p, HOME "/told-%.20s", v); if (!isfile(p)) { spit(p, "1", 1); note("MADHOUSE is now version %s.", v); } } free(v); } for (int wait = 0; running;) { if (!wait--) { if (UPD.stage == UP_IDLE || UPD.stage >= UP_FAIL) { int r = up_look(e, sizeof e); wait = r < 0 ? 180 : 360; if (r > 0 && up_auto()) wait = 6; } else wait = 6; } for (int i = 0; i < 10 && running; i++) sleep(1); } return 0; }   /* every hour, or half an hour after a miss */
 static void up_stage(int s, const char *f, ...) { va_list a; va_start(a, f); pthread_mutex_lock(&UL); vsnprintf(UPD.err, sizeof UPD.err, f, a); UPD.stage = s; pthread_mutex_unlock(&UL); va_end(a); printf("madhouse: update step %d %s\n", s, UPD.err); fflush(stdout); }
-/* hand the new file to the ELF loader the console already runs; it starts, asks this copy to quit, and takes its place */
+/* give a program to the ELF loader the console already runs */
 static int up_start(const uint8_t *d, size_t n) {
   struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(9021); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) return -1; struct timeval tv = { 20, 0 }; setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
   if (connect(s, (void *)&a, sizeof a)) { close(s); return -1; } for (size_t at = 0; at < n;) { ssize_t k = send(s, d + at, n - at, 0); if (k < 0 && errno == EINTR) continue; if (k <= 0) { close(s); return -1; } at += k; } shutdown(s, SHUT_WR); close(s); return 0;
@@ -670,8 +671,9 @@ static void *up_go(void *u) {
   up_stage(UP_WRITE, ""); int put_ = 0, bad = 0; for (int i = 0; ELFS[i]; i++) if (isfile(ELFS[i])) { if (spit(ELFS[i], d, n)) bad++; else { chmod(ELFS[i], 0777); put_++; } }
   if (bad && !put_) { free(d); unlink(T); up_stage(UP_FAIL, "The new file couldn't be saved, so nothing was changed."); return 0; }
   if (!put_) { char p[P]; snprintf(p, sizeof p, HOME "/" ELFN); if (rename(T, p)) spit(p, d, n); chmod(p, 0777); } else unlink(T);
-  spit(HOME "/updated", v, strlen(v)); up_stage(UP_START, "%s", put_ ? "" : "Your madhouse.elf wasn't in a folder I know, so the new one is also saved in /data/madhouse. Copy it over your old one.");
-  int r = up_start(d, n); free(d); for (int i = 0; !r && i < 40 && running; i++) sleep(1); if (running) up_stage(UP_MANUAL, "%s", put_ ? "The new version is saved, but it didn't start by itself. Load madhouse.elf again the way you always do." : "The new version is saved as /data/madhouse/madhouse.elf, but it didn't start by itself. Copy it over your old one and load it."); return 0;
+  spit(HOME "/updated", v, strlen(v));
+  /* It used to start the new one right here and close itself. A console went down during that, so now nothing is swapped while it runs */
+  free(d); if (running) { up_stage(UP_MANUAL, put_ ? "MADHOUSE %s is saved. It starts the next time you load MADHOUSE, for example after you turn the PS5 on. Until then this version keeps working." : "MADHOUSE %s is saved as /data/madhouse/madhouse.elf. Copy it over your old one. It starts the next time you load it.", v); note("MADHOUSE %s is saved. It starts the next time you load MADHOUSE.", v); } return 0;
 }
 static double up_pct(void) { struct stat st; return UPD.stage == UP_LOAD ? (!stat(HOME "/update.elf", &st) && UPD.size > 0 ? st.st_size * 100.0 / UPD.size : 0) : 100; }
 static void w_state(int s) {
@@ -854,10 +856,10 @@ static void *client(void *u) {
 #ifndef MH_PS4
       { int c; free(lk_ask("POST", "/quit", 0, 0, &c)); }
 #endif
-      shutdown(lfd, SHUT_RDWR); close(lfd); goto out; }
+      shutdown(lfd, SHUT_RDWR); goto out; }
     if (!strcmp(t, "/look")) { char e2[300] = ""; int r = up_look(e2, sizeof e2); text(s, r < 0 ? 500 : 200, r < 0 ? e2 : r ? "new" : "same"); goto out; }
-    if (!strcmp(t, "/update")) { const char *no = 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); int part = part_running(); pthread_mutex_lock(&UL);
-      if (!*UPD.v) no = "There's nothing to update"; else if (UPD.stage > UP_IDLE && UPD.stage < UP_FAIL) no = ""; else if (k) no = "MADHOUSE is still working. Try again when it's done"; else if (part) no = "A game is open with MADHOUSE inside it. Close the game first"; else { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL);
+    if (!strcmp(t, "/update")) { const char *no = 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); int part = part_running(); char run2[16]; big_app(run2); int open2 = !strncmp(run2, "PPSA", 4) || !strncmp(run2, "CUSA", 4); pthread_mutex_lock(&UL);
+      if (!*UPD.v) no = "There's nothing to update"; else if (UPD.stage > UP_IDLE && UPD.stage < UP_FAIL) no = ""; else if (k) no = "MADHOUSE is still working. Try again when it's done"; else if (part || open2) no = "A game is open. Close it first, then update"; else { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL);
       if (no && *no) { text(s, 409, no); goto out; } if (!no) { pthread_t th; if (pthread_create(&th, 0, up_go, 0)) up_stage(UP_FAIL, "The update didn't start."); else pthread_detach(th); } text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/cards")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int off = *v2 == '0', bad = off ? spit(HOME "/plain-messages", "1", 1) : (unlink(HOME "/plain-messages"), 0); if (!bad) note(off ? "Messages show here now." : "Messages look like this now."); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
@@ -955,28 +957,57 @@ static void *apr_watch(void *u) {
 #ifndef MOCK
 #include <sys/syscall.h>
 #endif
+#if !defined MOCK && !defined MH_PS4
+#include "hold.h"
+#endif
+/* What MADHOUSE was doing, on the disk before it does it. If the whole console goes down, the next start can tell where that was */
+#define TRAIL HOME "/trail.txt"
+static void trail(const char *w) { char b[120]; time_t t = time(0); struct tm m; localtime_r(&t, &m); size_t n = strftime(b, sizeof b, "%m-%d %H:%M:%S ", &m); snprintf(b + n, sizeof b - n, MH_VERSION " %s\n", w); hard(TRAIL, b, 1); }
+static void trail_open(int down) {
+  size_t n = 0; char *t = slurp(TRAIL, 1 << 16, &n); char last[100] = ""; if (t) { char *e = t + n; while (e > t && (e[-1] == '\n' || !e[-1])) *--e = 0; char *q = strrchr(t, '\n'); q = q ? q + 1 : t; if (strlen(q) > 15) snprintf(last, sizeof last, "%s", q + 15); }
+  if (down && *last && !strstr(last, " ready") && !strstr(last, " closed")) { char p[P]; snprintf(p, sizeof p, HOME "/trail-crash.txt"); rename(TRAIL, p); char lt[200]; snprintf(lt, sizeof lt, "The console went down while MADHOUSE was at this step: %s", last); log_add("bad", lt); } else if (n > 6000) unlink(TRAIL); free(t); trail("start"); }
+/* other copies of MADHOUSE that are still running. hold: make it safe for them to close (hold.h) */
+static int others(int hold) {
+#if !defined MOCK
+  int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0 }, k = 0; (void)hold; size_t z = 0; if (sysctl(mib, 4, 0, &z, 0, 0)) return 0; z += 1 << 16; uint8_t *b = malloc(z); if (!b) return 0; if (sysctl(mib, 4, b, &z, 0, 0)) { free(b); return 0; }
+  for (uint8_t *q = b; q + 480 <= b + z;) { int s; memcpy(&s, q, 4); if (s < 480 || q + s > b + z) break; pid_t p; memcpy(&p, q + 72, 4); if (p != getpid() && !strncmp((char *)q + 447, ELFN, 15)) { k++;
+#ifndef MH_PS4
+      if (hold) { pthread_mutex_lock(&KL); int h = hold_other(p); pthread_mutex_unlock(&KL); printf("madhouse: the copy before this one: %d\n", h); }
+#endif
+    } q += s; } free(b); return k;
+#else
+  (void)hold; return 0;
+#endif
+}
 int main(void) {
   signal(SIGPIPE, SIG_IGN);
 #if !defined MOCK && defined SYS_thr_set_name
   syscall(SYS_thr_set_name, -1, ELFN);
 #endif
+#if !defined MOCK && !defined MH_PS4
+  int held = hold_self();                          /* before there are other threads */
+#endif
   console_init(); done_log = log_add;
-  if (listen_on()) { free(local_post(PORT, "/quit", "")); for (int i = 0; i < 10 && listen_on(); i++) sleep(1); } if (lfd < 0) { note("MADHOUSE couldn't start: port %d is busy", PORT); return 1; }
+#if !defined MOCK && !defined MH_PS4
+  printf("madhouse: memory channel %d\n", held);
+#endif
+  int took = 0; if (listen_on()) { took = 1; others(1); free(local_post(PORT, "/quit", "")); for (int i = 0; i < 60 && listen_on(); i++) sleep(1); } if (lfd < 0) { note("MADHOUSE couldn't start: port %d is busy", PORT); return 1; }
+  if (took) for (int i = 0; i < 30 && others(0); i++) sleep(1);      /* the copy before this one finishes first: two at once must not work on the console */
   rmtree(HOME "/tmp"); static const char *D[] = { HOME "/tmp", HOME "/inbox", HOME "/index", HOME "/mods", HOME "/active", HOME "/covers", 0 }; for (int i = 0; D[i]; i++) mkdirs(D[i]); find_ip();
-  { char *b = slurp(BOOTF, 40, 0); long long was = b ? atoll(b) : 0, now = boot_time(); free(b); if (was && now && llabs(was - now) > 600) mark_off("restart", 0); if ((isfile(HOME "/tile3") || isfile(TILEV)) && !isdir(APPDIR)) mark_off("gone", 1); boot_stamp(); }
+  { char *b = slurp(BOOTF, 40, 0); long long was = b ? atoll(b) : 0, now = boot_time(); free(b); if (was && now && llabs(was - now) > 600) mark_off("restart", 0); if ((isfile(HOME "/tile3") || isfile(TILEV)) && !isdir(APPDIR)) mark_off("gone", 1); mkdirs(HOME); trail_open(was && now && llabs(was - now) > 600); boot_stamp(); }
   pthread_attr_t at; pthread_t th; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 4 << 20); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); pthread_create(&th, &at, worker, 0); jobt j; memset(&j, 0, sizeof j); strcpy(j.act, "scan"); push(j);
   orphans(); lock_check(); { DIR *d = opendir(HOME "/mods"); struct dirent *e; while (d && (e = readdir(d))) { const char *tid = e->d_name; char p[P]; if (!okid(tid) || !is_auto(tid) || went_down(tid)) continue; char *w = slurp(TF("resume"), 1 << 16, 0); if (w && !strncmp(w, "restart\n", 8)) { jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "resume"); snprintf(o.tid, sizeof o.tid, "%s", tid); push(o); } free(w); } if (d) closedir(d); }
 #ifndef MH_PS4
-  nx_write(); if (any_wants()) part_save(); tile(); 
+  trail("writing its parts"); nx_write(); if (any_wants()) part_save(); trail("adding the icon"); tile(); 
 #ifndef MH_PS4
-  ts_gone(); far_go();
+  trail("starting the connection"); ts_gone(); far_go();
 #ifndef MH_PS4
   pthread_create(&th, &at, pd_loop, 0);
 #endif
 #endif
 
 #endif
-  pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, who_loop, 0); pthread_create(&th, &at, starter, 0); pthread_create(&th, &at, apr_watch, 0); pthread_create(&th, &at, up_watch, 0); pthread_create(&th, &at, follow_watch, 0); 
+  trail("watching for games"); pthread_create(&th, &at, lookout, 0); pthread_create(&th, &at, who_loop, 0); pthread_create(&th, &at, starter, 0); pthread_create(&th, &at, apr_watch, 0); pthread_create(&th, &at, up_watch, 0); pthread_create(&th, &at, follow_watch, 0); 
 #ifdef MH_PS4
   note("MADHOUSE is open.\nOn your phone or in the PS4's browser: http://%s:%d", ip, PORT);
 #else
@@ -984,5 +1015,9 @@ int main(void) {
 #endif
   pthread_attr_setstacksize(&at, 1 << 20);
   while (running) { int s = accept(lfd, 0, 0); if (s < 0) { if (!running) break; if (errno == EINTR || errno == ECONNABORTED) continue; close(lfd); while (running && listen_on()) sleep(1); find_ip(); continue; } if (pthread_create(&th, &at, client, (void *)(intptr_t)s)) close(s); }
-  for (int i = 0; i < 100; i++) { pthread_mutex_lock(&GL); int k = busy; pthread_mutex_unlock(&GL); if (!k) break; usleep(100000); } _exit(0);
+  for (int i = 0; i < 100; i++) { pthread_mutex_lock(&GL); int k = busy; pthread_mutex_unlock(&GL); if (!k) break; usleep(100000); }
+#ifndef MOCK
+  for (int i = 0; i < 50 && pthread_mutex_trylock(&KL); i++) usleep(100000);      /* never go in the middle of something that touches the system */
+#endif
+  trail("closed"); _exit(0);
 }

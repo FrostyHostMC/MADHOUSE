@@ -9,6 +9,14 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.55 beta (January 2, 2027)
+
+- Changed: an update is only saved. It starts the next time MADHOUSE is loaded. A PS5 went down while 0.9.54 was taking over from an older version, and then had to be reset. The cause isn't confirmed, so the whole swap is gone.
+- Fixed: the pipe the SDK uses for system memory was still pointed there when MADHOUSE, its connection part or the controller part closed, and the console then freed memory that wasn't theirs. They hold it open now (`hold.h`).
+- New: every step of the start is written to `/data/madhouse/trail.txt` first. If the console goes down, the next start keeps it as `trail-crash.txt` and says so in Logs.
+- Fixed: Update is refused while any game is open.
+- Updating from inside the app is paused on GitHub until this has been checked on a real PS5.
+
 ## 0.9.54 beta (January 2, 2027)
 
 - New: PC mods and maps for Black Ops III are read for shader sets they use but don't carry. Only then does MADHOUSE mention `core_common.ff`.

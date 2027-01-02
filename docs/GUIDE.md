@@ -51,13 +51,11 @@ MADHOUSE looks here for a new version when it starts and every six hours. When t
 
 1. Close your game.
 2. Press **Update**, then **Update now**.
-3. Wait on the loading screen. MADHOUSE downloads the new version, checks it, replaces the old file and starts it.
+3. MADHOUSE downloads the new version, checks it and saves it over the old file. It starts the next time you load MADHOUSE.
 
-<img src="images/update.jpg" width="640" alt="The update screen">
+If the download is damaged or stops early, nothing is changed.
 
-If the download is damaged or stops early, nothing is changed. If MADHOUSE says it couldn't start by itself, load `madhouse.elf` again the way you always do.
-
-**By hand**, or if you have 0.7.0 or older: download the new `madhouse.elf`, copy it over the old one and run it. The old version closes by itself.
+**By hand**, or if you have 0.9.54 or older: download the new `madhouse.elf` and copy it over the old one. Restart the PS5, then load it. Don't load it while an older version is running.
 
 That's all. **Don't delete the icon or `/data/madhouse`.** That folder holds your mods, settings and covers. Read the [changelog](../CHANGELOG.md) to see what's new.
 

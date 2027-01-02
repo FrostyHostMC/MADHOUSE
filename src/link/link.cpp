@@ -192,7 +192,13 @@ static void serve(int s) {
       else if (u == "/quit") { code = 200; out = "ok"; running = false; } } catch (const exception &x) { code = 500; out = x.what(); fail(string("link: ") + x.what()); } }
   char h[200]; snprintf(h, sizeof h, "HTTP/1.0 %d X\r\nContent-Type: text/plain\r\nContent-Length: %zu\r\n\r\n", code, out.size()); put(s, h, strlen(h)); put(s, out); close(s);
 }
+#ifndef MOCK
+#include "../hold.h"
+#endif
 int main() {
+#ifndef MOCK
+  hold_self();
+#endif
   signal(SIGPIPE, SIG_IGN); srand((unsigned)(time(0) ^ getpid())); int l = socket(AF_INET, SOCK_STREAM, 0), one = 1; setsockopt(l, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(LK_PORT); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); bool up = false; for (int i = 0; i < 20 && !(up = !::bind(l, (sockaddr *)&a, sizeof a)); i++) sleep(1); if (!up || listen(l, 8)) return 1;
   rtc::InitLogger(rtc::LogLevel::Error, [](rtc::LogLevel, string m) { LOG("%s\n", m.c_str()); }); thread mp(map_loop); LOG("ready\n");
   while (running) { timeval tv{1, 0}; fd_set f; FD_ZERO(&f); FD_SET(l, &f); if (select(l + 1, &f, 0, 0, &tv) <= 0) continue; int s = accept(l, 0, 0); if (s < 0) continue;

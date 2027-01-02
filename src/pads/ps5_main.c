@@ -283,8 +283,10 @@ static void check_flags(long now)
     }
 }
 
+#include "../hold.h"
 int main(void)
 {
+    hold_self();
     web_cfg wc;
     char ip[16];
     const char *why = "stop requested";
