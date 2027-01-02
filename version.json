@@ -1,14 +1,12 @@
 {
- "version": "0.9.40",
- "sha256": "332b3e1ab447a896ce42bb032d357aa7e92b14ade7e67ee44657737586812dd8",
- "size": 6916344,
+ "version": "0.9.41",
+ "sha256": "6028f009817a0e58504be897104caa8d9f046334e321ee919c0ef28172230931",
+ "size": 6965688,
  "notes": [
-  "A menu inside PS5 games: hold L3 and R3",
-  "LEGO Batman and other games with a working title take their mods",
-  "Messages that say which mods are in and what runs",
-  "Frame rate counter with its own switch",
-  "PS2 disc images: mods, cheats and texture packs",
-  "More games found on USB and extended drives",
-  "MADHOUSE updates itself"
+  "ReShade presets: pick one and the others switch off, while you play",
+  "The menu in the game has pages, your own buttons and an off switch",
+  "Messages at the top right with the MADHOUSE picture",
+  "Black Ops III: converted maps and mods go to the right place",
+  "Clearer words when a mod can't be used"
  ]
 }

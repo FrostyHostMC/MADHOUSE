@@ -137,6 +137,6 @@ Not every game in this list is on the PS5. They're here because they show what t
 
 ## Still waiting for a first try
 
-- Everything new in 0.9.40.
+- Everything new in 0.9.40 and 0.9.41.
 
 These pass on the test setup, which is a PC with stand-in games: C# scripts for Unity games, GTA IV scripts, Skyrim plugins, mods inside packed game files, merging, OpenIV and FOMOD installers, mod updates, Save a report, Blueprint mods, split screen, DualShock 4 controllers (MADDS4), PS4 games on extended storage, and using MADHOUSE away from home. A result for any of them is very welcome.

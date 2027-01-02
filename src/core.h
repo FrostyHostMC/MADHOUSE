@@ -457,6 +457,7 @@ static int all_lower(gmap *m, const char *dst) {   /* is everything in this game
   for (int i = 0; i < m->n; i++) if (!strncasecmp(m->e[i].path, dst, n)) { k++; if (strcmp(m->e[i].path, m->e[i].low)) return 0; } return wr = k > 0;
 }
 #include "plug.h"
+#include "cod.h"
 /* C# script mods: what each DLL is, and which files travel with one. Gives 1 script, 2 skip, 3 can't run, 0 not ours */
 #define CSEXT ".json|.cfg|.ini|.xml|.csv|.txt|.yaml|.yml|.toml|.lang|.png|.jpg|.jpeg"
 static int cs_kind(plan *p, const char *root, item *it, const char *l, int unity, char *dst, size_t dn) {
@@ -512,7 +513,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
       if (unreal && in(x, ".pak|.utoc")) { int sc = 1 + 2 * (strstr(m->e[i].low, "content/paks/") != 0); if (sc > bp) { bp = sc; strcpy(paks, cur); } }
       if (creation && !datad[0] && in(x, ".bsa|.ba2|.esm")) strcpy(datad, cur); } }
   /* pass 1: same name as a game file. Longest matching folder tail wins. */
-  int ids = 0; for (int i = 0; i < m->n && !ids; i++) ids = base(m->e[i].low)[0] == '#';
+  int bo3 = bo3_game(g); int ids = 0; for (int i = 0; i < m->n && !ids; i++) ids = base(m->e[i].low)[0] == '#';
   int *hit = malloc((p->n + 1) * sizeof(int)); typedef struct { char from[256], to[256]; int n; } shift; shift sh[64]; int ns = 0;
   for (int i = 0; i < p->n; i++) {
     item *it = &p->v[i]; hit[i] = -1; char l[P], l2[P]; if (it->st == SKIP) continue; snprintf(l, sizeof l, "%s", PTH(it)); lower(l); platform_name(l, l2, sizeof l2, g->ps5);
@@ -535,6 +536,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
       if (ends(b, ".entity.patch.json")) { char f[P]; it->conv = -1; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) continue; char *w = why_buf(); it->st = ge_judge(f, w, 220) ? TRY : NO; it->why = w; if (it->st == TRY) { it->scr = 8; it->dst = strdup("glacier/e"); } continue; }
       if (strstr(b, ".entity.") || strstr(b, ".contract.json") || strstr(b, ".material.json") || strstr(b, ".sfx.wem") || (!strcmp(b, "manifest.json") && it->size > 20)) { it->conv = -1; it->st = strcmp(b, "manifest.json") ? NO : SKIP; it->why = "Made for Simple Mod Framework, which builds the mod on a PC first. Look for a version of this mod with an .rpkg file"; continue; } }
 #endif
+    if (bo3) { char sd[P]; int bk = bo3_kind(p, m, root, it, md->name, sd, sizeof sd); if (bk) { it->conv = -1; if (bk == 3) { it->st = NO; continue; } it->scr = 9; it->dst = strdup(sd); it->st = TRY; continue; } }
     if (g->ps5 && !x4) { char sd[P]; int lk = lo_kind(g->name, p, root, it, l, md->name, sd, sizeof sd); if (lk) { it->conv = -1; if (lk == 2) { it->st = SKIP; continue; } if (lk == 3) { it->st = NO; continue; } it->scr = 9; it->dst = strdup(sd); it->st = TRY; continue; } }
     if (g->ps5) { char sd[P]; int ck = x4 ? x4_kind(p, root, m, it, l, md->name, sd, sizeof sd) : cs_kind(p, root, it, l, unity, sd, sizeof sd); if (ck) { it->conv = -1; if (ck == 2) { it->st = SKIP; continue; } if (ck == 3) { it->st = NO; continue; } if (it->size > (8 << 20)) { it->st = NO; it->why = "Too big to go into a running game (the limit is 8 MB)"; continue; }
         it->scr = 6; it->dst = strdup(sd); it->st = it->rank == 1 && x4 ? TRY : OK; if (!x4) it->why = strcmp(ext(l), ".dll") ? "Belongs to a C# script" : "C# script, runs in MADHOUSE's own engine"; continue; } }
@@ -616,6 +618,8 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
       int least = 1001; for (const char *s = p->opts; *s; s += strcspn(s, "\n") + 1) { int z = (int)strcspn(s, "\n"), all = 0, no = 0; for (int i = 0; i < p->n; i++) { char c[P], *q[64]; snprintf(c, P, "%s", p->v[i].src); int n = split(c, q, 64); if (n <= p->depth + 1 || p->v[i].st == SKIP || (int)strlen(q[p->depth]) != z || strncmp(q[p->depth], s, z)) continue; all++; no += p->v[i].st == NO; } int r = all ? no * 1000 / all : 1000; if (r < least) { least = r; snprintf(pick, sizeof pick, "%.*s", z, s); } if (!s[z]) break; } }
     for (int i = 0; i < p->n; i++) { char c[P], *z[64]; snprintf(c, P, "%s", p->v[i].src); int n = split(c, z, 64); if (n <= p->depth + 1 || !strcmp(z[p->depth], pick)) continue; snprintf(w, sizeof w, "%.127s\n", z[p->depth]); if (strstr(p->opts, w)) { p->v[i].st = SKIP; p->v[i].why = "Another option of this mod"; free(p->v[i].dst); p->v[i].dst = 0; } }
   }
+  /* an Unreal mod is two or three files that only work together: when one can't be used, none of them is ready */
+  if (!md->force) for (int i = 0; i < p->n; i++) { if (p->v[i].st != NO || !in(ext(p->v[i].src), ".utoc|.ucas|.pak")) continue; size_t z = strlen(p->v[i].src) - strlen(ext(p->v[i].src)); for (int q = 0; q < p->n; q++) if (q != i && p->v[q].st <= TRY && in(ext(p->v[q].src), ".utoc|.ucas|.pak") && strlen(p->v[q].src) - strlen(ext(p->v[q].src)) == z && !strncasecmp(p->v[q].src, p->v[i].src, z)) { p->v[q].st = NO; p->v[q].why = "Only works together with the file of the same name that can't be used"; } }
   disc_plan(g, m, p);
 }
 static void plan_save(const char *tid, mod *md, plan *p) {

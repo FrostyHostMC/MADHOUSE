@@ -47,6 +47,7 @@ long plat_mtime(const char *rel) { char p[1100]; norm(rel, p, sizeof p); pthread
 void plat_log(const char *s, size_t n) { pthread_mutex_lock(&L); post('L', "", s, n); pthread_mutex_unlock(&L); }
 void box_say(const char *s) { pthread_mutex_lock(&L); post('M', "", s, strlen(s)); pthread_mutex_unlock(&L); }
 
+int box_pop(const char *s) { if (fd_ < 0 || !go_) return -1; pthread_mutex_lock(&L); post('P', "", s, strlen(s)); pthread_mutex_unlock(&L); return 0; }
 static int all(int s, const char *b, size_t n) { while (n) { ssize_t k = send(s, b, n, MSG_NOSIGNAL); if (k < 0 && errno == EINTR) continue; if (k <= 0) return -1; b += k; n -= k; } return 0; }
 static int dial(void) {
   struct sockaddr_in a; memset(&a, 0, sizeof a);

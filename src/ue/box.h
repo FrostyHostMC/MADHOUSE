@@ -5,6 +5,7 @@
 #include <stddef.h>
 int   box_open(double wait);                               /* 0 ready, 1 told not to run, <0 couldn't connect (-errno) */
 void  box_run(void);                                       /* keeps both sides in step from its own thread */
+int   box_pop(const char *s);                               /* a message on the screen, shown by the app; -1 when it can't be reached */
 void  box_say(const char *why);                            /* a line for the Picture page */
 char *plat_get(const char *rel, size_t *n);                /* a copy, always ends in a zero; free it */
 int   plat_put(const char *rel, const void *d, size_t n);

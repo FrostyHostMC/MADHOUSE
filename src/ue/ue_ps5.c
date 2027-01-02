@@ -28,7 +28,7 @@ static pthread_mutex_t KL=PTHREAD_MUTEX_INITIALIZER;
 #define K_IN pthread_mutex_lock(&KL)
 #define K_OUT pthread_mutex_unlock(&KL)
 double plat_now(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return t.tv_sec+t.tv_nsec/1e9;}
-void plat_notify(const char*m){struct{char pad[45];char msg[3075];}r;memset(&r,0,sizeof r);strncpy(r.msg,m,sizeof r.msg-1);sceKernelSendNotificationRequest(0,&r,sizeof r,0);}
+void plat_notify(const char*m){if(!box_pop(m))return;struct{char pad[45];char msg[3075];}r;memset(&r,0,sizeof r);strncpy(r.msg,m,sizeof r.msg-1);sceKernelSendNotificationRequest(0,&r,sizeof r,0);}
 /* The channel's pipe points at system memory after use, and the console frees what a closing pipe points at. Hold one extra
  * reference so closing the game never tears it down. nexHEN does this too since December 2026; then there is nothing to do. */
 static void keep_pipe(void){
@@ -39,7 +39,9 @@ static void keep_pipe(void){
 /* Controller: the game has already opened it, so ask for its handle and read the current state */
 static int(*pad_handle)(int,int,int),(*pad_state)(int,void*),(*pad_user)(int*);
 static void pad_find(void){pad_handle=(void*)plat_sym("libScePad.sprx","scePadGetHandle");pad_state=(void*)plat_sym("libScePad.sprx","scePadReadState");pad_user=(void*)plat_sym("libSceUserService.sprx","sceUserServiceGetInitialUser");if(!pad_handle||!pad_state||!pad_user)eng_log("the controller can't be read in this game");}
+extern volatile int menu_open; int menu_mine(void);
 int plat_pad(eng_pad*o){
+  if(menu_open&&!menu_mine()){memset(o,0,sizeof*o);return 0;}
   static int h=-1;static double next; int(*handle)(int,int,int)=pad_handle,(*state)(int,void*)=pad_state,(*user)(int*)=pad_user;
   if(!handle||!state||!user)return -1; if(h<0){int u;if(plat_now()<next)return -1;next=plat_now()+1;if(user(&u)||(h=handle(u,0,0))<0)return -1;}
   union{uint8_t b[512];uint32_t w;}d;memset(&d,0,sizeof d);if(state(h,&d)){h=-1;return -1;} if(!d.b[76]||d.w>>31){o->buttons=0;o->touch=0;return 0;}

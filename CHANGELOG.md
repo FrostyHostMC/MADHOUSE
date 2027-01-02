@@ -9,6 +9,20 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.41 beta (January 1, 2027)
+
+- New: all ReShade presets of a game in one list, in the app and in the menu inside the game. Choosing one switches the other presets off, without closing the game.
+- New: a switch for each effect in a preset.
+- New: the menu inside the game has pages (L1 and R1), a choice of 8 button combinations, and an off switch that leaves mods and settings alone. Mods get no button presses while it's open.
+- New: messages use the PS5's own cards at the top right, with a picture. Falls back to the old ones by itself. Switch: **Settings > Messages at the top right**.
+- New: Black Ops III on PS4: converted maps and mods are placed for BO3-Customs. The SPRX itself isn't included.
+- Changed: Resolution scale is now called Upscaling, with names like Quality and Performance. It uses the game's own upscaler. DLSS itself needs an NVIDIA card.
+- Fixed: a mod whose main file can't be used said "Ready, except 1 file".
+- Fixed: PS4 games MADHOUSE hadn't read yet were called PS5 games.
+- Fixed: error 0x80020060 at Play now says what it means: the jailbreak that's running can't unlock that game's package.
+- Known: models and textures made for PC can look checkered on PS5, because the PS5 stores textures in another order.
+- Not yet tried on a real PS5.
+
 ## 0.9.40 beta (January 1, 2027)
 
 - New: a menu inside running PS5 games (hold L3 and R3). It comes along when a picture setting or script mod is on, or always with **Picture > MADHOUSE menu in the game**. The game gets no buttons while it's open. Needs nexHEN.

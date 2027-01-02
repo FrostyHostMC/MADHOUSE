@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.40_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.41_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,17 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.40
+## What's new in 0.9.41
+
+- **ReShade presets, one at a time.** Every preset you added is in one list. Pick one and the others switch off, while the game runs. Each effect in it has its own switch.
+- **The menu in the game has pages** for ReShade, graphics, mods and the menu itself. Choose which buttons open it, or hide it. Your mods keep working without it.
+- **Messages at the top right** with the MADHOUSE picture, like downloads. If your console can't show them, they stay at the top left.
+- **Black Ops III (PS4):** maps and mods converted with [PS4-BO3-Customs](https://github.com/ItsJokerZz/PS4-BO3-Customs) go to the right folders by themselves. Maps for PC have to be converted on a PC first.
+- **Clearer words:** a mod with a file that can't be used no longer says it's ready, and MADHOUSE says why. PS4 games are no longer called PS5 games.
+
+**Tested on a PC only, not on a PS5 yet.**
+
+## What was new in 0.9.40
 
 - **A menu inside the running game.** Hold **L3 and R3**. Change the frame rate, look, resolution and more while you play. Mods you switch there change when you close the game. Needs nexHEN and a PS5 game.
 - **More messages.** When a game starts you see which mods are in, and what runs or doesn't.

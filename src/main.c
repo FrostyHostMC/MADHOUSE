@@ -9,7 +9,7 @@
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.40"
+#define MH_VERSION "0.9.41"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -43,9 +43,25 @@ int sceUserServiceInitialize(void *);
 /* the SDK's way into system memory isn't safe from two threads at once; everything here that uses it takes KL */
 static pthread_mutex_t KL;                       /* recursive, set up first thing in console_init */
 static void *sym(const char *n) { pthread_mutex_lock(&KL); void *p = dlsym(RTLD_DEFAULT, n); if (!p) p = (void *)kernel_dynlib_dlsym(getpid(), 0x2001, n); pthread_mutex_unlock(&KL); if (!p) printf("madhouse: %s missing\n", n); return p; }
+#ifndef MH_PS4
+/* The messages downloads use: top right, with a picture. The console's own notification service takes them as JSON. Anything wrong here
+ * and the plain message at the top left is used instead. Template from John Tornblom's SDK sample by LightningMods */
+#define ICONF HOME "/notify.png"
+static int note_card(const char *t) {
+  static int (*send_)(int, _Bool, const char *); static int tried, no; static pthread_mutex_t nl = PTHREAD_MUTEX_INITIALIZER; if (isfile(HOME "/plain-messages")) return -1; pthread_mutex_lock(&nl);
+  if (!tried) { tried = 1; size_t z = 0; char *o = slurp(ICONF, 1 << 20, &z); if (!o || z != notify_png_len || memcmp(o, a_notify_png, z)) { mkdirs(HOME); spit(ICONF, a_notify_png, notify_png_len); } free(o); chmod(ICONF, 0644); pthread_mutex_lock(&KL); void *h = dlopen("libSceNotification.sprx", RTLD_LAZY); if (h) send_ = dlsym(h, "sceNotificationSend"); pthread_mutex_unlock(&KL); if (!send_) printf("madhouse: no message cards on this console\n"); }
+  int r = -1; if (send_ && no < 3) { char line[600]; size_t k = 0; for (const char *q = t; *q && k < sizeof line - 3; q++) { if (*q == '\n') { if (k && !strchr(".:,!?", line[k - 1])) line[k++] = ','; line[k++] = ' '; } else line[k++] = *q; } line[k] = 0; time_t now = time(0); struct tm tm; gmtime_r(&now, &tm); char when[40]; strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%S.000Z", &tm); static unsigned seq; sb b = { 0 };
+#define ICO "\"icon\":{\"type\":\"Url\",\"parameters\":{\"url\":\"/user" ICONF "\"}}"
+    sbs(&b, "{\"rawData\":{\"viewTemplateType\":\"InteractiveToastTemplateB\",\"channelType\":\"Downloads\",\"useCaseId\":\"IDC\",\"toastOverwriteType\":\"No\",\"isImmediate\":true,\"priority\":100,\"viewData\":{" ICO ",\"message\":{\"body\":"); sbj(&b, line); sbs(&b, "},\"subMessage\":{\"body\":\"MADHOUSE\"},\"actions\":[]},\"platformViews\":{\"previewDisabled\":{\"viewData\":{" ICO ",\"message\":{\"body\":"); sbj(&b, line); sbf(&b, "}}}}},\"createdDateTime\":\"%s\",\"localNotificationId\":\"%u\"}", when, 0x4D480000u + ((unsigned)now * 64u + seq++ % 64u) % 0x7FFFFFu);
+    if (b.s) r = send_(0xFE, 1, b.s); free(b.s); if (r) { no++; printf("madhouse: message card refused: %x\n", (unsigned)r); } else no = 0; }
+  pthread_mutex_unlock(&nl); return r;
+}
+#else
+static int note_card(const char *t) { (void)t; return -1; }
+#endif
 static void note(const char *f, ...) {
-  static int (*fn)(int, notify_t *, size_t, int); static int tried; notify_t n; va_list a; if (!tried) { tried = 1; fn = sym("sceKernelSendNotificationRequest"); }
-  memset(&n, 0, sizeof n); va_start(a, f); vsnprintf(n.msg, sizeof n.msg, f, a); va_end(a); if (fn) fn(0, &n, sizeof n, 0);
+  static int (*fn)(int, notify_t *, size_t, int); static int tried; notify_t n; va_list a; memset(&n, 0, sizeof n); va_start(a, f); vsnprintf(n.msg, sizeof n.msg, f, a); va_end(a); if (!note_card(n.msg)) return;
+  if (!tried) { tried = 1; fn = sym("sceKernelSendNotificationRequest"); } if (fn) fn(0, &n, sizeof n, 0);
 }
 /* Plain blocking HTTP/1.1. libSceHttp2 ties itself to the thread that set it up, and requests here come from many threads. */
 #include "roots.h"
@@ -199,9 +215,10 @@ out: free(d); pthread_mutex_unlock(&one); return r;
 static int pc_plugins(const char *tid); static int pc_fetch(const game *g); static void pc_serve(int s); static void pc_json(sb *b, const char *tid);
 static int game_running(const char *tid); static void redo_mark(const char *id, char *o);
 static int reapply(game *g, const char *okmsg) {
-  { char wr0[P]; if (!win_get(g->id, wr0) && game_running(g->id)) { char p[P]; redo_mark(g->id, p); mkdirs(HOME "/index"); spit(p, "2", 1); menu_write(g->id); done(0, "Saved. %s is open, so this goes on by itself when you close it.", g->name); return 0; } }
+  { char wr0[P]; if (!win_get(g->id, wr0) && game_running(g->id)) { char p[P]; redo_mark(g->id, p); mkdirs(HOME "/index"); spit(p, "2", 1); { char w3[220]; scr_refresh(g->id, w3, sizeof w3); menu_write(g->id); } done(0, "Saved. %s is open, so this goes on by itself when you close it.", g->name); return 0; } }
   char why[200]; int f, c; if (apply(g, why, sizeof why, &f, &c)) { done(1, "%s", why); return -1; }
   forget_resume(g->id); where_is(g); made(g); { char mp[P]; snprintf(mp, sizeof mp, HOME "/mods/%s", g->id); utimes(mp, 0); }
+  if (f && lo_list.n && bo3_game(g)) { done(0, okmsg && !strcmp(okmsg, "Mod off.") ? "%s" : "%s Load BO3-Customs.sprx with the game, then look under CUSTOM.", okmsg ? okmsg : "Done."); return 0; }
   if (f && lo_list.n) { char lw[400]; int lr = lo_need(g, lw, sizeof lw); if (*lw) { done(lr != 0, "%s %s", okmsg ? okmsg : "Done.", lw); return 0; } done(0, "%s Open the game as usual, its mod loader is running.", okmsg ? okmsg : "Done."); return 0; }
   if (*made_no && (!okmsg || strstr(okmsg, made_who))) { done(1, "%s", made_no); return 0; }     /* another mod's trouble stays with that mod */
   if (f && *uc_said) { done(1, "%s %s", okmsg ? okmsg : "Done.", uc_said); return 0; }
@@ -362,11 +379,13 @@ static int other_game(game *g, mod *m, const char *file, const char *name, const
 }
 /* the mod says itself which game it's for: it goes there, wherever it was sent */
 static int its_game(game *g, const char *file, const char *name) { whose_t w; who_get(file, &w); if (w.st != 3 || !strcmp(w.tid, g->id)) return 0; game t; if (!getgame(w.tid, &t)) return 0; snprintf(moved, sizeof moved, "%.90s is for %.60s, so I put it there instead. ", name, t.name); *g = t; modded(g->id); return 1; }
+/* a mod that is only ReShade presets has no files to lay over the game, so it can change while the game runs */
+static int look_live(game *g, const mod *m) { ue_profile lp; if (!only_looks(g->id, m->id) || !game_running(g->id) || prof_load(g->id, &lp)) return 0; char w3[220] = ""; if (scr_refresh(g->id, w3, sizeof w3)) done(1, "%s", w3); else done(0, m->on ? "%s shows now." : "%s is off now.", m->name); return 1; }
 static void newmsg(const mod *m, game *g) {
-  if (!m->on) { done(1, "%s was added, but nothing in it fits this game. Check that it was made for this game, or open it to see why.", m->name); return; }
+  if (!m->on) { char pf[P], wy[240] = ""; moddir(pf, g->id, m->id, "plan.json"); char *t = slurp(pf, 4 << 20, 0); J *j = t ? jparse(t) : 0, *l = j ? jg(j, "files") : 0; for (J *x = l ? l->c : 0; x && !*wy; x = x->next) { J *a = x->c, *c = a && a->next && a->next->next ? a->next->next->next : 0; if (a && a->n == NO && c && c->s && strncmp(c->s, "Only works together", 19)) snprintf(wy, sizeof wy, "%s", c->s); } jfree(j); free(t); if (*wy) done(1, "%s was added, but it can't be used here: %s.", m->name, wy); else done(1, "%s was added, but nothing in it fits this game. Check that it was made for this game.", m->name); return; }
   /* mods that waited for something this one brings */
   char woke[160] = ""; mod *ms; int n = mods_of(g->id, &ms); for (int i = 0; i < n; i++) if (!ms[i].on && !(ms[i].nok + ms[i].ntry) && ms[i].nno && strcmp(ms[i].id, m->id) && !replan(g, &ms[i])) { if (ms[i].nok + ms[i].ntry) { ms[i].on = 1; snprintf(woke, sizeof woke, " %.100s was waiting for it and is on too.", ms[i].name); } mod_save(g->id, &ms[i]); } free(ms);
-  char t[600]; snprintf(t, sizeof t, "%s is on.%s%s", m->name, woke, m->nno ? " Some parts don't fit this game, open it to see which." : ""); reapply(g, t);
+  char t[600]; snprintf(t, sizeof t, "%s is on.%s%s", m->name, woke, m->nno ? " Some parts don't fit this game, open it to see which." : ""); look_mod(g->id, m->id, 1); if (!look_live(g, m)) reapply(g, t);
 }
 /* Neither site needs an account to look. Only the game's name is sent. */
 static void plain_name(const char *s, char *o, size_t n) {   /* letters and digits only; roman numerals and digits count as the same */
@@ -453,7 +472,7 @@ static void run_job(jobt *j) {
     its_game(&g, p, j->name); if (learn_now(&g)) { park(&g, p, j->name, j->a); return; } if (!add_mod(&g, p, j->name, j->a, &m, 0) && !took_over(&g, &m) && !other_game(&g, &m, p, j->name, j->a)) newmsg(&m, &g); unlink(p);
   } else if (!strcmp(j->act, "mod")) {
     if (!mod_load(g.id, j->mid, &m)) return; int was = m.on;
-    if (!strcmp(j->a, "on") || !strcmp(j->a, "off")) { m.on = j->a[1] == 'n'; mod_save(g.id, &m); if (reapply(&g, m.on ? "Mod on." : "Mod off.")) { m.on = was; mod_save(g.id, &m); } }
+    if (!strcmp(j->a, "on") || !strcmp(j->a, "off")) { m.on = j->a[1] == 'n'; mod_save(g.id, &m); look_mod(g.id, m.id, m.on); if (look_live(&g, &m)) return; if (reapply(&g, m.on ? "Mod on." : "Mod off.")) { m.on = was; mod_save(g.id, &m); } }
     else if (!strcmp(j->a, "del")) { m.on = 0; mod_save(g.id, &m); if (was && reapply(&g, 0)) { m.on = 1; mod_save(g.id, &m); return; } mod_erase(g.id, &m); touch_game(g.id); done(0, "%s is gone: off the game, out of MADHOUSE and out of the inbox.", m.name); }
     else if (!strcmp(j->a, "update")) mod_update(&g, &m, !strcmp(j->name, "auto"));
     else if (!strcmp(j->a, "back")) go_back(&g, &m);
@@ -464,11 +483,13 @@ static void run_job(jobt *j) {
     else if (!strcmp(j->a, "option")) { snprintf(m.option, sizeof m.option, "%.2047s", j->name); replan(&g, &m); mod_save(g.id, &m); if (m.on) reapply(&g, "Option changed."); else done(0, "Option changed."); }
     else if (!strcmp(j->a, "up") || !strcmp(j->a, "down")) { mod *ms; int n = mods_of(g.id, &ms); for (int i = 0; i < n; i++) if (!strcmp(ms[i].id, m.id)) { int k = j->a[0] == 'u' ? i - 1 : i + 1; if (k >= 0 && k < n) { mod t = ms[i]; ms[i] = ms[k]; ms[k] = t; } break; } for (int i = 0; i < n; i++) if (ms[i].order != i) { ms[i].order = i; mod_save(g.id, &ms[i]); } free(ms); reapply(&g, "Order changed."); }
   } else if (!strcmp(j->act, "display")) {         /* a choice in the Picture tab; takes effect in a running game too */
-    disp d, was; disp_load(g.id, &d); was = d; if (!j->a[0]) memset(&d, 0, sizeof d); else snprintf(d.v[dk(j->a)], 16, "%.15s", j->name); char why[220] = "", tree[P], lay[P] = "", o[P]; int any = 0; for (int i = 0; i < NDK; i++) any |= d.v[i][0]; ue_profile pr;
+    disp d, was; disp_load(g.id, &d); was = d; if (!j->a[0]) memset(&d, 0, sizeof d); else snprintf(d.v[dk(j->a)], 16, "%.15s", j->name); if (!strcmp(j->a, "look")) { *d.v[dk("fx")] = 0; look_only(g.id, j->name); looks *l = *j->name ? 0 : malloc(sizeof *l); if (l) { char c2[16]; looks_get(g.id, l); look_now(g.id, &d, l, c2); if (*c2) strcpy(d.v[dk("fx")], "0"); free(l); } } char why[220] = "", tree[P], lay[P] = "", o[P]; int any = 0; for (int i = 0; i < NDK; i++) any |= d.v[i][0]; ue_profile pr;
     own_file(g.id, o); char *t = slurp(o, 8192, 0); if (t) { t[strcspn(t, "\n")] = 0; snprintf(lay, sizeof lay, "%s", t); free(t); } else if (!find_backport(LAY, g.id, lay)) lay[0] = 0; int opened = 0; find_tree(&g, tree); if (any && !tree[0] && prof_load(g.id, &pr)) opened = tree_open(&g, tree);
     int sr = any ? scr_study(g.id, tree, lay, why, sizeof why) : 0; tree_close(&g, opened); int later = sr && !tree[0] && g.ps5; if (sr && !later && prof_load(g.id, &pr)) { done(1, "%s", why); return; }
     if (any && !later && prof_load(g.id, &pr)) { done(1, "Couldn't study this game"); return; }
     where_is(&g); forget_resume(g.id); if (disp_save(g.id, &d) || scr_refresh(g.id, why, sizeof why)) { disp_save(g.id, &was); done(1, "%s", *why ? why : "Couldn't save the setting"); return; } done(0, any ? part_running() ? "Saved. You'll see it in the game in a moment." : "Saved. It starts the next time you open the game." : "Picture settings are back to the game's own.");
+  } else if (!strcmp(j->act, "tech")) {            /* one effect inside the look that shows now */
+    looks *l = malloc(sizeof *l); disp d; char cur[16] = "", why[220] = ""; if (!l) return; looks_get(g.id, l); disp_load(g.id, &d); look_now(g.id, &d, l, cur); free(l); if (!*cur || tech_set(g.id, cur, j->a, *j->name == '1') || scr_refresh(g.id, why, sizeof why)) done(1, "%s", *why ? why : "That effect couldn't be changed."); else done(0, part_running() ? "Saved. You'll see it in the game in a moment." : "Saved.");
   } else if (!strcmp(j->act, "resume")) {          /* back to how it was before the restart */
     const char *tid = g.id; char p[P], q2[P]; char *t = slurp(TF("resume"), 1 << 16, 0); if (!t) { done(1, "There's nothing to turn back on"); return; } mod *ms; int n = mods_of(tid, &ms); for (int i = 0; i < n; i++) if (strstr(t, ms[i].id)) { ms[i].on = 1; mod_save(tid, &ms[i]); } free(t);
     if (isfile(TF("resume.set"))) { snprintf(q2, sizeof q2, UEDIR "/%s", tid); mkdirs(q2); snprintf(q2, sizeof q2, UEDIR "/%s/display.set", tid); copyfile(p, q2); }
@@ -599,7 +620,7 @@ static void w_state(int s) {
 #ifdef MH_PS4
   sbs(&b, ",\"ps4\":1");
 #endif
-  sbf(&b, ",\"mu\":{\"run\":%d,\"at\":%d,\"of\":%d,\"last\":%.0f,\"auto\":%d,\"err\":", MU.run || MU.want, MU.at, MU.of, mu_last ? difftime(time(0), mu_last) : -1, isfile(AUTOUP)); sbj(&b, MU.err); sbf(&b, "},\"selfup\":%d,\"popups\":%d", !isfile(HOME "/update-by-hand"), !isfile(HOME "/no-popups")); } sbs(&b, ",\"games\":[");
+  sbf(&b, ",\"mu\":{\"run\":%d,\"at\":%d,\"of\":%d,\"last\":%.0f,\"auto\":%d,\"err\":", MU.run || MU.want, MU.at, MU.of, mu_last ? difftime(time(0), mu_last) : -1, isfile(AUTOUP)); sbj(&b, MU.err); sbf(&b, "},\"selfup\":%d,\"popups\":%d", !isfile(HOME "/update-by-hand"), !isfile(HOME "/no-popups")); sbf(&b, ",\"cards\":%d", !isfile(HOME "/plain-messages")); } sbs(&b, ",\"games\":[");
   static game a[MAXG]; int n = NG; memcpy(a, GM, sizeof a);
   for (int i = 0; i < n; i++) { static struct { char id[16]; int gen, c, on, up; } sc[MAXG]; int c, on, nu; if (sc[i].gen == mod_gen && !strcmp(sc[i].id, a[i].id)) { c = sc[i].c; on = sc[i].on; nu = sc[i].up; } else { int gn = mod_gen; mod *ms; c = mods_of(a[i].id, &ms); on = nu = 0; for (int k = 0; k < c; k++) on += ms[k].on; free(ms); if (c) upd_count(a[i].id, &nu); strcpy(sc[i].id, a[i].id); sc[i].gen = gn; sc[i].c = c; sc[i].on = on; sc[i].up = nu; } sbs(&b, i ? ",{\"id\":" : "{\"id\":"); sbj(&b, a[i].id); sbs(&b, ",\"name\":"); sbj(&b, a[i].name); sbs(&b, ",\"engine\":"); sbj(&b, a[i].engine); sbs(&b, ",\"src\":"); sbj(&b, a[i].src); sbs(&b, ",\"ver\":"); sbj(&b, a[i].ver); sbf(&b, ",\"up\":%d,\"ps5\":%d,\"files\":%d,\"mods\":%d,\"on\":%d,\"t\":%ld}", nu, a[i].ps5, a[i].files, c, on, modded_at(a[i].id, c)); }
   pthread_mutex_unlock(&GL); sbs(&b, "]}"); reply(s, 200, "application/json", b.s, b.n); free(b.s);
@@ -651,8 +672,8 @@ static void w_game(int s, const char *tid) {
   { game lg; int lf = apr_flag(tid); sbf(&b, "],\"loader\":%d", lf < 0 ? 2 : getgame(tid, &lg) && apr_used(&lg) ? 1 : 0); } { game lg; const plo *l = getgame(tid, &lg) ? lo_game(lg.name) : 0; if (l) { sbs(&b, ",\"lo\":["); sbj(&b, l->name); sbf(&b, ",%d]", !lo_off(l)); } } pc_json(&b, tid); sbf(&b, ",\"rep\":%d,\"sample\":%d,\"drop\":[", isfile(HOME "/report.zip"), isfile(HOME "/sample.zip")); int k = 0; for (int i = 0; DROP[i]; i++) k = drop_list(&b, k, DROP[i], tid); { char lf[P]; snprintf(lf, sizeof lf, UEDIR "/%s/lua", tid); sbf(&b, "],\"scripts\":%d,\"nexhen\":%d,\"keys\":[", isfile(lf), isfile(NXH "/config.ini") || isfile(NXH "/plugins.ini")); }
   { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/keys.txt", tid); char *t = slurp(p, 1 << 18, 0), *e; int c = 0; for (char *s2 = t; s2 && (e = strchr(s2, '\n')); s2 = e + 1) { *e = 0; char *x = strchr(s2, '|'), *y = x ? strchr(x + 1, '|') : 0; if (!y) continue; *x = *y = 0; sbs(&b, c++ ? ",[" : "["); sbj(&b, s2); sbs(&b, ","); sbj(&b, x + 1); sbs(&b, ","); sbj(&b, y + 1); sbs(&b, "]"); } free(t);
     snprintf(p, sizeof p, UEDIR "/%s/log.txt", tid); size_t z = 0; t = slurp(p, 8 << 20, &z); sbs(&b, "],"); key_mods(&b, tid); sbs(&b, "\"log\":"); sbj(&b, t ? t + (z > 6000 ? z - 6000 : 0) : ""); free(t); }
-  { disp d; disp_load(tid, &d); ue_profile pr; int k2 = !prof_load(tid, &pr); sbs(&b, ",\"display\":{"); for (int i = 0, c = 0; i < NDK; i++) if (d.v[i][0]) sbf(&b, "%s\"%s\":\"%s\"", c++ ? "," : "", DK[i].k, d.v[i]); char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/preset-mod.ini", tid);
-    sbf(&b, "},\"studied\":%d,\"unreal\":%d,\"fxok\":%d,\"rateok\":%d,\"modlook\":%d,\"stats\":[", k2, k2 && pr.unreal, k2 && (pr.got[GOT_FLIP] || pr.got[GOT_CPUFLIP]) && pr.got[GOT_REG] && pr.got[GOT_ATTR], k2 && pr.got[GOT_RATE], isfile(p));
+  { disp d; disp_load(tid, &d); ue_profile pr; int k2 = !prof_load(tid, &pr); looks *ls = malloc(sizeof *ls); char cur[16] = ""; sbs(&b, ",\"looks\":["); if (ls) { looks_get(tid, ls); look_now(tid, &d, ls, cur); for (int i = 0; i < ls->n; i++) { sbs(&b, i ? ",[" : "["); sbj(&b, ls->v[i].id); sbs(&b, ","); sbj(&b, ls->v[i].name); sbs(&b, "]"); } } sbf(&b, "],\"look\":\"%s\",\"techs\":[", cur); if (ls && *cur) { char *tx = look_text(ls, cur); techt *tk = calloc(64, sizeof *tk); int tn = tk ? techs_of(tid, cur, tx, tk, 64) : 0; for (int i = 0; i < tn; i++) { sbf(&b, "%s[\"%s\",", i ? "," : "", tk[i].key); sbj(&b, tk[i].name); sbf(&b, ",%d,%d]", tk[i].on, tk[i].can); } free(tk); free(tx); } free(ls); sbs(&b, "]"); sbs(&b, ",\"display\":{"); for (int i = 0, c = 0; i < NDK; i++) if (d.v[i][0]) sbf(&b, "%s\"%s\":\"%s\"", c++ ? "," : "", DK[i].k, d.v[i]); char p[P]; snprintf(p, sizeof p, UEDIR "/%s/files/preset-mod.ini", tid);
+    sbf(&b, "},\"studied\":%d,\"unreal\":%d,\"fxok\":%d,\"rateok\":%d,\"stats\":[", k2, k2 && pr.unreal, k2 && (pr.got[GOT_FLIP] || pr.got[GOT_CPUFLIP]) && pr.got[GOT_REG] && pr.got[GOT_ATTR], k2 && pr.got[GOT_RATE]);
     snprintf(p, sizeof p, UEDIR "/%s/files/stats.txt", tid); struct stat ss; char *t = stat(p, &ss) ? 0 : slurp(p, 1000, 0), *sv; int c = 0; for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { if (c++) sbs(&b, ","); sbj(&b, l); } { char p2[P], wy[16] = ""; int nr = 0; snprintf(p2, sizeof p2, HOME "/mods/%s/resume", tid); char *r = slurp(p2, 1 << 16, 0); if (r) { snprintf(wy, sizeof wy, "%.*s", (int)strcspn(r, "\n"), r); for (char *x = r; *x; x++) nr += *x == '\n'; } free(r); sbf(&b, "],\"auto\":%d,\"resume\":%d,\"why\":", is_auto(tid), nr); sbj(&b, wy); } sbf(&b, ",\"live\":%d", t && time(0) - ss.st_mtime < 8); free(t); }
   { char p[P]; snprintf(p, sizeof p, HOME "/mods/%s/waiting", tid); char *t = slurp(p, 1 << 16, 0), *sv; int k3 = 0; sbs(&b, ",\"waiting\":["); for (char *l = t ? strtok_r(t, "\n", &sv) : 0; l; l = strtok_r(0, "\n", &sv)) { char *q = strchr(l, '\t'), *z = q ? strchr(q + 1, '\t') : 0; if (!z) continue; *z = 0; if (k3++) sbs(&b, ","); sbj(&b, q[1] ? q + 1 : base(l)); } free(t); sbf(&b, "],\"readnow\":%d", isfile((snprintf(p, sizeof p, HOME "/mods/%s/told", tid), p))); }
   { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); char *t = scr_on(tid) ? slurp(p, 500, 0) : 0; { char *w = 0, *r = 0; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); w = slurp(p, 300, 0); if (!w) {} else { snprintf(p, sizeof p, UEDIR "/%s/report.txt", tid); r = slurp(p, 1 << 20, 0); } if (!w && t && *t) { sb rb; report(tid, &rb); r = rb.s; } sbs(&b, ",\"lock\":"); sbj(&b, w ? w : ""); sbs(&b, ",\"report\":"); sbj(&b, r ? r : ""); free(w); free(r); snprintf(p, sizeof p, UEDIR "/%s/start.txt", tid); }
@@ -722,7 +743,7 @@ static void *play_go(void *u) {
   { game lg; char lw[400]; if (getgame(a.tid, &lg)) { int lr = lo_need(&lg, lw, sizeof lw); if (lr) note(lw + (strncmp(lw, "But ", 4) ? 0 : 4)); else if (*lw) sleep(5); } }   /* the loader comes before the game */
   snd_stop(); { game dg; if (getgame(a.tid, &dg) && is_disc(&dg)) { note("Opening PS5SX2. Choose %.100s there. With mods on, take the one that says MADHOUSE.", dg.name); snprintf(a.tid, sizeof a.tid, EMUID); } }   /* a disc is played in the emulator */
   for (int i = 0; i < 2; i++) { r = launch(a.tid); printf("madhouse: start %s: 0x%x\n", a.tid, r); if (r >= 0) break; sleep(2); if (big_app(run) > 0 && !strcmp(run, a.tid)) { r = 0; break; } }
-  if (r < 0) note("MADHOUSE couldn't start %s (0x%x). Start it from the home screen.", a.name, r); pthread_mutex_unlock(&one); return 0;
+  if (r == (int)0x80020060) note("The PS5 can't open %s. Its package can't be unlocked by the jailbreak that's running (0x80020060). Mods have nothing to do with it.", a.name); else if (r < 0) note("MADHOUSE couldn't start %s (0x%x). Start it from the home screen.", a.name, r); pthread_mutex_unlock(&one); return 0;
 }
 static void part_link(int s);
 #include "sound.h"
@@ -767,6 +788,7 @@ static void *client(void *u) {
       if (no && *no) { text(s, 409, no); goto out; } if (!no) { pthread_t th; if (pthread_create(&th, 0, up_go, 0)) up_stage(UP_FAIL, "The update didn't start."); else pthread_detach(th); } text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/snd")) { char vo[8], ms[24]; qarg(q, "n", nm, sizeof nm); qarg(q, "v", vo, sizeof vo); if (far || !same_box(s)) { text(s, 409, "elsewhere"); goto out; } if (!strcmp(nm, "way")) { snd_way(atoi(vo)); snd_on(1); text(s, 200, "ok"); goto out; } if (!strcmp(nm, "on") || !strcmp(nm, "new") || !strcmp(nm, "off")) { if (nm[1] == 'f') snd_stop(); else snd_on(nm[0] == 'n'); text(s, 200, "ok"); goto out; } int r = snd_play(nm, atoi(vo) / 100.f); snprintf(ms, sizeof ms, "%x", r); text(s, r < 0 ? 500 : 200, r < 0 ? ms : r ? "own" : "ok"); goto out; }
     if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
+    if (!strcmp(t, "/cards")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int off = *v2 == '0', bad = off ? spit(HOME "/plain-messages", "1", 1) : (unlink(HOME "/plain-messages"), 0); if (!bad) note(off ? "Messages show here now." : "Messages look like this now."); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/popups")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '0' ? spit(NOPOP, "1", 1) : (unlink(NOPOP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/selfup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '0' ? spit(UPHAND, "1", 1) : (unlink(UPHAND), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/autoup")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int bad = *v2 == '1' ? spit(AUTOUP, "1", 1) : (unlink(AUTOUP), 0); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
@@ -796,7 +818,8 @@ static void *client(void *u) {
       if (!*mo || strpbrk(mo, "|\r\n") || !*ke || strspn(ke, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_+") != strlen(ke)) good = 0; if (aut || off) real = 1;
       char f[P], id[260]; snprintf(f, sizeof f, UEDIR "/%s", tid); mkdirs(f); chmod(f, 0777); snprintf(f, sizeof f, UEDIR "/%s/files", tid); mkdirs(f); chmod(f, 0777); snprintf(f, sizeof f, UEDIR "/%s/files/keys.txt", tid); snprintf(id, sizeof id, "%s|%s|", mo, ke); char *x = slurp(f, 1 << 18, 0), *e; sb b = { 0 }; int hit = aut; for (char *s2 = x; s2 && *s2; s2 = e) { e = strchr(s2, '\n'); e = e ? e + 1 : s2 + strlen(s2); if (!strncmp(s2, id, strlen(id))) { if (!hit) sbf(&b, "%s%s\n", id, co); hit = 1; } else { sbn(&b, s2, e - s2); if (e[-1] != '\n') sbs(&b, "\n"); } } if (!hit) sbf(&b, "%s%s\n", id, co);
       int ok = real && good && (b.n ? !spit(f, b.s, b.n) : (unlink(f), 1)); if (ok && b.n) chmod(f, 0666); free(x); free(b.s); text(s, ok ? 200 : 400, ok ? "ok" : "That button can't be used"); goto out; }
-    else if (!strcmp(t, "/display")) { char k2[16], v2[16]; qarg(q, "k", k2, sizeof k2); qarg(q, "v", v2, sizeof v2); int i = dk(k2); if (!g.ps5 || (*k2 && i < 0) || (*v2 && (i < 0 || !in(v2, DK[i].ok) || strchr(v2, '|')))) { text(s, 400, "That can't be set"); goto out; } strcpy(j.act, "display"); snprintf(j.a, sizeof j.a, "%s", k2); snprintf(j.name, sizeof j.name, "%s", v2); }
+    else if (!strcmp(t, "/display")) { char k2[16], v2[16]; qarg(q, "k", k2, sizeof k2); qarg(q, "v", v2, sizeof v2); int i = dk(k2); if (!g.ps5 || (*k2 && i < 0) || (*v2 && (i < 0 || !dk_ok(i, v2) || strchr(v2, '|')))) { text(s, 400, "That can't be set"); goto out; } strcpy(j.act, "display"); snprintf(j.a, sizeof j.a, "%s", k2); snprintf(j.name, sizeof j.name, "%s", v2); }
+    else if (!strcmp(t, "/tech")) { char k2[12], v2[4]; qarg(q, "k", k2, sizeof k2); qarg(q, "v", v2, sizeof v2); if (strlen(k2) != 8 || strspn(k2, "0123456789abcdef") != 8) { text(s, 400, "no"); goto out; } strcpy(j.act, "tech"); strcpy(j.a, k2); strcpy(j.name, *v2 == '1' ? "1" : "0"); }
     else if (!strcmp(t, "/loader")) { char v2[4]; qarg(q, "v", v2, sizeof v2); jobt o; memset(&o, 0, sizeof o); strcpy(o.act, "loader"); snprintf(o.tid, sizeof o.tid, "%s", tid); strcpy(o.a, *v2 == '1' ? "1" : "0"); push(o); text(s, 200, "ok"); }
     else if (!strcmp(t, "/auto")) { char v2[4], p2[P]; qarg(q, "v", v2, sizeof v2); snprintf(p2, sizeof p2, UEDIR "/%s", tid); mkdirs(p2); chmod(p2, 0777); snprintf(p2, sizeof p2, UEDIR "/%s/auto", tid); int bad = *v2 == '1' ? spit(p2, "1", 1) : (unlink(p2), isfile(p2)); if (*v2 == '1') chmod(p2, 0666); text(s, bad ? 500 : 200, "ok"); goto out; }
     else if (!strcmp(t, "/unlock")) { char p2[P]; snprintf(p2, sizeof p2, UEDIR "/%s", tid); mkdirs(p2); chmod(p2, 0777); snprintf(p2, sizeof p2, UEDIR "/%s/unlocked", tid); spit(p2, "1", 1); snprintf(p2, sizeof p2, UEDIR "/%s/locked", tid); unlink(p2); text(s, 200, "ok"); goto out; }

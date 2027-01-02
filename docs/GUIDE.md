@@ -156,14 +156,26 @@ To start it by itself, open **Settings** in MADHOUSE and switch on **Start with 
 
 ## The menu inside a game
 
-Hold **L3 and R3** for half a second while you play. Move with the D-pad, change with left and right, close with Circle.
+Hold **L3 and R3** for half a second while you play. L1 and R1 change the page. Move with the D-pad, change with left and right, close with Circle.
+
+Other buttons, or no menu at all: open the game in MADHOUSE, then **Picture > Menu in the game**.
 
 - Picture and frame rate change right away.
 - Mods change when you close the game.
 
-It needs nexHEN and a PS5 game. It comes along when a picture setting or script mod is on. To always have it, open the game in MADHOUSE, then **Picture > MADHOUSE menu in the game > Always**, and start the game again.
+It needs nexHEN and a PS5 game. It comes along when a picture setting or script mod is on. To always have it, open the game in MADHOUSE, then **Picture > Show the menu > Always on**, and start the game again.
 
 You can also keep MADHOUSE open on your phone or PC while the game runs. The same changes work there.
+
+## More than one ReShade preset
+
+Add them all. Then pick one under **Picture > Preset**, or on the ReShade page of the menu in the game. The others switch off by themselves.
+
+## Black Ops III maps (PS4 version)
+
+1. Convert the map on a PC with [PS4 .FF Porter](https://github.com/ItsJokerZz/PS4-BO3-Customs).
+2. Add the converted map to the game in MADHOUSE.
+3. Load `BO3-Customs.sprx` with the game. The map is under CUSTOM.
 
 ## PS2 games
 
