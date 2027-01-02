@@ -5,7 +5,7 @@
 #pragma once
 #include <stdint.h>
 /* system calls the picture side listens to, found in the game's own import table */
-enum { GOT_FLIP, GOT_REG, GOT_ATTR, GOT_RATE, GOT_CPUFLIP, GOT_UNREG, GOT_N };
+enum { GOT_FLIP, GOT_REG, GOT_ATTR, GOT_RATE, GOT_CPUFLIP, GOT_UNREG, GOT_PADSTATE, GOT_PAD, GOT_N };
 extern const char *const got_name[GOT_N];
 typedef struct {
   int unreal; uint64_t got[GOT_N];              /* 0 when the game doesn't import it */

@@ -9,6 +9,21 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.40 beta (January 1, 2027)
+
+- New: a menu inside running PS5 games (hold L3 and R3). It comes along when a picture setting or script mod is on, or always with **Picture > MADHOUSE menu in the game**. The game gets no buttons while it's open. Needs nexHEN.
+- New: mods can be switched while the game runs. MADHOUSE remembers it and does it when the game closes.
+- New: messages when a game starts: mods that are in, what runs and what doesn't. Switch: **Settings > Messages in games**.
+- New: PS2 disc images (`.iso`) in `/data/PCSX2/games` and on USB or extended drives show up as games. Mods go into a second image named "(MADHOUSE)", so it needs that much free space. `.pnach` files go to the cheats or patches folder and texture packs to the texture folder of PS5SX2. Switch those two on in PS5SX2. Files that aren't on the disc can't be added.
+- New: **Read it now** for installed games MADHOUSE hasn't seen inside yet.
+- New: MADHOUSE installs its own updates when no game is open. Switch: **Settings > Update MADHOUSE by itself**.
+- Fixed: Unreal mods were refused when the PS5 version uses a working title as its folder name.
+- Fixed: the frame rate counter only showed with a frame rate limit.
+- Fixed: games in other folders on USB and extended drives weren't found.
+- Changed: script mods and picture settings no longer need to be unlocked per game. If the console goes down while one runs, that game is still locked until you allow it again.
+- Save a report: says what was and wasn't found in the game's engine (`engine.txt`).
+- Not yet tried on a real PS5.
+
 ## 0.9.39 beta (January 1, 2027)
 
 - New: `.utoc` `.ucas` mods for installed games (packages) go into the game's own containers. Needs one start of the game first, so MADHOUSE can copy what it needs. Checked piece by piece on a stand-in with 6 real mods, including one of 270 MB. Not yet tried on a real PS5.

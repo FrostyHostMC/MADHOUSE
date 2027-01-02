@@ -25,6 +25,9 @@
 | DualShock 4 in PS5 games (MADDS4) | 🧪 | Pair it once after every start. Leave the DualSense on while it runs |
 | App sounds | ⚠️ | They play on a real PS5 since 0.9.11, but came out distorted. Rebuilt in 0.9.12, not confirmed yet |
 
+- **Menu inside running PS5 games** (L3 + R3), messages at the start of a game, and updates that install themselves. New in 0.9.40, not yet tried on a real PS5.
+- **PS2 disc images** with PS5SX2: file mods, cheats and texture packs. New in 0.9.40, not yet tried on a real PS5.
+
 ## Mods, by type
 
 | Mod | Games | Status | Notes |

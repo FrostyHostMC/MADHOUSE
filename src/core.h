@@ -75,7 +75,7 @@ static int ps5_game(const game *g) {
   for (int i = 0; i < 2; i++) { if (!*d[i]) continue; int x = exe_for(d[i]); if (x == 4) return 0; if (x == 5) continue; if (snprintf(p, sizeof p, "%s/sce_sys/param.sfo", d[i]) < (int)sizeof p && isfile(p)) return 0; } return 1;
 }
 /* PS4 games run on both consoles. Their numbers start with the maker's region; homebrew and system apps use others */
-static int ps4_game(const game *g) { static const char *R[] = { "CUSA", "PLAS", "PLJS", "PLJM", "PCJS", "PCAS", "PCCS", 0 }; for (int i = 0; R[i]; i++) if (!strncmp(g->id, R[i], 4)) return okid(g->id); return 0; }
+static int ps4_game(const game *g) { static const char *R[] = { "CUSA", "PLAS", "PLJS", "PLJM", "PCJS", "PCAS", "PCCS", /* PS2 and PS1 games made into packages keep their disc's number */ "SLUS", "SCUS", "SLES", "SCES", "SLPS", "SLPM", "SCPS", "SLKA", "SCKA", "SCAJ", "SLAJ", "PAPX", "PBPX", 0 }; for (int i = 0; R[i]; i++) if (!strncmp(g->id, R[i], 4)) return okid(g->id); return 0; }
 static void add_game(game *arr, int *n, const game *g0) {
   game g_ = *g0, *g = &g_; if (ps4_game(g)) g->ps5 = 0; else if (!ps5_game(g)) return;
   for (int i = 0; i < *n; i++) if (!strcmp(arr[i].id, g->id)) { if (!arr[i].path[0]) { snprintf(arr[i].path, P, "%s", g->path); strcpy(arr[i].src, g->src); } return; }
@@ -101,6 +101,7 @@ static void scan_dir(game *a, int *n, const char *dir, int pkg, int deep) {
   }
   closedir(d);
 }
+static void disc_scan(game *a, int *n); static void disc_dir(const game *g, char *o); static int disc_learn(game *g);
 static void scan_games(void) {
   static game a[MAXG]; int n = 0; memset(a, 0, sizeof a); job(-1, "Looking for games");
   int up = 0; char ver[32] = "";
@@ -119,7 +120,12 @@ static void scan_games(void) {
   /* also look ourselves, so games show even without ShadowMount+ */
   static const char *R[] = { "/data", "/mnt/ext0", "/mnt/ext1", "/mnt/usb0", "/mnt/usb1", "/mnt/usb2", "/mnt/usb3", "/mnt/usb4", "/mnt/usb5", "/mnt/usb6", "/mnt/usb7" }, *W[] = { "homebrew", "etaHEN/games", "games", "" };
   for (size_t i = 0; i < sizeof R / sizeof *R; i++) for (int k = 0; k < 4; k++) { char d[P]; snprintf(d, sizeof d, ROOTFS "%s%s%s", R[i], *W[k] ? "/" : "", W[k]); scan_dir(a, &n, d, 0, k < 3); }
+  /* folders the player gave ShadowMount+: games there count too, also PS4 ones it doesn't list */
+  { char *t = slurp(ROOTFS "/data/shadowmount/config.ini", 1 << 20, 0), *sv; for (char *l = t ? strtok_r(t, "\r\n", &sv) : 0; l; l = strtok_r(0, "\r\n", &sv)) { char *e = strchr(l, '='); if (!e || *l == '#' || *l == ';' || (!strcasestr(l, "scan") && !strcasestr(l, "path"))) continue; while (*++e == ' ') {} if (strncmp(e, "/mnt/", 5) && strncmp(e, "/data/", 6)) continue; size_t z = strlen(e); while (z && (e[z - 1] == ' ' || e[z - 1] == '/')) e[--z] = 0; char d[P]; snprintf(d, sizeof d, ROOTFS "%.900s", e); if (!strstr(d, "backports") && !strstr(d, "fakelib")) scan_dir(a, &n, d, 0, 1); } free(t); }
+  /* a folder for games on a drive, whatever it's called, two deep */
+  for (size_t i = 1; i < sizeof R / sizeof *R; i++) { char d[P]; snprintf(d, sizeof d, ROOTFS "%s", R[i]); DIR *o = opendir(d); struct dirent *e; while (o && (e = readdir(o))) { if (e->d_name[0] == '.' || in(e->d_name, "user|system|homebrew|games|etaHEN|madhouse|payloads") || snprintf(d, sizeof d, ROOTFS "%s/%s", R[i], e->d_name) >= (int)sizeof d || !isdir(d)) continue; scan_dir(a, &n, d, 0, 1); } if (o) closedir(o); }
   scan_dir(a, &n, ROOTFS "/user/app", 1, 0); for (int i = 0; i < 8; i++) { char d[P]; snprintf(d, sizeof d, ROOTFS "/mnt/ext%d/user/app", i); scan_dir(a, &n, d, 1, 0); }
+  disc_scan(a, &n);
   for (int i = 0; i < n; i++) idx_head(&a[i]);
   qsort(a, n, sizeof *a, cmpg);
   pthread_mutex_lock(&GL); memcpy(GM, a, sizeof a); NG = n; smp_up = up; strcpy(smp_ver, ver); pthread_mutex_unlock(&GL);
@@ -223,10 +229,10 @@ static gmap *map_read(const char *id) {
 #include "side.h"
 #include "win.h"
 static void find_app(const game *g, char *o) {
-  char c[6][P]; int n = 0; o[0] = 0;
+  char c[8][P]; int n = 0; o[0] = 0; if (!strcmp(g->src, "disc")) { if (isfile(g->path)) disc_dir(g, o); return; }
   if (!strcmp(g->src, "folder")) snprintf(c[n++], P, "%s", g->path);
   if (g->tree[0]) snprintf(c[n++], P, "%s", g->tree);
-  snprintf(c[n++], P, ROOTFS "/mnt/sandbox/pfsmnt/%s-app0", g->id); snprintf(c[n++], P, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); snprintf(c[n++], P, ROOTFS "/system_ex/app/%s", g->id);
+  snprintf(c[n++], P, ROOTFS "/mnt/sandbox/pfsmnt/%s-app0-patch0-union", g->id); snprintf(c[n++], P, ROOTFS "/mnt/sandbox/pfsmnt/%s-app0", g->id); snprintf(c[n++], P, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); snprintf(c[n++], P, ROOTFS "/system_ex/app/%s", g->id);
   for (int i = 0; i < n; i++) { char t[P + 20]; snprintf(t, sizeof t, "%s/eboot.bin", c[i]); if (isfile(t)) { strcpy(o, c[i]); return; } }
 }
 static void find_tree(const game *g, char *o) { char w[P]; if (win_get(g->id, w)) { strcpy(o, w); return; } find_app(g, o); if (o[0]) side_view(g->id, o); }
@@ -259,6 +265,7 @@ static int lib_keep(const gmap *m, const char *id, const char *root, const char 
   return made;
 }
 static int learn(game *g) {
+  if (!strcmp(g->src, "disc")) return disc_learn(g);
   char root[P]; int mounted = tree_open(g, root);
   int rc = -1;
   if (root[0]) { char app[P]; find_app(g, app); int win = 0; if (app[0]) { side_learn(g->id, app); win_learn(g->id); if ((win = win_get(g->id, root))) strcpy(app, root); else { strcpy(root, app); side_view(g->id, root); } } else if (!(win = win_get(g->id, app))) strcpy(app, root);
@@ -392,6 +399,7 @@ static int junk(const char *l) {
 static int put(const char *src, const char *dst);
 #include "fit.h"
 #include "ins.h"
+#include "discs.h"
 #include "winmod.h"
 #ifdef MH_GLACIER
 #include "glacier.h"
@@ -422,7 +430,7 @@ static void judge(item *it, const char *root, gmap *m, int gi, const game *g) { 
     it->st = TRY; it->why = "Unreal mod. Nothing in it is known to clash with the PS5";
     if (o && !memcmp(o, s, 4) && o[4] < s[4]) { it->st = NO; it->why = "Built for a newer version of the game's engine"; return; }
     if (s[5]) { it->st = NO; it->why = "This mod's pak is encrypted for PC"; return; }
-    { char q[64]; if (ue_foreign(full, m, q)) { char *w = why_buf(); snprintf(w, 220, "Made for another game: its files go in \"%s\", which this game doesn't have", q); it->st = NO; it->why = w; return; } }
+    { char q[64]; if (ue_foreign(full, m, q)) { int fit = uc_fits(full, pc_tid, q); if (!fit) { char *w = why_buf(); snprintf(w, 220, "Made for another game: nothing in it (\"%s\") is in this one", q); it->st = NO; it->why = w; return; } it->why = fit > 0 ? "Unreal mod. The game's folder has another name on the console, but these are its files" : "Unreal mod. Its folder has another name than this game's, which is normal when the console version has a working title"; } }
     if (!memcmp(s, "UPAK", 4)) { int h = pak_has(full, "ShaderArchive", ".ubulk"); if (h == 1) it->why = "Has PC shaders inside, may show wrong materials"; else if (h == 2) it->why = "Has PC textures or models inside, may look scrambled"; }
     if (gi >= 0 && it->size > (200 << 20)) { it->st = NO; it->why = "Replaces a whole PC game file, that would break the game"; } return;
   }
@@ -608,6 +616,7 @@ static void make_plan(const game *g, gmap *m, const char *root, const mod *md, p
       int least = 1001; for (const char *s = p->opts; *s; s += strcspn(s, "\n") + 1) { int z = (int)strcspn(s, "\n"), all = 0, no = 0; for (int i = 0; i < p->n; i++) { char c[P], *q[64]; snprintf(c, P, "%s", p->v[i].src); int n = split(c, q, 64); if (n <= p->depth + 1 || p->v[i].st == SKIP || (int)strlen(q[p->depth]) != z || strncmp(q[p->depth], s, z)) continue; all++; no += p->v[i].st == NO; } int r = all ? no * 1000 / all : 1000; if (r < least) { least = r; snprintf(pick, sizeof pick, "%.*s", z, s); } if (!s[z]) break; } }
     for (int i = 0; i < p->n; i++) { char c[P], *z[64]; snprintf(c, P, "%s", p->v[i].src); int n = split(c, z, 64); if (n <= p->depth + 1 || !strcmp(z[p->depth], pick)) continue; snprintf(w, sizeof w, "%.127s\n", z[p->depth]); if (strstr(p->opts, w)) { p->v[i].st = SKIP; p->v[i].why = "Another option of this mod"; free(p->v[i].dst); p->v[i].dst = 0; } }
   }
+  disc_plan(g, m, p);
 }
 static void plan_save(const char *tid, mod *md, plan *p) {
   sb b = { 0 }; md->nok = md->ntry = md->nno = 0; sbs(&b, "{\"options\":["); int k = 0; for (char *s = p->opts, *q; p->nopts > 1 && (q = strchr(s, '\n')); s = q + 1) { *q = 0; if (k++) sbs(&b, ","); sbj(&b, s); *q = '\n'; }
@@ -766,7 +775,7 @@ static int apply_layer(game *g, char *why, size_t wn, int *files, int *clash, sl
   char bp[P], build[P], own[P], old[P], keep[P] = "", nowp[P]; *files = *clash = 0; why[0] = 0; mod *ms; int nm = mods_of(g->id, &ms), on = 0; for (int i = 0; i < nm; i++) on += ms[i].on;
   { char r[P]; snprintf(r, sizeof r, ROOTFS "/mnt/sandbox/%s_000/app0", g->id); if (isdir(r)) { snprintf(why, wn, "Close %s first, then try again", g->name); free(ms); return -1; } }
   char wroot[P] = ""; int win = win_get(g->id, wroot); if (win) { snprintf(bp, sizeof bp, "%.900s/" WKEEP, wroot); if (!on) { int bad = win_swap(wroot, 0); if (bad) snprintf(why, wn, "Couldn't put the originals back. Is the game open?"); else own_drop(g->id); free(ms); return bad; } }
-  if (!win) mkdirs(LAY ""); if (!win) snprintf(bp, sizeof bp, LAY "/%s", g->id);
+  if (!win) mkdirs(LAY ""); if (!win) snprintf(bp, sizeof bp, strcmp(g->src, "disc") ? LAY "/%s" : HOME "/discs/out/%s", g->id);
   if (!win && (!strcmp(g->src, "folder") || !strcmp(g->src, "image"))) { char par[P]; snprintf(par, sizeof par, "%s", g->path); char *s = strrchr(par, '/'); if (s) { *s = 0; char t[P + 16], f[P]; snprintf(t, sizeof t, "%s/backports", par); if (strcmp(par, HB) && find_backport(t, g->id, f)) snprintf(bp, sizeof bp, "%.1000s/%s", t, g->id); } }
   char bdir[P]; snprintf(bdir, sizeof bdir, "%s", bp); *strrchr(bdir, '/') = 0; own_file(g->id, own);
   if (win) snprintf(bdir, sizeof bdir, HOME "/tmp"); else { char *t = slurp(own, 8192, 0); if (t) { char *nl = strchr(t, '\n'); if (nl) { *nl = 0; snprintf(bp, sizeof bp, "%s", t); snprintf(keep, sizeof keep, "%s", nl + 1); keep[strcspn(keep, "\n")] = 0; } snprintf(bdir, sizeof bdir, "%s", bp); char *q = strrchr(bdir, '/'); if (q) *q = 0; free(t); }
@@ -835,5 +844,5 @@ static int lo_commit(const char *tid, char *why, size_t wn) {
   char man[P]; lo_man(tid, man); if (!lo_list.n && !isfile(man)) return 0; mkdirs(HOME "/index"); if (scr_sync_at(ROOTFS "/data", man, &lo_list, 0)) { snprintf(why, wn, "Couldn't copy the mod's files"); return -1; } return 0;
 }
 static int apply(game *g, char *why, size_t wn, int *files, int *clash) {
-  slist l = { 0 }; sb cv = { 0 }; sl_free(&lo_list); memset(&lo_list, 0, sizeof lo_list); int r = apply_layer(g, why, wn, files, clash, &l, &cv); if (!r) r = scr_commit(g->id, &l, cv.n ? cv.s : 0, why, wn); if (!r) r = lo_commit(g->id, why, wn); if (!r) port_undo(g->id, g->path); sl_free(&l); free(cv.s); return r;
+  slist l = { 0 }; sb cv = { 0 }; sl_free(&lo_list); memset(&lo_list, 0, sizeof lo_list); int r = apply_layer(g, why, wn, files, clash, &l, &cv); if (!r && is_disc(g)) { char bd[P]; snprintf(bd, sizeof bd, HOME "/discs/out/%s", g->id); r = disc_commit(g, bd, why, wn); sl_free(&l); free(cv.s); return r; } if (!r) r = scr_commit(g->id, &l, cv.n ? cv.s : 0, why, wn); if (!r) r = lo_commit(g->id, why, wn); if (!r) port_undo(g->id, g->path); sl_free(&l); free(cv.s); return r;
 }

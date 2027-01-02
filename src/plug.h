@@ -29,7 +29,7 @@ static const char *pl_why(const char *file) {
 /* ---- plugins MADHOUSE runs itself ---- */
 #define PCPROXY "dinput8.dll|dinput.dll|dsound.dll|winmm.dll|version.dll|xinput1_3.dll|xinput1_4.dll|xinput9_1_0.dll|d3d9.dll|d3d10.dll|d3d11.dll|d3d12.dll|dxgi.dll|dwmapi.dll|winhttp.dll|wininet.dll|bink2w64.dll|ue4ss.dll|scripthookv.dll|asiloader.dll|ultimate-asi-loader.dll"
 static __thread const char *pc_map_of;                 /* set by whoever plans: whether this game has its map */
-static __thread char pc_tid[16]; typedef struct { const char *want; int hit; } sib_t;
+ typedef struct { const char *want; int hit; } sib_t;
 static int sib_cb(const char *full, const char *rel, off_t z, void *u) { (void)full; (void)z; sib_t *s = u; s->hit |= !strcasecmp(base(rel), s->want); return s->hit; }
 /* the library comes with another mod of the same game */
 static int sib_has(const char *lib) { char d[P]; sib_t s = { lib, 0 }; if (!*pc_tid) return 0; snprintf(d, sizeof d, HOME "/mods/%s", pc_tid); walk(d, "", 0, sib_cb, &s); return s.hit; }

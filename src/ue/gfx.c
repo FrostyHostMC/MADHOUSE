@@ -99,6 +99,11 @@ static void apply_rate(void){
 static void seen(int h,int idx){ if(h>=0&&X.handle<0)X.handle=h; if(idx>=0)X.frames++; }
 static uint32_t*on_flip(void*dcb,uint32_t h,int idx,uint32_t mode,int64_t arg){ seen((int)h,idx); if(X.fx>0&&idx>=0)inject(dcb,idx); return ((flip_t)X.orig[GOT_FLIP])(dcb,h,idx,mode,arg); }
 static int on_cpuflip(int h,int idx,int mode,int64_t arg){ seen(h,idx); if(X.fx>0&&idx>=0)inject_cpu(idx); return ((cpuflip_t)X.orig[GOT_CPUFLIP])(h,idx,mode,arg); }
+/* while MADHOUSE's menu is open, the game sees an idle controller */
+static void idle(uint8_t*d){ memset(d,0,4); memset(d+4,128,4); d[8]=d[9]=0; }
+static int on_padstate(int h,void*d){ int r=((int(*)(int,void*))X.orig[GOT_PADSTATE])(h,d); if(menu_open&&!r&&d)idle(d); return r; }
+static int on_pad(int h,void*d,int n){ int r=((int(*)(int,void*,int))X.orig[GOT_PAD])(h,d,n); if(menu_open&&d)for(int i=0;i<r&&i<n&&i<64;i++)idle((uint8_t*)d+i*120); return r; }
+int gfx_now(void){return X.now;}
 static int on_rate(int h,int r){ X.handle=h; X.game_rate=r; X.force=-1; if(X.fps||X.hz==120){apply_rate();return 0;} return ((rate_t)X.orig[GOT_RATE])(h,r); }
 static void on_attr(void*at,uint64_t fmt,uint32_t tile,uint32_t w,uint32_t h,uint64_t opt,uint32_t dcc,uint64_t clr){
   int i=0;for(;i<X.na;i++)if(X.a[i].at==at)break; if(i==X.na){if(X.na<8)X.na++;else i=0;} X.a[i].at=at;X.a[i].fmt=fmt;X.a[i].w=w;X.a[i].h=h;X.a[i].dcc=dcc;X.a[i].tile=tile; ((attr_t)X.orig[GOT_ATTR])(at,fmt,tile,w,h,opt,dcc,clr);
@@ -137,11 +142,11 @@ static void*watcher(void*x){
     double n=plat_now(); if(n-t>=2){uint32_t f=X.frames; char s[400];int k=snprintf(s,sizeof s,"%.1f\n%s\n%d\n%u\n",(f-last)/(n-t),X.why,X.hz,X.passes); plat_put("files/stats.txt",s,k<(int)sizeof s?k:(int)sizeof s-1); last=f;t=n;} } return 0;
 }
 void gfx_start(uint8_t*base,const ue_profile*p){
-  static void*const mine[GOT_N]={(void*)on_flip,(void*)on_reg,(void*)on_attr,(void*)on_rate,(void*)on_cpuflip,(void*)on_unreg};
+  static void*const mine[GOT_N]={(void*)on_flip,(void*)on_reg,(void*)on_attr,(void*)on_rate,(void*)on_cpuflip,(void*)on_unreg,(void*)on_padstate,(void*)on_pad};
   X.base=base; X.unreal=p->unreal; X.nop=(nop_t)plat_sym("libSceAgc.sprx","sceAgcCbNop"); X.can=(out_t)plat_sym("libSceVideoOut.sprx","sceVideoOutIsOutputSupported"); X.conf=(out_t)plat_sym("libSceVideoOut.sprx","sceVideoOutConfigureOutput");
-  int n=0; settings(); for(int i=GOT_N-1;i>=0;i--){ if(!p->got[i])continue; void**at=(void**)(base+p->got[i]); void*f=plat_sym(i==GOT_FLIP?"libSceAgc.sprx":"libSceVideoOut.sprx",got_name[i]); if(!f)continue;
+  int n=0; settings(); for(int i=GOT_N-1;i>=0;i--){ if(!p->got[i])continue; void**at=(void**)(base+p->got[i]); void*f=plat_sym(i==GOT_FLIP?"libSceAgc.sprx":i>=GOT_PADSTATE?"libScePad.sprx":"libSceVideoOut.sprx",got_name[i]); if(!f)continue;
     if(*at!=f&&*at&&!((uint8_t*)*at>=base&&(uint8_t*)*at<base+p->text)){f=*at;eng_log("%s was already taken by another tool; working on top of it",got_name[i]);}
     X.orig[i]=(uint64_t)f; if(plat_poke(at,(uint64_t)mine[i])||*at!=mine[i]){X.orig[i]=0;eng_log("couldn't listen to %s",got_name[i]);}else n++; }
   if(!n){X.why="This game can't be adjusted";eng_log("picture and frame rate: nothing to hook in this game");} settings();
-  pthread_t t;pthread_attr_t a;pthread_attr_init(&a);pthread_attr_setstacksize(&a,1<<19);pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED);pthread_create(&t,&a,watcher,0); eng_log("picture and frame rate: listening to %d system calls",n);
+  pthread_t t;pthread_attr_t a;pthread_attr_init(&a);pthread_attr_setstacksize(&a,1<<19);pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED);pthread_create(&t,&a,watcher,0); eng_log("picture and frame rate: listening to %d system calls",n); if(X.orig[GOT_REG])menu_start();
 }

@@ -153,3 +153,23 @@ static int uc_fit(const game *g, gmap *m, const char *build, char *said, size_t 
   if (!rc && left2) snprintf(said, sn, "%d part%s of these mods need%s more than this installed game can be given, so %s left out.", left2, left2 == 1 ? "" : "s", left2 == 1 ? "s" : "", left2 == 1 ? "it is" : "they are");
 end: for (int i = 0; i < F.n; i++) { if (F.v[i].h >= 0) close(F.v[i].h); uc_free(&F.v[i].t); free(F.v[i].hd); free(F.v[i].p); } free(F.v); if (W) for (int i = 0; i < L.n; i++) uc_end(W + i); for (int i = 0; i < L.n; i++) uc_free(L.t + i); free(L.t); free(W); free(use); free(E); free(H); return rc;
 }
+
+/* Does a mod belong to this game although its folder has another name? PS5 versions often keep the title they were made under. The
+ * numbers in its table of contents come from the files' names, and are the same on PC and console. 1 yes, 0 no, -1 not known yet */
+static void uc_aliasf(const char *tid, char *o) { snprintf(o, P, HOME "/index/%s.alias", tid); }
+static int uc_alias(const char *tid, const char *proj) { char f[P], w[80]; uc_aliasf(tid, f); char *t = slurp(f, 4096, 0); snprintf(w, sizeof w, "\n%.64s\n", proj); int r = t && strstr(t, w) != 0; free(t); return r; }
+static int uc_fits0(const char *utoc, const char *tid, const char *proj);
+/* "LEGOBatmanLotDK" is LEGO Batman: Legacy of the Dark Knight: whole words from the title, and first letters for the rest */
+static int titled(const char *proj, const char *title) {
+  char q[80], w[24][40]; int n = 0, nw = 0, k = 0; for (const char *c = proj; *c && n < 79; c++) if (isalnum((uint8_t)*c)) q[n++] = tolower((uint8_t)*c); q[n] = 0;
+  for (const char *c = title; ; c++) { if (isalnum((uint8_t)*c)) { if (k < 39) w[nw][k++] = tolower((uint8_t)*c); } else if (*c != '\'' || !*c) { if (k) { w[nw][k] = 0; k = 0; if (++nw == 24) break; } if (!*c) break; } }
+  int at = 0, full = 0; for (int i = 0; i < nw && at < n; i++) { int z = strlen(w[i]); if (!strncmp(q + at, w[i], z)) { at += z; full += z; } else if (q[at] == w[i][0]) at++; }
+  return n >= 4 && at == n && full >= 4;
+}
+static int uc_fits(const char *utoc, const char *tid, const char *proj) { int r = uc_fits0(utoc, tid, proj); game g; return !r && getgame(tid, &g) && titled(proj, g.name) ? -1 : r; }
+static int uc_fits0(const char *utoc, const char *tid, const char *proj) {
+  if (!okid(tid) || !*proj) return -1; if (uc_alias(tid, proj)) return 1; char f[P], io[P]; snprintf(f, sizeof f, "%s", utoc); if (!strcasecmp(ext(f), ".pak")) { strcpy(f + strlen(f) - 4, ".utoc"); if (!isfile(f)) return 0; } if (strcasecmp(ext(f), ".utoc")) return -1; snprintf(io, sizeof io, HOME "/index/%s.io", tid); if (!isdir(io)) return -1;
+  uct t; if (uc_read(f, &t)) return -1; ucl L = { 0, 0 }; walk(io, "", 0, uc_io_cb, &L); int r = L.n ? 0 : -1; uint32_t mask = 255; while (mask < t.ne * 2) mask = mask * 2 + 1; uint32_t *H = calloc(mask + 1ull, 4); for (uint32_t i = 0; H && i < t.ne; i++) { if (t.ids[i * 12ull + 11] == 6) continue; uint32_t h = uc_h(t.ids + i * 12ull, mask); while (H[h]) h = (h + 1) & mask; H[h] = i + 1; }
+  for (int j = 0; H && j < L.n && !r; j++) for (uint32_t k = 0; k < L.t[j].ne && !r; k++) { uint32_t h = uc_h(L.t[j].ids + k * 12ull, mask); while (H[h] && !r) { r = !memcmp(t.ids + (H[h] - 1) * 12ull, L.t[j].ids + k * 12ull, 12); h = (h + 1) & mask; } }
+  free(H); for (int j = 0; j < L.n; j++) uc_free(L.t + j); free(L.t); uc_free(&t); if (r == 1) { uc_aliasf(tid, f); char *o = slurp(f, 4096, 0); sb b = { 0 }; sbf(&b, "%s%.64s\n", o && *o ? o : "\n", proj); spit(f, b.s, b.n); free(b.s); free(o); } return r;
+}

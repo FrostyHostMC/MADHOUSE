@@ -7,8 +7,8 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
-const char *const got_name[GOT_N]={"sceAgcDcbSetFlip","sceVideoOutRegisterBuffers2","sceVideoOutSetBufferAttribute2","sceVideoOutSetFlipRate","sceVideoOutSubmitFlip","sceVideoOutUnregisterBuffers"};
-static const char *const got_nid[GOT_N]={"YUeqkyT7mEQ","rKBUtgRrtbk","PjS5uASwcV8","CBiu4mCE1DA","U46NwOiJpys","N5KDtkIjjJ4"};
+const char *const got_name[GOT_N]={"sceAgcDcbSetFlip","sceVideoOutRegisterBuffers2","sceVideoOutSetBufferAttribute2","sceVideoOutSetFlipRate","sceVideoOutSubmitFlip","sceVideoOutUnregisterBuffers","scePadReadState","scePadRead"};
+static const char *const got_nid[GOT_N]={"YUeqkyT7mEQ","rKBUtgRrtbk","PjS5uASwcV8","CBiu4mCE1DA","U46NwOiJpys","N5KDtkIjjJ4","YndgXqQVV7c","q1cHNfGycLI"};
 typedef struct { uint64_t va, fs, ms, fo; uint32_t type, fl; } seg;
 typedef struct { uint64_t key; int n; } tally;
 typedef struct { tally *t; int cap; } votes;

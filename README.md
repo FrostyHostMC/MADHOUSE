@@ -7,20 +7,33 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.39_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.40_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
 </div>
 
 > [!CAUTION]
-> **Always check that you have the newest version.** Updates come out often. In MADHOUSE, open **Settings** and look at **Version**. If a new one is out, press **Update**.
+> **Always check that you have the newest version.** Updates come out often. In MADHOUSE, open **Settings** and look at **Version**. If a new one is out, press **Update**. From 0.9.40 on it does this by itself.
 >
 > On 0.7.0 or older there is no Update button: [download madhouse.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) once more, copy it over the old one and run it.
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.39
+## What's new in 0.9.40
+
+- **A menu inside the running game.** Hold **L3 and R3**. Change the frame rate, look, resolution and more while you play. Mods you switch there change when you close the game. Needs nexHEN and a PS5 game.
+- **More messages.** When a game starts you see which mods are in, and what runs or doesn't.
+- **Frame rate counter** has its own switch and no longer needs a frame rate limit.
+- **LEGO Batman and other games with a working title:** mods were refused as "made for another game" because the PS5 version's folder has another name. MADHOUSE now looks at what is inside the mod.
+- **PS2 games:** put mods on disc images (`.iso`), and use cheats (`.pnach`) and texture packs with PS5SX2. Your own disc image is never changed.
+- **More games found:** any folder on USB and extended drives, two levels deep, and the folders set in ShadowMount+.
+- **Read it now:** installed PS4 and PS5 games can only be read while open. One button opens the game, reads it and closes it again.
+- **MADHOUSE updates itself** when no game is open. You can turn that off in Settings.
+
+**Tested on a PC only, not on a PS5 yet.**
+
+## What was new in 0.9.39
 
 - **Unreal mods for installed games**: the console only lets an installed game see swapped files, not new ones, so a mod's `.pak` `.ucas` `.utoc` was never found. MADHOUSE now builds the mod into containers the game already has. Your real files stay as they are. Not yet tried on a real PS5.
 - **Split screen**: some games crashed on things only player 1 has. A safety net now catches that while split screen is on.

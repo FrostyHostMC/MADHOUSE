@@ -17,7 +17,7 @@ All artwork is original. `art/wood.py` prints every picture as a woodcut in thre
 
 GPL-3.0-or-later. Uses libarchive (BSD), liblzma (0BSD), zlib and Mbed TLS (Apache-2.0 or GPL-2.0-or-later). Overlay behaviour learned from ShadowMountPlus; API notes from Akeno PS5 Mod Manager.
 
-## Script mods (locked until you unlock them for a game)
+## Script mods
 
 A mod folder that holds `Scripts/main.lua` is a UE4SS-style Lua mod. MADHOUSE runs these with its own engine in `ue/`:
 
@@ -79,7 +79,7 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 - `winmod.h` decides where a file goes and which loader is missing. It downloads [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) and the [script hooks](https://github.com/Tomasak/gta4_scripthookdotnet) when a mod needs them. None of them is included in MADHOUSE.
 - `imgv3.h` reads and writes RAGE IMG version 3 and RPF3, the sound archives, which know their files by hash only. The key for locked archives is looked up in the player's own copy of the game. A rewrite without changes gives the same bytes.
 
-## Picture and frame rate (native PS5 games, locked until you unlock them)
+## Picture and frame rate (native PS5 games)
 
 - `ue/uefind.c` also finds the game's import slots for a few Sony graphics calls by their system names. Works for any engine that imports them. Only native PS5 games get this: the ID must start with PPSA and the program must be stamped for PS5, so PS4 games, homebrew and apps stay out wherever they are stored.
 - `ue/gfx.c` runs inside the game and listens to those calls. It sets the flip rate, asks for 120 Hz, and adds one compute pass to the game's own command list just before each frame is shown. Pictures that are compressed or in an unknown format are left alone.

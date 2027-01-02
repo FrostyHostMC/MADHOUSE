@@ -52,8 +52,8 @@ static void start_note(const char *tid, const char *m) { char p[P]; snprintf(p, 
 #define TRYF UEDIR "/trying"
 static void hard(const char *p, const char *t, int app) { int f = open(p, O_WRONLY | O_CREAT | (app ? O_APPEND : O_TRUNC), 0666); if (f < 0) return; if (write(f, t, strlen(t)) < 0) {} fsync(f); close(f); }   /* on the disk before we go on */
 static void step(const char *fmt, ...) { char b[400]; va_list a; time_t t = time(0); struct tm m; localtime_r(&t, &m); size_t n = strftime(b, sizeof b, "%H:%M:%S ", &m); va_start(a, fmt); vsnprintf(b + n, sizeof b - n - 1, fmt, a); va_end(a); strcat(b, "\n"); hard(UEDIR "/start.log", b, 1); }
-/* off for everyone until the player unlocks it for that game: this part has turned a console off in testing */
-static int locked(const char *tid) { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); if (isfile(p)) return 1; snprintf(p, sizeof p, UEDIR "/%s/unlocked", tid); return !isfile(p); }
+/* only after the console went down with our part in that game. It used to start locked for everyone, from the days when that happened in testing */
+static int locked(const char *tid) { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/locked", tid); return isfile(p); }
 static void tail_of(sb *b, const char *head, const char *f, int lines, const char *only) {
   size_t n = 0; char *t = slurp(f, 32 << 20, &n); if (!t) { sbf(b, "== %s: no file\n", head); return; } sbf(b, "== %s\n", head); char **l = calloc(lines, sizeof *l), *sv; int k = 0;
   for (char *q = l ? strtok_r(t, "\r\n", &sv) : 0; q; q = strtok_r(0, "\r\n", &sv)) if (!only || strcasestr(q, only)) l[k++ % lines] = q;
@@ -113,6 +113,9 @@ static void part_link(int s) {
       else if (!pid) bad = 1;
       else if (h[0] == 'L') { if (lg) { fwrite(d, 1, dn, lg); fflush(lg); if (early++ < 200) fsync(fileno(lg)); } }   /* early lines must survive the console going down */
       else if (h[0] == 'M') { char t[300]; snprintf(t, sizeof t, "%.*s", (int)(dn < 299 ? dn : 299), d); step("it says: %s", t); start_note(tid, t); }
+      else if (h[0] == 'W' && !strcmp(nm, "files/ask.txt")) {   /* the player picked something in the menu inside the game */
+        char t[130], w[8], k[32], v[32]; snprintf(t, sizeof t, "%.*s", (int)(dn < 120 ? dn : 120), d); if (sscanf(t, "%7s %31s %31s", w, k, v) != 3) continue; if (!strcmp(v, "-")) *v = 0; jobt o; memset(&o, 0, sizeof o); snprintf(o.tid, sizeof o.tid, "%s", tid);
+        if (!strcmp(w, "set") && dk(k) >= 0 && (!*v || in(v, DK[dk(k)].ok)) && strlen(k) < 16 && strlen(v) < 16) { if (!strcmp(k, "look")) { jobt f2 = o; strcpy(f2.act, "display"); strcpy(f2.a, "fx"); strcpy(f2.name, *v ? "" : "0"); push(f2); } strcpy(o.act, "display"); strcpy(o.a, k); strcpy(o.name, v); push(o); } else if (!strcmp(w, "mod") && okmid(k)) { strcpy(o.act, "mod"); snprintf(o.mid, sizeof o.mid, "%s", k); strcpy(o.a, *v == 'o' && v[1] == 'n' ? "on" : "off"); push(o); } }
       else if ((h[0] == 'W' || h[0] == 'X') && part_name(nm)) { snprintf(p, sizeof p, "%s/%s", root, nm); if (h[0] == 'X') unlink(p); else if (!mkparent(p) && !spit(p, d, dn)) { chmod(p, 0666); struct stat st; sent *e; if (strcmp(nm, "files/stats.txt") && !stat(p, &st) && (e = part_seen(&l, nm))) { e->mt = st.st_mtime; e->sz = st.st_size; e->no = st.st_ino; } } } }
     memmove(b, b + at, n - at); n -= at; if (bad) break;
     if (pid && time(0) >= next) { next = time(0) + 1; if (!alive(pid) || part_sync(s, &l, root)) break; } }

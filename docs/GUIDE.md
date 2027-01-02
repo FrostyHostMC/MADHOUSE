@@ -154,6 +154,30 @@ Once started, MADHOUSE runs until the PS5 turns off or restarts. Leaving its pag
 
 To start it by itself, open **Settings** in MADHOUSE and switch on **Start with the console**. Switch it on in one autoloader only.
 
+## The menu inside a game
+
+Hold **L3 and R3** for half a second while you play. Move with the D-pad, change with left and right, close with Circle.
+
+- Picture and frame rate change right away.
+- Mods change when you close the game.
+
+It needs nexHEN and a PS5 game. It comes along when a picture setting or script mod is on. To always have it, open the game in MADHOUSE, then **Picture > MADHOUSE menu in the game > Always**, and start the game again.
+
+You can also keep MADHOUSE open on your phone or PC while the game runs. The same changes work there.
+
+## PS2 games
+
+1. Put your `.iso` in `/data/PCSX2/games`, or on a USB or extended drive.
+2. In MADHOUSE, press **Settings > Find games again**.
+3. Open the game and add the mod.
+4. In PS5SX2, start the image with "(MADHOUSE)" in its name.
+
+Cheats (`.pnach`) and texture packs go to PS5SX2's own folders. Switch on cheats or texture replacement in PS5SX2 to see them. The second image needs as much free space as the game.
+
+## Installed games MADHOUSE can't see into
+
+Installed games can only be read while they're open. Open the game in MADHOUSE and press **Read it now**. It opens the game, reads it and closes it again, in about a minute.
+
 ## Split screen
 
 An experiment, for games built on Unreal Engine.

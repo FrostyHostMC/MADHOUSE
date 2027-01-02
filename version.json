@@ -1,10 +1,14 @@
 {
- "version": "0.9.39",
- "sha256": "4ef6bdc534fa52cb541caa5202432a72d4d2a734713e7e51c752d207d7d8e399",
- "size": 6785272,
+ "version": "0.9.40",
+ "sha256": "332b3e1ab447a896ce42bb032d357aa7e92b14ade7e67ee44657737586812dd8",
+ "size": 6916344,
  "notes": [
-  "Unreal mods for installed games go into the game's own containers, because the console doesn't show them new files. Start the game once first",
-  "Split screen: a safety net for games that crash on things only player 1 has",
-  "ReShade: Selective Color and Letterbox"
+  "A menu inside PS5 games: hold L3 and R3",
+  "LEGO Batman and other games with a working title take their mods",
+  "Messages that say which mods are in and what runs",
+  "Frame rate counter with its own switch",
+  "PS2 disc images: mods, cheats and texture packs",
+  "More games found on USB and extended drives",
+  "MADHOUSE updates itself"
  ]
 }

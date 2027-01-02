@@ -133,6 +133,10 @@ Real open-source script mods, run through MADHOUSE's installer and compared with
 
 Not every game in this list is on the PS5. They're here because they show what the script engine can take.
 
+**0.9.40:** menu inside the game (drawing, buttons, changes reaching the game), changes while a game runs, messages, PS2 images checked file by file, games on USB and extended drives, working titles with 2 LEGO Batman mods, Read it now, updating by itself.
+
 ## Still waiting for a first try
+
+- Everything new in 0.9.40.
 
 These pass on the test setup, which is a PC with stand-in games: C# scripts for Unity games, GTA IV scripts, Skyrim plugins, mods inside packed game files, merging, OpenIV and FOMOD installers, mod updates, Save a report, Blueprint mods, split screen, DualShock 4 controllers (MADDS4), PS4 games on extended storage, and using MADHOUSE away from home. A result for any of them is very welcome.

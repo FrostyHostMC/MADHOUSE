@@ -100,9 +100,10 @@ static int live_rd(void *u, uint64_t off, void *to, uint64_t n);
 /* Study the program the game will really run: a patched one in the mod layer wins over the original */
 static int scr_study(const char *tid, const char *tree, const char *layer, char *why, size_t wn) {
   char e[P], f[P], st[P], now[64]; struct stat s; snprintf(e, sizeof e, "%s/eboot.bin", layer); if (!isfile(e)) snprintf(e, sizeof e, "%s/eboot.bin", tree); if (!*tree || stat(e, &s)) { snprintf(why, wn, "I haven't read this game's program yet. Start the game once and close it again, and I'll do the rest"); return -1; }
-  snprintf(f, sizeof f, UEDIR "/%s", tid); mkdirs(f); chmod(UEDIR, 0777); chmod(f, 0777); snprintf(f, sizeof f, UEDIR "/%s/profile.txt", tid); snprintf(st, sizeof st, UEDIR "/%s/studied.txt", tid); snprintf(now, sizeof now, "3 %lld %lld", (long long)s.st_mtime, (long long)s.st_size);
+  snprintf(f, sizeof f, UEDIR "/%s", tid); mkdirs(f); chmod(UEDIR, 0777); chmod(f, 0777); snprintf(f, sizeof f, UEDIR "/%s/profile.txt", tid); snprintf(st, sizeof st, UEDIR "/%s/studied.txt", tid); snprintf(now, sizeof now, "4 %lld %lld", (long long)s.st_mtime, (long long)s.st_size);
   char *old = slurp(st, 100, 0); int same = old && !strcmp(old, now) && isfile(f); free(old); if (same) return 0;
   if (!scr_pid) job(-1, "Studying the game's engine"); ue_profile pr; char err[160]; int no = ue_find(e, &pr, err, sizeof err); if (no && scr_pid) { uint64_t at[2] = { 0, (uint64_t)scr_pid }; if (!live_rd(at, ~0ull, 0, 0)) no = ue_find_in(e, live_rd, at, &pr, err, sizeof err); }
+  { char note[900], sp[P]; int got = 0; for (int i = 0; i < GOT_N; i++) got += pr.got[i] != 0; int n = snprintf(note, sizeof note, "%s\nread from: %s\nunreal %d\ncode %llx\nobjects %d/%d size %d\nnames %d/%d\nfree %d/%d\nevents %d slot %d\nsystem calls found %d of %d\n", *err ? err : "fine", scr_pid ? "the running game" : "the file", pr.unreal, (unsigned long long)pr.text, pr.items_v, pr.items_v2, pr.stride, pr.names_v, pr.names_v2, pr.free_v, pr.free_v2, pr.pe_v, pr.pe_slot, got, GOT_N); snprintf(sp, sizeof sp, UEDIR "/%s/engine.txt", tid); spit(sp, note, n); }
   if (no) { snprintf(why, wn, "This game can't be adjusted: %s", err); return -1; }
   if (ue_profile_write(f, &pr)) { snprintf(why, wn, "Couldn't save the script engine's notes"); return -1; } chmod(f, 0666); spit(st, now, strlen(now)); return 0;
 }
@@ -119,7 +120,7 @@ static const struct { const char *k, *v, *cv; } SETS[] = {   /* what each choice
   { "shadows", "low", "cvar sg.ShadowQuality=1\n" }, { "light", "low", "cvar sg.GlobalIlluminationQuality=1\ncvar sg.ReflectionQuality=1\n" }, { "effects", "low", "cvar sg.EffectsQuality=1\n" }, { "fog", "off", "cvar r.VolumetricFog=0\n" },
   { "blur", "off", "cvar r.MotionBlurQuality=0\n" }, { "dof", "off", "cvar r.DepthOfFieldQuality=0\n" }, { "fringe", "off", "cvar r.SceneColorFringeQuality=0\n" }, { "grain", "off", "cvar r.FilmGrain=0\n" },
   { "sharpen", "1", "cvar r.Tonemapper.Sharpen=0.5\n" }, { "sharpen", "2", "cvar r.Tonemapper.Sharpen=1.0\n" }, { "sharpen", "3", "cvar r.Tonemapper.Sharpen=1.8\n" } };
-static const struct { const char *k, *ok; } DK[] = { { "fps", "30|40|60|120|-1" }, { "counter", "1" }, { "hz120", "1" }, { "fx", "1|0" }, { "look", "mod|vivid|film|warm|cool|noir|bars" }, { "strength", "25|50|75" }, { "res", "50|60|67|75|85|100" }, { "shadows", "low" }, { "light", "low" }, { "effects", "low" }, { "fog", "off" }, { "blur", "off" }, { "dof", "off" }, { "fringe", "off" }, { "grain", "off" }, { "sharpen", "1|2|3" }, { "split", "side|top" }, { "second", "other" } };
+static const struct { const char *k, *ok; } DK[] = { { "menu", "1" }, { "fps", "30|40|60|120|-1" }, { "counter", "1" }, { "hz120", "1" }, { "fx", "1|0" }, { "look", "mod|vivid|film|warm|cool|noir|bars" }, { "strength", "25|50|75" }, { "res", "50|60|67|75|85|100" }, { "shadows", "low" }, { "light", "low" }, { "effects", "low" }, { "fog", "off" }, { "blur", "off" }, { "dof", "off" }, { "fringe", "off" }, { "grain", "off" }, { "sharpen", "1|2|3" }, { "split", "side|top" }, { "second", "other" } };
 #define NDK (int)(sizeof DK / sizeof *DK)
 typedef struct { char v[NDK][16]; } disp;
 static int dk(const char *k) { for (int i = 0; i < NDK; i++) if (!strcmp(DK[i].k, k)) return i; return -1; }
@@ -130,13 +131,22 @@ static int part_save(void) { const char *f = HOME "/madhouse-ue.elf"; size_t n =
 /* what .NET scripts for GTA IV call: ScriptHookDotNet's own classes, built for this engine */
 extern const unsigned char a_gta4_dll[]; static size_t gta4_dll_size(void); static uint8_t *unxz(const uint8_t *, size_t, size_t *);
 static int x4_api(const char *f) { size_t n = 0, m = 0; uint8_t *d = unxz(a_gta4_dll, gta4_dll_size(), &n); if (!d) return -1; char *o = slurp(f, 4 << 20, &m); int same = o && m == n && !memcmp(o, d, n); free(o); int r = same ? 0 : spit(f, (char *)d, n); chmod(f, 0666); free(d); return r; }
+/* what MADHOUSE's menu inside the game offers (ue/menu.c draws it) */
+static void nice_name(const char *n, char *o, size_t on); static int mods_of(const char *tid, mod **out); static int getgame(const char *id, game *o);
+static void menu_write(const char *tid) {
+  char dir[P], f[P]; snprintf(dir, sizeof dir, UEDIR "/%s", tid); snprintf(f, sizeof f, "%s/on", dir); if (!isfile(f)) return; disp d; disp_load(tid, &d); ue_profile pr; int known = !prof_load(tid, &pr); game g; sb b = { 0 }; sbf(&b, "T|%.60s\n", getgame(tid, &g) ? g.name : tid); snprintf(f, sizeof f, "%s/files/preset-mod.ini", dir); int modp = isfile(f);
+  static const struct { const char *k, *n, *o; int ue; } O[] = { { "counter", "Show frame rate", "-=Off;1=On", 0 }, { "fps", "Frame rate limit", "-=Game's own;30=30;40=40;60=60;120=120;-1=No limit", 0 }, { "look", "Look", "", 0 }, { "strength", "Look strength", "-=Full;75=75%;50=50%;25=25%", 0 }, { "res", "Resolution scale", "-=Game's own;50=50%;60=60%;67=67%;75=75%;85=85%;100=100%", 1 }, { "shadows", "Shadows", "-=Game's own;low=Low", 1 }, { "light", "Lighting", "-=Game's own;low=Low", 1 }, { "effects", "Effects", "-=Game's own;low=Low", 1 }, { "fog", "Fog", "-=Game's own;off=Off", 1 }, { "sharpen", "Sharpening", "-=Game's own;1=Light;2=Medium;3=Strong", 1 }, { "blur", "Motion blur", "-=Game's own;off=Off", 1 }, { "dof", "Depth of field", "-=Game's own;off=Off", 1 } };
+  sbs(&b, "H|Changes right away\n"); for (size_t i = 0; i < sizeof O / sizeof *O; i++) { if (O[i].ue && !(known && pr.unreal)) continue; const char *v = d.v[dk(O[i].k)]; if (!strcmp(O[i].k, "look")) { if (!strcmp(d.v[dk("fx")], "0")) v = "-"; else if (!*v && modp) v = "mod"; sbf(&b, "O|look|Look|%s|-=Off;%svivid=Vivid;film=Film;warm=Warm;cool=Cool;noir=Noir;bars=Cinema bars\n", *v ? v : "-", modp ? "mod=Your ReShade mod;" : ""); } else sbf(&b, "O|%s|%s|%s|%s\n", O[i].k, O[i].n, *v ? v : "-", O[i].o); }
+  mod *ms; int n = mods_of(tid, &ms); if (n) sbs(&b, "H|Mods: change when you close the game\n"); for (int i = 0; i < n && i < 30; i++) { char q[200]; nice_name(ms[i].name, q, sizeof q); for (char *c = q; *c; c++) if (*c == '|' || *c == ';' || *c == '=') *c = ' '; sbf(&b, "M|%s|%.60s|%d\n", ms[i].id, q, ms[i].on != 0); } free(ms);
+  snprintf(f, sizeof f, "%s/files/menu.txt", dir); char *old = slurp(f, 1 << 16, 0); if (!old || strcmp(old, b.s)) { spit(f, b.s, b.n); chmod(f, 0666); } free(old); free(b.s);
+}
 /* bring everything the engine reads in line with the choices and the mods that are on */
 static int scr_refresh(const char *tid, char *why, size_t wn) {
   char dir[P], f[P], g[P]; disp d; disp_load(tid, &d); ue_profile pr; int known = !prof_load(tid, &pr), ue = known && pr.unreal; snprintf(dir, sizeof dir, UEDIR "/%s", tid);
 #define FN(n) (snprintf(f, sizeof f, "%s/" n, dir), f)
 #define DV(k) d.v[dk(k)]
   int lua = isfile(FN("lua")), cv = isfile(FN("files/cvars.txt")), modp = isfile(FN("files/preset-mod.ini")); const char *look = DV("look"); if (!*look && modp) look = "mod"; if (!strcmp(look, "mod") && !modp) look = "";
-  int fx = *look && strcmp(DV("fx"), "0"), fps = atoi(DV("fps")), hz = atoi(DV("hz120")); sb b = { 0 }; if (fps) sbf(&b, "fps %d\n", fps); if (hz) sbs(&b, "hz120 1\n"); if (fps && *DV("counter")) sbs(&b, "counter 1\n"); if (fx) sbf(&b, "fx 1\nstrength %s\n", *DV("strength") ? DV("strength") : "100"); size_t plain = b.n;
+  int fx = *look && strcmp(DV("fx"), "0"), fps = atoi(DV("fps")), hz = atoi(DV("hz120")); sb b = { 0 }; if (fps) sbf(&b, "fps %d\n", fps); if (hz) sbs(&b, "hz120 1\n"); if (*DV("counter")) sbs(&b, "counter 1\n"); if (*DV("menu")) sbs(&b, "menu 1\n"); if (fx) sbf(&b, "fx 1\nstrength %s\n", *DV("strength") ? DV("strength") : "100"); size_t plain = b.n;
   if (ue) { if (fps) { int iv = (hz ? 120 : 60) / (fps > 0 ? fps : 120); sbf(&b, "cvar t.MaxFPS=%d\ncvar rhi.SyncInterval=%d\n", fps > 0 ? fps : 0, iv < 1 ? 1 : iv); } if (*DV("res")) sbf(&b, "cvar r.DynamicRes.OperationMode=0\ncvar r.ScreenPercentage=%s\n", DV("res")); for (size_t i = 0; i < sizeof SETS / sizeof *SETS; i++) if (!strcmp(DV(SETS[i].k), SETS[i].v)) sbs(&b, SETS[i].cv); if (*DV("split")) sbf(&b, "split %s %s\n", DV("split"), *DV("second") ? DV("second") : "copy"); }
   int x4 = isfile(FN("gta4")) && lua, uni = (isfile(FN("unity")) || x4) && lua; int cvd = b.n > plain, on = uni || isfile(FN("pc")) || (known && (lua || cv)) || b.n, was = isfile(FN("on")), bad = 0; if (!on && !was) { free(b.s); return 0; }
   mkdirs(FN("files")); chmod(dir, 0777); chmod(f, 0777);
@@ -146,7 +156,7 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
   if (x4) bad |= x4_api(FN("files/gta4.dll")); else unlink(FN("files/gta4.dll"));
   int eng = uni || (ue && (lua || cv || cvd)); if (eng) bad |= spit(FN("scripts-on"), "1", 1); else unlink(FN("scripts-on"));
   if (on) { bad |= part_save() || spit(FN("on"), "1", 1); } else unlink(FN("on"));
-  if (bad) { snprintf(why, wn, "Couldn't save the settings"); return -1; } return 0;
+  if (bad) { snprintf(why, wn, "Couldn't save the settings"); return -1; } menu_write(tid); return 0;
 }
 /* Most Windows plugins need Microsoft's C++ library beside them. Wine's own version of it goes along when one asks for it */
 extern const unsigned char a_cpplib[]; static size_t cpplib_size(void);
