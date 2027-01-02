@@ -12,7 +12,7 @@ typedef struct { u32 begin, end, info; } pe_row;
 typedef struct { char name[96]; u8 *base; u32 size, entry; const pe_row *fn; u32 nfn; const u8 *tlsd; u64 tlsn, tlsz; u32 *tlsi; void *const *tlscb; u32 ex, exn; int slot, up, ord, tried; u64 guard; } pe_img;
 #define PE_IMGS 48
 #define PE_SLOTS 128
-typedef struct pe_thr { u64 seh, hi, lo, sub, fiber, user, self, env, pid, tid, rpc; void *tls; void *peb; u8 rest[0x1a00 - 0x68]; void *mod[PE_IMGS]; void *slot[PE_SLOTS], *fls[PE_SLOTS]; u32 id, err, code; int own, depth, nested, done; void *landing; void *obj, *cmp; int asking; void *back[8]; } pe_thr;   /* starts with what Windows keeps at gs: */
+typedef struct pe_thr { u64 seh, hi, lo, sub, fiber, user, self, env, pid, tid, rpc; void *tls; void *peb; u8 rest[0x1a00 - 0x68]; void *mod[PE_IMGS]; void *slot[PE_SLOTS], *fls[PE_SLOTS]; u32 id, err, code; int own, depth, nested, done; void *landing; void *obj, *cmp; int asking; void *back[8]; void **safe; } pe_thr;   /* starts with what Windows keeps at gs: */
 extern pe_img pe_imgs[PE_IMGS]; extern int pe_nimg;
 const pe_img *pe_at(u64 a); pe_thr *pe_me(void); void pe_leave(void);
 void *pe_export(const pe_img *m, const char *name, u32 ord); pe_img *pe_load(const char *path); int pe_attach_from(int n0); const pe_img *pe_named(const char *name);
@@ -29,6 +29,10 @@ void *pe_to_mod(u64 fn, unsigned sig);
 int pu_isobj(u64 p), pu_func(void); void pu_ready(void); void pw_exe_see(const u8 *d, size_t n); const char *pw_exe(void); u64 pu_real(u64 v), pu_thru(u64 v); void pu_study(const u8 *d, size_t n); int pu_start(u8 *game, u8 **map, size_t *n), pu_on(void), pu_code(u32 rva, void *to, u32 n); u64 pu_var(u32 a), pu_guess(u64 ip, u32 a, u32 base, int disp, int size, int indexed), pu_call(u32 a, u64 c, u64 d, int *own);
 /* start: loads every plugin under dir. 0 when at least one runs */
 int pe_start(u8 *game, size_t gamen, const char *dir);
+/* runs fn(u): 0 done, 1 the plugin made a mistake in it and was pulled out, 2 pe_bail left it */
+int pe_try(void (*fn)(void *), void *u); void pe_bail(void); int pe_pull(int why);
+int pe_state(void);      /* 0 not ready yet, 1 plugins can be loaded, -1 they can't here */
+void *u4_fn(const char *name); int u4_any(void);      /* MADHOUSE's own UE4SS (ue4ss.inc): a function by its decorated name; how many mods want it */
 /* exceptions */
 typedef struct { u64 reg[16], rip; struct { u64 lo, hi; } xmm[16]; } pe_regs;
 int pe_fault(u32 code, u64 addr, int writing, pe_regs *r); void *pe_except(const char *name);

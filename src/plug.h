@@ -50,6 +50,31 @@ static int pc_loader(const char *root, const item *it) {
 #define PCMOD ".asi|.dll|.addon|.addon64"
 /* a ReShade add-on is a Windows library like any other. Those that only let ReShade start them work; those that draw through it need the PC's graphics */
 static int ad_draws(const char *root, const item *it) { char f[P]; if (snprintf(f, sizeof f, "%s/%s", root, it->src) >= (int)sizeof f) return 1; size_t n = 0; char *d = slurp(f, 32 << 20, &n); if (!d) return 1; int r = pc_has(d, n, "ReShadeRegisterEvent", 20); free(d); return r; }
+/* ---- C++ mods for UE4SS: MADHOUSE has its own UE4SS (ue/ue4ss.inc). u4names.h says what that offers ---- */
+static int u4_has(const char *n) {
+  static const struct { const char *k, *s; } T[] = {
+#define U4(k, s, f) { k, s },
+#include "ue/u4names.h"
+#undef U4
+  }; const char *q = n[1] == '?' ? n : n + 1; for (size_t i = 0; i < sizeof T / sizeof *T; i++) { size_t k = strlen(T[i].k); if (!strncmp(q, T[i].k, k) && q[k] == '@' && (!T[i].s || strstr(q + k, T[i].s))) return 1; } return 0;
+}
+/* 1: it is one. lost: how many functions it asks for that aren't here, and the first few */
+static int u4_mod(const char *file, int *lost, char *o, size_t on) {
+  size_t n = 0; uint8_t *d = (uint8_t *)slurp(file, 32 << 20, &n); int hit = 0; *lost = 0; if (on) *o = 0; if (!d || n < 512 || memcmp(d, "MZ", 2)) goto out; uint32_t pe = rd32(d + 60); if (pe > n - 300 || memcmp(d + pe, "PE\0\0", 4) || d[pe + 24] != 0x0B || d[pe + 25] != 2) goto out;
+  uint32_t dir = rd32(d + pe + 24 + 112 + 8), at = dir ? pl_at(d, n, dir) : 0; size_t k = 0;
+  for (int i = 0; at && i < 256 && (size_t)at + 20 <= n; i++, at += 20) { uint32_t nm = rd32(d + at + 12), t = nm ? pl_at(d, n, nm) : 0; if (!t || n - t < 12) break; if (strncasecmp((char *)d + t, "UE4SS.dll", 10)) continue; hit = 1; uint32_t lt = rd32(d + at), q = lt ? pl_at(d, n, lt) : 0;
+    for (int j = 0; q && j < 9000 && (size_t)q + 8 <= n; j++, q += 8) { uint32_t lo = rd32(d + q), hi = rd32(d + q + 4); if (!lo && !hi) break; uint32_t a = hi ? 0 : pl_at(d, n, lo); if (!a || a + 3 > n || !memchr(d + a + 2, 0, n - a - 2)) { ++*lost; continue; } const char *s = (char *)d + a + 2; if (u4_has(s)) continue; if (++*lost < 4) { const char *b = s + (s[1] == '?' ? 3 : 1); char c[60]; snprintf(c, sizeof c, "%.*s", (int)strcspn(b, "@"), b); if (k + strlen(c) + 3 < on) k += (size_t)snprintf(o + k, on - k, "%s%s", k ? ", " : "", c); } } }
+out: free(d); return hit;
+}
+/* 1: belongs to such a mod (dst filled in), 3: it can't run, 0: not ours. A mod is a folder that holds dlls/main.dll, or dlls/<its own name>.dll */
+static int u4_kind(const plan *p, const char *root, item *it, const char *l, const char *mod, char *dst, size_t dn) {
+  static __thread char was[P], dirs[8][200], own[8][110]; static __thread int wn = -1, nd; if (strcmp(was, root) || wn != p->n) { snprintf(was, sizeof was, "%s", root); wn = p->n; nd = 0;
+    for (int i = 0; i < p->n && nd < 8; i++) { char q[P], f[P]; snprintf(q, sizeof q, "%s", p->v[i].src); lower(q); char *e = strstr(q, "dlls/"); if (!e || (e != q && e[-1] != '/') || strchr(e + 5, '/') || strcmp(ext(q), ".dll")) continue; char name[110] = ""; int k = (int)(e - q); if (k) { char t[P]; snprintf(t, sizeof t, "%.*s", k - 1, p->v[i].src); snprintf(name, sizeof name, "%.109s", base(t)); } char want[120], nl[110]; snprintf(nl, sizeof nl, "%s", name); lower(nl); snprintf(want, sizeof want, "%s.dll", nl); if (strcmp(e + 5, "main.dll") && strcmp(e + 5, want)) continue;
+      int lost; if (k >= 200 || snprintf(f, sizeof f, "%s/%s", root, p->v[i].src) >= (int)sizeof f || !u4_mod(f, &lost, 0, 0)) continue; snprintf(dirs[nd], 200, "%.*s", k, q); if (!*name || in(nl, PLAINDIR)) scr_name(mod, own[nd]); else strcpy(own[nd], name); nd++; } }
+  for (int i = 0; i < nd; i++) { size_t k = strlen(dirs[i]); if (strncmp(l, dirs[i], k) || in(ext(l), ".pak|.utoc|.ucas|.sig|.md|.pdb|.lib")) continue; const char *r = l + k; if (!k && !(!strncmp(r, "dlls/", 5) || !strncmp(r, "scripts/", 8) || !strcmp(r, "enabled.txt") || in(ext(r), ".json|.ini|.cfg|.toml"))) continue; int dll = !strncmp(r, "dlls/", 5) && !strcmp(ext(r), ".dll"); char tail[P]; snprintf(tail, sizeof tail, "%s", it->src + k); if (!strncasecmp(tail, "dlls/", 5)) { lower(tail); } else if (!strncasecmp(tail, "scripts/", 8)) memcpy(tail, "Scripts/", 8);
+    char f[P], ms[170]; int lost = 0; if (dll) { char o[120]; snprintf(o, sizeof o, "dlls/%s.dll", own[i]); lower(o); if (!strcmp(tail, o)) snprintf(tail, sizeof tail, "dlls/main.dll"); if (snprintf(f, sizeof f, "%s/%s", root, it->src) < (int)sizeof f && u4_mod(f, &lost, ms, sizeof ms) && lost) { char *w = why_buf(); snprintf(w, 220, "C++ mod for UE4SS. MADHOUSE's own UE4SS doesn't have %d of the things it asks for yet: %.120s", lost, ms); it->why = w; return 3; } }
+    if (snprintf(dst, dn, "Mods/%s/%s", own[i], tail) >= (int)dn) return 0; it->why = dll ? "C++ mod, runs in MADHOUSE's own UE4SS inside the game" : "Belongs to a C++ mod"; return 1; } return 0;
+}
 static int pc_kind(const plan *p, const char *root, item *it, const char *l, const char *mod, char *dst, size_t dn) {   /* as lo_kind: 1 goes in, 2 skip, 0 not ours */
   static __thread char was[P]; static __thread int wn, any, nd; static __thread char dirs[8][200]; const char *b = base(l), *x = ext(l); char ms[90]; if (strstr(l, "bepinex/") || strstr(l, "melonloader/")) return 0;
   if (strcmp(was, root) || wn != p->n) { snprintf(was, sizeof was, "%s", root); wn = p->n; any = nd = 0; for (int alone = 0; alone < 2 && !any; alone++) for (int i = 0; i < p->n; i++) { char q[P]; snprintf(q, sizeof q, "%s", PTH(&p->v[i])); lower(q); if (!in(ext(q), PCMOD) || strstr(q, "ue4ss/") || (!in(base(q), PCPROXY)) == alone || (alone && pc_loader(root, &p->v[i])) || pc_can(p, root, &p->v[i], ms, sizeof ms) != 1) continue; any = 1 + alone; char *s = strrchr(q, '/'); if (s) s[1] = 0; else *q = 0; int k = 0; while (k < nd && strcmp(dirs[k], q)) k++; if (k == nd && nd < 8 && strlen(q) < 200) strcpy(dirs[nd++], q); } }

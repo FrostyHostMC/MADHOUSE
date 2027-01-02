@@ -227,14 +227,14 @@ static int scr_refresh(const char *tid, char *why, size_t wn) {
 extern const unsigned char a_cpplib[]; static size_t cpplib_size(void);
 static int cpp_wants(const char *f) { size_t n = 0; uint8_t *d = (uint8_t *)slurp(f, 128 << 20, &n); int r = 0; for (size_t i = 0; d && i + 8 < n && !r; i++) r = (d[i] | 32) == 'm' && (!strncasecmp((char *)d + i, "msvcp140", 8) || !strncasecmp((char *)d + i, "concrt14", 8)); free(d); return r; }
 static int cpp_lib(const char *dir, const slist *l) {
-  char f[P]; int want = 0; for (int i = 0; i < l->n && !want; i++) { const char *x = strrchr(l->v[i].dst, '.'); if (!strncmp(l->v[i].dst, "PC/", 3) && x && in(x, ".dll|.asi|.addon|.addon64")) want = cpp_wants(l->v[i].src); }
+  char f[P]; int want = 0; for (int i = 0; i < l->n && !want; i++) { const char *x = strrchr(l->v[i].dst, '.'); if ((!strncmp(l->v[i].dst, "PC/", 3) || (!strncmp(l->v[i].dst, "Mods/", 5) && strstr(l->v[i].dst, "/dlls/"))) && x && in(x, ".dll|.asi|.addon|.addon64")) want = cpp_wants(l->v[i].src); }
   snprintf(f, sizeof f, "%s/files/lib", dir); if (!want) { rmtree(f); return 0; } mkdirs(f); chmod(f, 0777); size_t n = 0; uint8_t *d = unxz(a_cpplib, cpplib_size(), &n); int bad = !d;
   for (size_t at = 0; d && at + 36 <= n;) { uint32_t z; memcpy(&z, d + at + 32, 4); if (z > n - at - 36) break; snprintf(f, sizeof f, "%s/files/lib/%.31s", dir, (char *)d + at); struct stat s; if (stat(f, &s) || s.st_size != (off_t)z) bad |= spit(f, (char *)d + at + 36, z); chmod(f, 0666); at += 36 + z; } free(d); return bad;
 }
 /* after the mod layer: script files, presets and tweaks from every mod that is on */
 static int scr_commit(const char *tid, slist *l, const char *cv, char *why, size_t wn) {
   char f[P], dir[P]; snprintf(dir, sizeof dir, UEDIR "/%s", tid); int lua = 0; for (int i = 0; i < l->n; i++) lua |= !strncmp(l->v[i].dst, "Mods/", 5) && strncmp(l->v[i].dst, "Mods/shared/", 12);
-  int pc = 0; for (int i = 0; i < l->n; i++) pc |= !strncmp(l->v[i].dst, "PC/", 3);
+  int pc = 0; for (int i = 0; i < l->n; i++) { const char *q = strstr(l->v[i].dst, "/dlls/"), *x = strrchr(l->v[i].dst, '.'); pc |= !strncmp(l->v[i].dst, "PC/", 3) || (!strncmp(l->v[i].dst, "Mods/", 5) && q && x && !strcmp(x, ".dll")); }
   if (scr_sync(tid, l)) { snprintf(why, wn, "Couldn't copy the mod's files"); return -1; } if (cpp_lib(dir, l)) { snprintf(why, wn, "Couldn't copy the C++ library plugins need"); return -1; } if (pc) { if (spit(FN("pc"), "1", 1)) return -1; chmod(f, 0666); } else unlink(FN("pc"));
   if (lua) { if (spit(FN("lua"), "1", 1)) return -1; } else { unlink(FN("lua")); unlink(FN("unity")); unlink(FN("gta4")); } if (cv) { mkdirs(FN("files")); if (spit(FN("files/cvars.txt"), cv, strlen(cv))) return -1; chmod(f, 0666); } else unlink(FN("files/cvars.txt"));
   return scr_refresh(tid, why, wn);

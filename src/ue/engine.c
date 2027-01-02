@@ -11,6 +11,38 @@
 #include "lua/lua.h"
 #include "lua/lauxlib.h"
 #include "lua/lualib.h"
+#ifdef ASCII_CTYPE      /* the system's own look a table up through a thread variable this target lacks */
+#include <ctype.h>
+#undef isalpha
+#undef isdigit
+#undef isalnum
+#undef isspace
+#undef isxdigit
+#undef isupper
+#undef islower
+#undef isprint
+#undef tolower
+#undef toupper
+static inline int c_up(int c){return c>='A'&&c<='Z';} static inline int c_lo(int c){return c>='a'&&c<='z';} static inline int c_di(int c){return c>='0'&&c<='9';}
+static inline int c_al(int c){return c_up(c)||c_lo(c);} static inline int c_an(int c){return c_al(c)||c_di(c);} static inline int c_pr(int c){return c>31&&c<127;} static inline int c_pu(int c){return c>32&&c<127&&!c_an(c);}
+#undef ispunct
+#undef iscntrl
+#define iscntrl(c) ((int)(c)<32||(int)(c)==127)
+#define ispunct(c) c_pu(c)
+#define isalpha(c) c_al(c)
+#define isdigit(c) c_di(c)
+#define isalnum(c) c_an(c)
+static inline int c_sp(int c){return c==' '||(c>=9&&c<=13);}
+#define isspace(c) c_sp(c)
+static inline int c_xd(int c){return c_di(c)||((c|32)>='a'&&(c|32)<='f');}
+#define isxdigit(c) c_xd(c)
+#define isupper(c) c_up(c)
+#define islower(c) c_lo(c)
+#define isprint(c) c_pr(c)
+static inline int c_tl(int c){return c_up(c)?c+32:c;} static inline int c_tu(int c){return c_lo(c)?c-32:c;}
+#define tolower(c) c_tl(c)
+#define toupper(c) c_tu(c)
+#endif
 
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef uint64_t u64;
 #define RD(T,p,o) (*(T*)((u8*)(p)+(o)))
@@ -495,6 +527,7 @@ static int l_notify(lua_State*L){plat_notify(luaL_checkstring(L,1));return 0;}
 static int l_pad(lua_State*L){eng_pad p={0,0};if(plat_pad(&p))return 0;lua_pushinteger(L,p.buttons);lua_pushboolean(L,p.touch);return 2;}
 
 static void meta(lua_State*L,const char*n,const luaL_Reg*mm,const luaL_Reg*m){luaL_newmetatable(L,n);luaL_setfuncs(L,mm,0);lua_newtable(L);if(m)luaL_setfuncs(L,m,0);lua_pushvalue(L,-1);lua_setfield(L,-3,"m");if(lua_getfield(L,-2,"__index")==LUA_TNIL){lua_pop(L,1);lua_setfield(L,-2,"__index");lua_pop(L,1);}else lua_pop(L,3);}
+static void u4_start(void);static int l_u4keys(lua_State*L),l_u4lua(lua_State*L),l_u4lib(lua_State*L);static void u4_frame(float dt);int u4_any(void),__attribute__((weak))pe_state(void);static int u4_n;
 static int start_lua(void){
   lua_State*L=luaL_newstate(); if(!L)return -1; luaL_openlibs(L); lua_sethook(L,guard,LUA_MASKCOUNT,100000);
   meta(L,MO,(luaL_Reg[]){{"__index",o_index},{"__newindex",o_newindex},{"__call",o_call},{"__eq",o_eq},{0,0}},(luaL_Reg[]){{"IsValid",o_valid},{"GetFullName",o_full},{"GetPathName",o_path},{"GetFName",o_fname},{"GetClass",o_class},{"GetOuter",o_outer},{"GetAddress",o_addr},{"IsA",o_isa},{"GetSuperStruct",o_super},{"GetCDO",o_cdo},{"IsClass",o_iscls},{"IsAnyClass",o_iscls},{"ForEachProperty",o_eachp},{"ForEachFunction",o_eachf},{"GetProperty",o_getprop},{"mh_enum",o_enum},{"mh_rows",o_rows},{"mh_ff",o_ff},{"type",o_type},{0,0}});
@@ -511,7 +544,7 @@ static int start_lua(void){
   meta(L,MT,(luaL_Reg[]){{"__tostring",t_str},{0,0}},(luaL_Reg[]){{"ToString",t_str},{0,0}});
   meta(L,MR,(luaL_Reg[]){{0,0}},(luaL_Reg[]){{"Get",r_get},{"get",r_get},{"GetWeakPtr",r_get},{0,0}});luaL_getmetatable(L,MR);lua_getfield(L,-1,"m");lua_setglobal(L,"__Raw");lua_pop(L,1);
   lua_settop(L,0);
-  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"lifted",l_lifted},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{"net",l_net},{0,0}};
+  static const luaL_Reg g[]={{"StaticFindObject",l_find},{"ForEachUObject",l_each},{"CreateInvalidObject",l_invalid},{"FName",l_fname},{"FText",l_ftext},{0,0}},h[]={{"hook",l_hook},{"watch",l_watch},{"lifted",l_lifted},{"get",l_get},{"put",l_put},{"remove",l_remove},{"rename",l_rename},{"loadfile",l_loadf},{"list",l_list},{"log",l_log},{"now",l_now},{"notify",l_notify},{"pad",l_pad},{"net",l_net},{"u4lua",l_u4lua},{"u4lib",l_u4lib},{"u4keys",l_u4keys},{0,0}};
   lua_pushglobaltable(L);luaL_setfuncs(L,g,0);lua_pushinteger(L,0);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindFirstOf");lua_pushinteger(L,1);lua_pushcclosure(L,l_findof,1);lua_setfield(L,-2,"FindAllOf");lua_pop(L,1);
   luaL_newlib(L,h); lua_setglobal(L,"__mh");
   if(luaL_loadbufferx(L,eng_prelude,eng_prelude_len,"=madhouse","t")){eng_log("engine script: %s",lua_tostring(L,-1));return -1;}
@@ -524,11 +557,13 @@ static void *vt_new[VN+2],**vt_old; static u8*vt_obj; static int vt_n,tick_slot=
 /* measured in short windows, so a loading screen only costs one window */
 static struct{pthread_t t;int n,good,calls;double sum,first,err;}sl[VN];
 static int is_unity; static int unity_lua(lua_State*L); static int is_gta,gta_lua(lua_State*L);
+static float frame_dt;
 static void frame(void){
   static int st; if(!G.ready||st<0)return;
   if(!st){ G.tid=pthread_self(); G.safe=0; if(!is_unity)find_libs(); if(!is_unity&&(!Lb.lib||!Lb.pad||!Lb.toname)){eng_log("stopped: Unreal's string library isn't in this game");st=-1;return;}
+    if(!is_unity&&!is_gta){ static double w0; if(!w0){w0=plat_now();u4_n=pe_state?u4_any():0;} if(u4_n){int q=pe_state();if(!q&&plat_now()-w0<60){st=0;return;}if(q==1)u4_start();else{u4_n=0;eng_log("c++ mods: nothing of a PC mod can run here");}} }
     st=start_lua()||(is_gta?gta_lua(G.L):is_unity&&unity_lua(G.L))?-1:1; if(st>0&&!is_gta)crash_watch(); if(st<0){eng_log("stopped: scripts couldn't start");plat_notify("MADHOUSE: script mods couldn't start. See the game's log in MADHOUSE.");} return; }
-  if(G.busy)return; lua_State*L=G.L; int top=lua_gettop(L); if(!is_unity)look_new(L); static int fn; lua_getfield(L,LUA_REGISTRYINDEX,"mh.onframe"); run(L,0,0,is_unity&&fn<2?60.0:5.0); if(fn<2)fn++; lua_settop(L,top);
+  if(G.busy)return; lua_State*L=G.L; int top=lua_gettop(L); if(!is_unity)look_new(L); static int fn; if(u4_n){u4_frame(frame_dt);lua_settop(L,top);} lua_getfield(L,LUA_REGISTRYINDEX,"mh.onframe"); run(L,0,0,is_unity&&fn<2?60.0:5.0); if(fn<2)fn++; lua_settop(L,top);
 }
 __attribute__((used)) void *slot_entry(u64 n,float dt){
   void*go=vt_old[n];
@@ -537,7 +572,7 @@ __attribute__((used)) void *slot_entry(u64 n,float dt){
     if(!(dt>0.0002f&&dt<1.0f))sl[n].n=0;
     else if(!sl[n].n){sl[n].n=1;sl[n].sum=0;sl[n].first=t;}
     else { sl[n].n++;sl[n].sum+=dt; double w=t-sl[n].first; if(w>=2){ double e=fabs(sl[n].sum/w-1); int g=sl[n].n>=30&&e<0.15; sl[n].err=e; __atomic_store_n(&sl[n].good,g?sl[n].good+1:0,__ATOMIC_RELEASE); sl[n].n=0; } }
-  } else if((int)n==tick_slot) frame();
+  } else if((int)n==tick_slot){frame_dt=dt;frame();}
   return go;
 }
 static int in_text(void*p){return (u8*)p>=G.base&&(u8*)p<G.base+G.f.text;}
@@ -563,5 +598,6 @@ int eng_boot(u8*base,const ue_profile*p){
   if(!en){eng_log("refused: the game's engine object never appeared");eng_why="the game's engine object never appeared";return -4;}
   r=hook_frame(en); if(r){eng_log("refused: no once-a-frame signal was found (%d)",r);eng_why="the game's frame clock wasn't found";return -6;} return 0;
 }
+#include "ue4ss.inc"
 #include "unity.inc"
 #include "gta4.inc"

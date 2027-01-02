@@ -227,12 +227,15 @@ static void learn(u8 *c) {
 }
 static void take(const u8 *c, pe_regs *r) { for (int i = 0; i < 16; i++) { r->reg[i] = *(u64 *)(c + SL.reg[i]); if (xm) memcpy(&r->xmm[i], c + SL.xmm[i], 16); } r->rip = *(u64 *)(c + SL.rip); }
 static void give(u8 *c, const pe_regs *r) { for (int i = 0; i < 16; i++) { *(u64 *)(c + SL.reg[i]) = r->reg[i]; if (xm) memcpy(c + SL.xmm[i], &r->xmm[i], 16); } *(u64 *)(c + SL.rip) = r->rip; }
+int pe_try(void (*fn)(void *), void *u) { pe_thr *t = pe_me(); void *b[5], **was = t->safe; volatile int why = 0; int nest = t->nested; void *land = t->landing; if (!__builtin_setjmp(b)) { t->safe = b; fn(u); } else { t = pe_me(); why = t->asking ? t->asking : 1; t->asking = 0; t->nested = nest; t->landing = land; } t->safe = was; return why; }
+int pe_pull(int why) { pe_thr *t = pe_me(); if (!t->safe) return 0; t->asking = why; __builtin_longjmp(t->safe, 1); }
+void pe_bail(void) { pe_pull(2); } static __attribute__((noreturn)) void out_here(void) { pe_pull(1); __builtin_trap(); }
 static __attribute__((noreturn)) void die_here(void) { pe_thr *t = pe_me(); t->done = 1; pthread_exit(0); }
 static void on_sig(int sig, siginfo_t *si, void *uc) {
   u8 *c = uc; if (!SL.ok) { if (find8(c, (u64)pe_x_probe_at, 0x400)) { learn(c); u32 ip = find8(c, (u64)pe_x_probe_at, 0x400); *(u64 *)(c + ip) += 1; return; } goto pass; }
   { pe_regs r; take(c, &r); u64 fa = sig == SIGSEGV || sig == SIGBUS ? (u64)si->si_addr : 0; if (handle(sig, fa, &r)) { give(c, &r); return; }
     const pe_img *m = pe_at(r.rip); int copy = !m && pthread_getspecific(tk); if (m || copy) { u32 code = sig == SIGILL ? 0xC000001Du : sig == SIGFPE ? 0xC0000094u : 0xC0000005u; if (m && pe_fault(code, fa, 0, &r)) { give(c, &r); return; }
-      pe_thr *t = pthread_getspecific(tk); if (m) { ((pe_img *)m)->up = -1; pe_log("%s stopped at +%llx (reading or writing %llx)", m->name, (unsigned long long)(r.rip - (u64)m->base), (unsigned long long)fa); box_say("A PC plugin made a mistake and was stopped. The report has the details."); } if (m && t && t->own) { r.reg[4] = (r.reg[4] & ~15ull) - 8; r.rip = (u64)die_here; give(c, &r); return; } } }
+      pe_thr *t = pthread_getspecific(tk); if (m) { ((pe_img *)m)->up = -1; pe_log("%s stopped at +%llx (reading or writing %llx)", m->name, (unsigned long long)(r.rip - (u64)m->base), (unsigned long long)fa); box_say("A PC plugin made a mistake and was stopped. The report has the details."); } if (m && t && t->safe) { ((pe_img *)m)->up = -1; r.reg[4] = (r.reg[4] & ~15ull) - 8; r.rip = (u64)out_here; give(c, &r); return; } if (m && t && t->own) { r.reg[4] = (r.reg[4] & ~15ull) - 8; r.rip = (u64)die_here; give(c, &r); return; } } }
 pass: { struct sigaction *o = &old_[sig & 31]; if (o->sa_flags & SA_SIGINFO && o->sa_sigaction) o->sa_sigaction(sig, si, uc); else if (o->sa_handler != SIG_DFL && o->sa_handler != SIG_IGN) o->sa_handler(sig); else sigaction(sig, o, 0); }
 }
 static int signals(void) {
@@ -282,8 +285,10 @@ void pw_keys(void); void pw_files(void); static void *status(void *u) { (void)u;
 static int cmps(const void *a, const void *b) { return strcasecmp(a, b); }
 /* a library starts before what needs it. Answers whether the one asked for runs */
 int pe_attach_from(int n0) { int up = 0; for (;;) { pe_img *b = 0; for (int i = n0; i < pe_nimg; i++) if (!pe_imgs[i].tried && (!b || pe_imgs[i].ord < b->ord)) b = pe_imgs + i; if (!b) break; b->tried = 1; int r = pe_attach(b); if (b == pe_imgs + n0) up = r; } return up; }
-int pe_start(u8 *game, size_t gn, const char *dir) {
-  if (tk_ok++) return -1; pe_game_at = (u64)game; pe_game_n = gn; walk_ w = { dir, 0 }; plat_list(dir, see, &w); plat_list(dir, see_dll, &w); if (!nfound) return -1; qsort(found, nfound, sizeof *found, cmps); if (pthread_key_create(&tk, gone)) return -1;
+extern __typeof__(u4_any) u4_any __attribute__((weak)); static volatile int up_; int pe_state(void) { return up_; }
+static int start_(u8 *game, size_t gn, const char *dir) {
+  if (tk_ok++) return -1; pe_game_at = (u64)game; pe_game_n = gn; walk_ w = { dir, 0 }; plat_list(dir, see, &w); plat_list(dir, see_dll, &w); if (!nfound && !(u4_any && u4_any())) { up_ = -1; return -1; } qsort(found, nfound, sizeof *found, cmps); if (pthread_key_create(&tk, gone)) return -1;
   sroom = plat_exec(0, 0x80000); if (!sroom) { pe_log("this game doesn't let new code in"); return -2; } send_ = sroom + 0x70000; scr = send_; if (signals()) { pe_log("this system doesn't let faults be handled, so Windows plugins can't run"); return -3; } map_in(gn); if (!near_n) { u8 *r = plat_reserve(0, 0x210000); if (r) { near_a = ((u64)r + 0xFFFF) & ~0xFFFFull; near_n = 0x200000; } } peb_fill(); if (plat_gs(0)) { pe_log("the gs register can't be set here"); return -4; } pe_me();
-  int up = 0; for (int i = 0; i < nfound; i++) { if (pe_named(found[i])) continue; int n0 = pe_nimg; pe_img *m = pe_load(found[i]); if (!m) continue; up += pe_attach_from(n0); } pe_commit(); { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 17); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); pthread_create(&t, &a, status, 0); } return up ? 0 : -5;
+  int up = 0; for (int i = 0; i < nfound; i++) { if (pe_named(found[i])) continue; int n0 = pe_nimg; pe_img *m = pe_load(found[i]); if (!m) continue; up += pe_attach_from(n0); } pe_commit(); { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 17); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); pthread_create(&t, &a, status, 0); } return up || !nfound ? 0 : -5;
 }
+int pe_start(u8 *game, size_t gn, const char *dir) { int r = start_(game, gn, dir); if (!up_) up_ = r && r != -5 ? -1 : 1; return r; }

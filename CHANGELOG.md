@@ -9,6 +9,15 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.46 beta (January 2, 2027)
+
+- New: MADHOUSE's own UE4SS for C++ mods in PS5 Unreal games (`src/ue/ue4ss.inc`). Mods are found by `dlls/main.dll` or `dlls/<name>.dll`. About 290 entries of UE4SS's C++ interface are there: objects, names, text, memory, properties with import and export, searching, Lua, keys and log output.
+- New: C++ mods can take part in engine ticks, every event (ProcessEvent), BeginPlay, EndPlay, InitGameState, new objects and Blueprint functions. MADHOUSE finds each place in the running game by what it does. The log says where, or that it wasn't found.
+- New: a mistake inside a C++ mod stops that mod only. A mistake in the game's own code after a wrong value from a mod can still close the game.
+- New: `package.loadlib` for a mod's own library, `io.popen` for folder lists (`dir`), and Windows-style script paths in `debug.getinfo`.
+- Not there: UE4SS's window on the PC and its tabs, LoadMap callbacks, and things only few mods use. A mod that asks for them is left out with the reason.
+- Not yet tried on a real PS5. Not in the PS4 version.
+
 ## 0.9.45 beta (January 2, 2027)
 
 - New: a help box for every setting, for the main buttons of a game and for the effects of a preset. Shows on pointing, on controller focus, and on tapping a setting's name on a phone.

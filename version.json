@@ -1,10 +1,10 @@
 {
- "version": "0.9.45",
- "sha256": "e03ebbf04b2e47e59fa8826bc66477560ab6ffb269739c57be521b66a71ebf87",
- "size": 7113216,
+ "version": "0.9.46",
+ "sha256": "f10a1d4bf0aa4c95384c7bd10bb61137f7d61f44dd5d8fde1745e1b5656dd1dd",
+ "size": 7260832,
  "notes": [
-  "Every setting explains itself",
-  "Sound joins the app on screen",
-  "Where the PS4 version stands"
+  "UE4SS built in: C++ mods for Unreal games",
+  "A mod that crashes is stopped, not the game",
+  "Lua scripts can list folders"
  ]
 }

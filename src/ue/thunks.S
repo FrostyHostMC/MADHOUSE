@@ -136,3 +136,53 @@ il_common:
 .balign 128
 il_space:
 .fill 512*128,1,0xCC
+/* u4_thunks[n]: function n under watch for one call. Keeps every argument, then carries on to the original. */
+.globl u4_thunks
+.balign 16
+u4_thunks:
+.set i,0
+.rept 64
+.balign 16
+  pushq $i
+  jmp u4_common
+.set i,i+1
+.endr
+.balign 16
+u4_common:
+  pushq %rax
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  pushq %rcx
+  pushq %r8
+  pushq %r9
+  subq $136,%rsp
+  movups %xmm0,(%rsp)
+  movups %xmm1,16(%rsp)
+  movups %xmm2,32(%rsp)
+  movups %xmm3,48(%rsp)
+  movups %xmm4,64(%rsp)
+  movups %xmm5,80(%rsp)
+  movups %xmm6,96(%rsp)
+  movups %xmm7,112(%rsp)
+  movq 192(%rsp),%rdi
+  movq %rsp,%rsi
+  call u4_entry
+  movq %rax,192(%rsp)
+  movups (%rsp),%xmm0
+  movups 16(%rsp),%xmm1
+  movups 32(%rsp),%xmm2
+  movups 48(%rsp),%xmm3
+  movups 64(%rsp),%xmm4
+  movups 80(%rsp),%xmm5
+  movups 96(%rsp),%xmm6
+  movups 112(%rsp),%xmm7
+  addq $136,%rsp
+  popq %r9
+  popq %r8
+  popq %rcx
+  popq %rdx
+  popq %rsi
+  popq %rdi
+  popq %rax
+  ret

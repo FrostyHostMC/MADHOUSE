@@ -29,12 +29,14 @@ ue/pe/%.o: ue/pe/%.c ue/pe/pe.h ue/pe/sig.h ue/pe/gmap.h ue/hookcode.h ue/engine
 	clang $(PEF) -c -o $@ $<
 ue/pe/x64.o: ue/pe/x64.S
 	clang $(PEF) -c -o $@ $<
-UE := $(PE) ue/ue_ps5.c ue/box.c ue/engine.c ue/menu.c ue/gfx.c ue/fx.c ue/uefind.c ue/thunks.S
+ue/engine.o: ue/engine.c ue/engine.h ue/uefind.h ue/box.h ue/ue4ss.inc ue/u4names.h ue/hookcode.h ue/unity.inc ue/gta4.inc ue/x86win.inc ue/x86cpu.h ue/x86imp.inc ue/crash.inc
+	clang $(PEF) -Wno-unused-function -DLUA_USE_POSIX -DASCII_CTYPE -c -o $@ $<
+UE := $(PE) ue/engine.o ue/ue_ps5.c ue/box.c ue/menu.c ue/gfx.c ue/fx.c ue/uefind.c ue/thunks.S
 ue/prelude_gen.c: ue/cs/gta4.lua ue/cs/gta4_sigs.txt ue/cs/gta4_other.txt ue/prelude.lua ue/cs/cil.lua ue/cs/bcl.lua ue/cs/unity.lua ue/cs/loaders.lua ue/gen.py
 	python3 ue/gen.py $@ prelude=ue/prelude.lua cil=ue/cs/cil.lua bcl=ue/cs/bcl.lua unity=ue/cs/unity.lua loaders=ue/cs/loaders.lua gta4=ue/cs/gta4.lua gta4s=ue/cs/gta4_sigs.txt gta4o=ue/cs/gta4_other.txt
 ue/lua_ps5.o: ue/lua/onelua.c
 	$(CC) -O2 -std=gnu11 -w -DMAKE_LIB -DLUA_USE_POSIX -c -o $@ $<
-ue/madhouse-ue.elf: $(UE) ue/pe/pe.h ue/pe/sig.h ue/pe/gmap.h ue/unity.inc ue/gta4.inc ue/x86win.inc ue/x86cpu.h ue/x86imp.inc ue/hookcode.h ue/crash.inc ue/engine.h ue/box.h ue/gfx.h ue/gfx_fx.h ue/gfx_shader.h ue/menu_font.h ue/uefind.h ue/prelude_gen.c ue/lua_ps5.o
+ue/madhouse-ue.elf: $(UE) ue/pe/pe.h ue/pe/sig.h ue/pe/gmap.h ue/unity.inc ue/gta4.inc ue/x86win.inc ue/x86cpu.h ue/x86imp.inc ue/hookcode.h ue/crash.inc ue/ue4ss.inc ue/u4names.h ue/engine.h ue/box.h ue/gfx.h ue/gfx_fx.h ue/gfx_shader.h ue/menu_font.h ue/uefind.h ue/prelude_gen.c ue/lua_ps5.o
 	$(CC) -O2 -std=gnu11 $(W) -o $@ $(UE) ue/prelude_gen.c ue/lua_ps5.o -lpthread
 	$(STRIP) $@
 # only needed after changing the shader; wants clang and LLVM 18 with the AMDGPU target

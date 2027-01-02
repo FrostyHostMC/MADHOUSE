@@ -44,6 +44,19 @@ Not supported: C++ mods (`dlls/main.dll`), Blueprint-only loaders (LogicMods), c
 
 `ue/lua` is Lua 5.4.7 (MIT).
 
+### C++ mods
+
+A folder that holds `dlls/main.dll` is a UE4SS C++ mod. The Windows plugin loader in `ue/pe/` loads it, and `ue/ue4ss.inc` answers as `UE4SS.dll`.
+
+- `ue/u4names.h` lists what is offered, by decorated name. The app reads the same list when a mod is added, so it can say what is missing.
+- C++ mods start on the game's own thread, before any Lua script, so scripts find the functions their C++ part adds.
+- New objects: MADHOUSE lets the game make one harmless object and watches which function gets the request.
+- Blueprint functions: the function most Blueprint functions point at, and the biggest one it calls.
+- BeginPlay and EndPlay: when their Blueprint event first comes by, the function that sent it is still on the stack.
+- The game's memory: read from its own Free function.
+
+The shape of what mods derive from follows [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) (MIT).
+
 ## GTA IV scripts (the port made from the Xbox 360 game)
 
 - The port is the original program turned into PS5 code. The game's memory sits in one block, and each original function has an entry in a table behind it. `ue/gta4.inc` finds that block, checks that the game's own list of script functions is where it belongs, and replaces the entry for `WAIT`. Every script of the game calls `WAIT` once a frame, so that is the frame signal. No program code is changed.

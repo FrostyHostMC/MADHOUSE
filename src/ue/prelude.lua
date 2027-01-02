@@ -93,7 +93,7 @@ os.execute = function() return nil, "not available on this console", 1 end
 os.getenv = function() return nil end
 os.exit = function() error("a script tried to close the game", 2) end
 os.clock = mh.now
-package.loadlib = nil; package.cpath = ""
+package.loadlib = mh.u4lib; package.cpath = ""
 loadfile = function(p, m, env)
   local f, e = mh.loadfile(p); if f and env then debug.setupvalue(f, 1, env) end; return f, e
 end
@@ -416,6 +416,28 @@ local function bluemods(w)
     local m = n .. (ok and " (Blueprint mod) is running" or " (Blueprint mod) didn't start: " .. tostring(e)); if bluesaid[n] ~= m then bluesaid[n] = m; mh.log(m) end
   end
 end
+-- mods cut their own folder out of where their script lies, the way a PC writes it
+local pcdebug = setmetatable({ getinfo = function(a, b, c)
+  if rawtype(a) == "number" then a = a + 1 end
+  local r = debug.getinfo(a, b, c)
+  if r and r.source and r.source:sub(1, 6) == "@Mods/" then r.source = "@C:\\Game\\ue4ss\\" .. r.source:sub(2):gsub("/", "\\"); r.short_src = r.source:sub(2, 61) end
+  return r
+end }, { __index = debug })
+-- scripts list a folder by asking Windows' command line for it. That one question can be answered here
+io.popen = function(cmd)
+  local c = tostring(cmd):gsub("%s*%d?>+%s*&?%w*", ""); local verb = c:match("^%s*(%w+)"); verb = verb and verb:lower()
+  if verb ~= "dir" and verb ~= "ls" then return nil, "commands can't run on a console" end
+  local p = c:match('"([^"]*)"') or c:gsub("^%s*%w+", ""):gsub("%s[/-]%S+", ""):match("^%s*(.-)%s*$"); p = p:gsub("\\", "/")
+  local l = c:lower(); local dirs, nodirs = l:find("/a:?d") or l:find("/ad"), l:find("/a:?%-d")
+  local d, pat = p, "*"; if p:find("[*?][^/]*$") then d, pat = p:match("^(.-)([^/]*)$") end
+  pat = "^" .. pat:lower():gsub("[%^%$%(%)%%%.%[%]%+%-]", "%%%0"):gsub("%*%%%.%*", "*"):gsub("%*", ".*"):gsub("%?", ".") .. "$"
+  local out, i = {}, 0
+  for _, e in ipairs(mh.list(d) or {}) do if e.name:lower():find(pat) and not (dirs and not nodirs and not e.dir) and not (nodirs and e.dir) then out[#out + 1] = e.name end end
+  table.sort(out, function(a, b) return a:lower() < b:lower() end)
+  local h = {}; function h:lines() return function() i = i + 1; return out[i] end end; function h:close() return true end
+  function h:read(f) f = tostring(f or "l"):gsub("%*", ""); if f:sub(1, 1) == "a" then local s = table.concat(out, "\n", i + 1); if #out > i then s = s .. "\n" end; i = #out; return s end; i = i + 1; return out[i] end
+  return h
+end
 local function startmods()
   loadkeys(); local ran = {}
   for _, d in ipairs(mh.list("Mods/")) do
@@ -426,8 +448,9 @@ local function startmods()
         local loaded = {}
         for k, v in pairs(package.loaded) do loaded[k] = v end
         local env = setmetatable({}, { __index = _G }); env._G = env
+        env.debug = pcdebug
         env.ModRef = { type = function() return "ModRef" end, SetSharedVariable = function(_, k, v) reg["sv." .. k] = v end, GetSharedVariable = function(_, k) return reg["sv." .. k] end }
-        env.package = { path = base .. "?.lua", cpath = "", loaded = loaded, preload = {}, config = package.config }
+        env.package = { loadlib = mh.u4lib, path = base .. "?.lua", cpath = "", loaded = loaded, preload = {}, config = package.config }
         env.require = function(n)
           if loaded[n] ~= nil then return loaded[n] end
           local e
@@ -440,6 +463,7 @@ local function startmods()
         env.loadfile = function(p, m, e2) local c, e = mh.loadfile(p); if c then debug.setupvalue(c, 1, e2 or env) end; return c, e end
         env.dofile = function(p) local c, e = env.loadfile(p); if not c then error(e, 2) end; return c() end
         env.load = function(s, n, m, e2) return load(s, n, m, e2 or env) end
+        mh.u4lua(d.name)      -- its C++ part, and any other that listens, adds functions now
         local c, e = env.loadfile(base .. "main.lua")
         if not c then mh.log(d.name .. " can't start: " .. tostring(e)) else
           local ok, err = xpcall(c, debug.traceback)
@@ -448,6 +472,7 @@ local function startmods()
       end
     end
   end
+  for _, k in ipairs(mh.u4keys()) do current = k[1]; RegisterKeyBind(k[2], k[3], k[4]) end      -- keys C++ mods asked for
   if #blue > 0 then table.insert(onmap, 1, function(_, p) bluemods(p:get()) end) end
   if #ran > 0 then mh.notify("MADHOUSE: " .. table.concat(ran, ", ") .. " running. Buttons are listed in MADHOUSE.") end
 end

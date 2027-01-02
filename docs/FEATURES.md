@@ -60,7 +60,7 @@
 | `.stage`, `.suit`, `.modular` | Marvel's Spider-Man 2 | 🧪 | Give the same index and bytes as the PC installer in tests |
 | ScriptHookVDotNet scripts | GTA V | ❌ | Recognised, but the PS5 version's functions are unknown |
 | Plugins that need one exact PC version | Any | ❌ | They use fixed places in the PC program, or its Direct3D graphics |
-| UE4SS mods written in C++ | Unreal | ❌ | Lua and Blueprint ones run |
+| UE4SS mods written in C++ | Unreal, PS5 games | 🧪 | New in 0.9.46, not tried on a PS5 yet. Needs no UE4SS download |
 | `.asi`, `.dll` and loose files | Windows games run through Wine on the PS5 | 🧪 | Placed in the game's own folder. The mod loader and script hook are added for you |
 | .NET scripts (`.cs`, `.net.dll`) | Windows games run through Wine on the PS5 | 🧪 | Placed with their script hook. The port must have .NET for them to start, and that isn't confirmed |
 | Windows plugins (`.dll`, `.asi`) and their menus | PS5 games | 🧪 | Unreal games need nothing more. Others need a map of the game first. See the [guide](GUIDE.md#windows-plugins) |

@@ -10,7 +10,7 @@ static void note(const char *f, ...); static void join_set(const char *tid, int 
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.45"
+#define MH_VERSION "0.9.46"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 

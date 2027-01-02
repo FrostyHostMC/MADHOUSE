@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.45_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.46_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,13 +20,16 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.45
+## What's new in 0.9.46
 
-- **Every setting explains itself.** Point at a setting, or move to it with the controller, and a small box says what it does. On a phone, tap its name.
-- **Sounds on the PS5:** MADHOUSE plays through the app on the screen, the way the PS5 wants it. Until now it never found the functions for that, and stayed silent. If you still hear nothing, open **Settings > Look and sound** and press **Test**.
-- **The flash when you press a button** works with a PS5 controller too, not just on phones.
+- **UE4SS is built in now, for C++ mods too.** Unreal mods that come as a `dlls` folder with `main.dll` used to be left out. MADHOUSE has its own console version of UE4SS for them. Add the mod like any other. You don't need UE4SS itself.
+- **Lua mods with a C++ part** get both halves, and the two can talk to each other.
+- **If a C++ mod crashes inside its own code,** only that mod is stopped, not your game.
+- **If a mod needs something MADHOUSE's UE4SS doesn't have yet,** the app says so before you play, and names it.
+- **Keys** that C++ mods ask for get controller buttons, like all others. You see them under **Buttons**.
+- **Lua scripts** that list the files in a folder, or look up where they are installed, work now.
 
-**Tested on a PC only, not on a PS5 yet.**
+**Tested on a PC only, not on a PS5 yet.** Three real C++ mods start and run in the test program, which stands in for an Unreal game. Mods that change the PC game's own program at fixed places can start, but that part stays off.
 
 ## The PS4 version
 
@@ -43,6 +46,12 @@ MADHOUSE also runs on a jailbroken PS4 with GoldHEN, as a **first test version**
 The goal is that the PS4 version does everything the PS5 version does. The PS5 version comes first: once that works well, its parts move over to PS4. Until then the PS4 version gets each update, but no big new parts.
 
 **Do you have a jailbroken PS4?** Trying it helps a lot. [Open an issue](https://github.com/FrostyHostMC/MADHOUSE/issues) and say which system version you have, which game and mod you tried, and what happened. "It doesn't even start" is useful too.
+
+## What was new in 0.9.45
+
+- **Every setting explains itself.** Point at a setting, or move to it with the controller, and a small box says what it does. On a phone, tap its name.
+- **Sounds on the PS5:** MADHOUSE plays through the app on the screen, the way the PS5 wants it. Until now it never found the functions for that, and stayed silent. If you still hear nothing, open **Settings > Look and sound** and press **Test**.
+- **The flash when you press a button** works with a PS5 controller too, not just on phones.
 
 ## What was new in 0.9.44
 
@@ -346,6 +355,7 @@ Tried a game or a mod? [Tell us how it went](https://github.com/FrostyHostMC/MAD
 - **CeeJay.dk** and others for [SweetFX](https://github.com/CeeJayDK/SweetFX)
 - **bt-rs** for [skyrim-ps5-modding](https://github.com/bt-rs/skyrim-ps5-modding), which documents what the PS5 version of Skyrim accepts
 - **YTDxDAkeno** for [AKENO PS5 Mod Manager](https://github.com/YTDxDAkeno/AKENO-PS5-MOD-MANAGER), which helped with API notes
+- **UE4SS-RE** for [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) (MIT), whose C++ interface MADHOUSE answers to
 - **crosire** for [ReShade](https://github.com/crosire/reshade), and the **OpenGNM** contributors for [opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc), used in the [effect compiler](src/ue/fxc) being worked on
 - **Paulo Victor Villela** for [MafiaFreeRide](https://github.com/pvictorlv/MafiaFreeRide), which first showed how parts of Mafia: The Old Country can be reached from a script
 - The makers of Lua, Mbed TLS, libarchive, xz, zlib and the Big Shoulders and Hanken Grotesk fonts
