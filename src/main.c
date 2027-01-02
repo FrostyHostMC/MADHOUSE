@@ -10,7 +10,7 @@ static void note(const char *f, ...); static void join_set(const char *tid, int 
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.52"
+#define MH_VERSION "0.9.53"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -242,8 +242,9 @@ static int cod_ready(const game *g, char *why, size_t wn) {
   if (cod_busy(ini, g->id)) { snprintf(why, wn, "But BO3-Customs.sprx starts with this game too, and CoD-x takes its place. Turn BO3-Customs off in %s's plugin list.", nx ? "nexHEN" : "GoldHEN"); return -1; }
   if (plug_rule(ini, g->id, rule, "CoD-x.sprx", 1)) { snprintf(why, wn, "But %s's plugin list couldn't be saved.", nx ? "nexHEN" : "GoldHEN"); return -1; } spit(mk, "1", 1);
   const char *v = g->ver; while (*v == '0') v++; if (*v && strcmp(v, c->ver)) { snprintf(why, wn, "CoD-x%s starts with the game. It needs version %s of it, and this looks like %s: press Options on the game's tile and pick Information to be sure.", cvs, c->ver, v); return 1; }
-  const char *miss = 0; if (!strcmp(c->dir, "T7")) { char *ml = slurp(man, 4 << 20, 0); int um = ml && strstr(ml, CODROOT "/T7/usermaps/"); for (const char *q = ml; q && !um && (q = strstr(q, CODROOT "/T7/mods/")); ) { q += sizeof CODROOT "/T7/mods/" - 1; um = strncmp(q, "raw/", 4) && strncmp(q, "compiled/", 9); } free(ml); if (um) miss = bo3_lacks(); }
-  if (miss) { snprintf(why, wn, "CoD-x%s starts with the game. Maps and mods made for PC also need files from your own PC copy of Black Ops III (%s is missing). Put its zone files in a zip and add that here like a mod.", cvs, miss); return 1; }
+  if (!strcmp(c->dir, "T7")) { char *ml = slurp(man, 4 << 20, 0); int zm = ml && strstr(ml, CODROOT "/T7/usermaps/zm_"), um = zm || (ml && strstr(ml, CODROOT "/T7/usermaps/")); for (const char *q = ml; q && !um && (q = strstr(q, CODROOT "/T7/mods/")); ) { q += sizeof CODROOT "/T7/mods/" - 1; um = strncmp(q, "raw/", 4) && strncmp(q, "compiled/", 9); } free(ml); int hv;
+    const char *miss = zm ? bo3_lacks(1, &hv) : 0; if (miss) { if (hv) snprintf(why, wn, "CoD-x%s starts with the game. Zombies maps still need %s from the PC game: %d of its 8 shared Zombies files are here.", cvs, miss, hv); else snprintf(why, wn, "CoD-x%s starts with the game. Zombies maps need 8 more files from your own PC copy of Black Ops III before they start: everything called zm_levelcommon in its zone folder (335 MB). Zip them and add that here like a mod, once. Multiplayer maps don't need them.", cvs); return 1; }
+    if (um && (miss = bo3_lacks(0, &hv))) { snprintf(why, wn, "CoD-x%s starts with the game and loads it. Maps are in the map list, mods under MODS. Without %s from the PC game, some parts can be missing or look wrong.", cvs, miss); return 1; } }
   snprintf(why, wn, "CoD-x%s starts with the game and loads it.%s", cvs, !strcmp(c->dir, "T7") ? " Maps are in the map list, mods under MODS." : ""); return 0;
 }
 /* the loader a game's mods need is there and running. 0: yes or not needed */

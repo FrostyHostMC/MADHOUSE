@@ -176,7 +176,7 @@ PS4 versions of Black Ops III (1.33), Ghosts (1.21), Advanced Warfare (1.24) and
 
 If you have `BO3-Customs.sprx`, turn it off in the plugin list first. CoD-x takes its place and can read its maps.
 
-**Black Ops III maps and mods made for PC** also need files from your own PC copy of the game. CoD-x lists them under [Zone files](https://github.com/ItsJokerZz/CoD-x/blob/main/docs/T7.md#zone-files). Put them in one zip and add it in MADHOUSE like a mod. This is needed once. MADHOUSE doesn't include or download game files.
+**Zombies maps for Black Ops III** need the 8 `zm_levelcommon` files from your own PC copy of the game. Multiplayer maps and mods start without them. `core_common.ff`, `core.xpak` and `stock.xpak` are for looks: without them, parts of PC maps and mods can be missing. CoD-x lists them under [Zone files](https://github.com/ItsJokerZz/CoD-x/blob/main/docs/T7.md#zone-files). Put them in one zip and add it in MADHOUSE like a mod. This is needed once. MADHOUSE doesn't include or download game files.
 
 On PS5, turn on **Extra Memory for PS4 Games** in nexHEN for Black Ops III. Stay away from official servers with mods.
 

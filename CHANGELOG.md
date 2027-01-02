@@ -9,6 +9,11 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.53 beta (January 2, 2027)
+
+- Fixed: every Black Ops III map and mod made for PC asked for the PC game's zone files. Only Zombies maps can't start without them, and only without `zm_levelcommon` (8 files). The others cost looks, and the message says so.
+- Not yet tried on a real PS5.
+
 ## 0.9.52 beta (January 2, 2027)
 
 - New: Unreal's event dispatcher is found when the compiler has rearranged how it calls a function, as in Unreal 5.6 games.

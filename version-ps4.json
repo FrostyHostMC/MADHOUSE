@@ -1,9 +1,8 @@
 {
- "version": "0.9.52",
- "sha256": "5a0e5accebd73d971703b6ebf62f87078dac2060dd5d00a9e985fc1d55cb1db2",
+ "version": "0.9.53",
+ "sha256": "cc8e3bd370de6ef763d0b1e99c8ea48f999118dec80bc03f0bd1491e54339d40",
  "size": 6703808,
  "notes": [
-  "Scripts and UE4SS mods can start in more Unreal games, LEGO Batman among them",
-  "Tells you when a mod was made before the game was updated"
+  "Black Ops III: only Zombies maps ask for files from your PC copy, and MADHOUSE says exactly which"
  ]
 }
