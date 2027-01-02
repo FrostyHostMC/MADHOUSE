@@ -14,7 +14,7 @@ typedef struct { char name[96]; u8 *base; u32 size, entry; const pe_row *fn; u32
 #define PE_SLOTS 128
 typedef struct pe_thr { u64 seh, hi, lo, sub, fiber, user, self, env, pid, tid, rpc; void *tls; void *peb; u8 rest[0x1a00 - 0x68]; void *mod[PE_IMGS]; void *slot[PE_SLOTS], *fls[PE_SLOTS]; u32 id, err, code; int own, depth, nested, done; void *landing; void *obj, *cmp; int asking; void *back[8]; void **safe; } pe_thr;   /* starts with what Windows keeps at gs: */
 extern pe_img pe_imgs[PE_IMGS]; extern int pe_nimg;
-const pe_img *pe_at(u64 a); pe_thr *pe_me(void); void pe_leave(void);
+const pe_img *pe_at(u64 a); pe_thr *pe_me(void); void pe_leave(void); void pe_forget(void);
 void *pe_export(const pe_img *m, const char *name, u32 ord); pe_img *pe_load(const char *path); int pe_attach_from(int n0); const pe_img *pe_named(const char *name);
 void *pe_win(const char *dll, const char *name, u32 ord);       /* a Windows function by name; never 0 */
 void *pe_win_has(const char *name);

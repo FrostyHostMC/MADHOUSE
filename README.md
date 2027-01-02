@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.50_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.51_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,12 +20,12 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.50
+## What's new in 0.9.51
 
-- **Updates show up right away.** MADHOUSE could say you had the latest version for a few minutes after a release, because GitHub still gave it the old answer. It now asks for the newest one directly, and looks every hour instead of every six. **On 0.9.49 or older, wait about five minutes after a release, then press Check again.**
-- **CoD-x stays current.** For your Call of Duty mods, MADHOUSE gets the latest [CoD-x](https://github.com/ItsJokerZz/CoD-x), checks it against GitHub's checksum and replaces older versions by itself, on PS5 and PS4. If a new version makes the game close early twice, the one before it comes back.
-- **Modern Warfare 2 Campaign Remastered** (version 1.00) works through CoD-x 5.00: scripts, and whole h2-mod mods in the game's MODS menu.
-- **PS5 firmware 14.00 or newer:** CoD-x needs [kstuff-ng 1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06) or newer there.
+- **Fixed: nexHEN 2.00 stopped working when a game opened with mods on.** On newer firmware, nexHEN hung while it put MADHOUSE's part into a game, and after that scripts, ReShade and the L3 + R3 menu didn't start anywhere. **If that happened to you, load nexHEN again after this update.** If nexHEN still can't bring MADHOUSE in at the start of a game, MADHOUSE goes back to joining a moment later by itself.
+- **Says so when nexHEN has stopped,** instead of waiting for it.
+- **Sounds and music are gone.** They never played on the PS5.
+- **Save a sample** now tells you to open the game first. Before, it saved an empty one.
 
 **Tested on a PC only, not on a PS5 yet.**
 
@@ -45,13 +45,19 @@ The goal is that the PS4 version does everything the PS5 version does. The PS5 v
 
 **Do you have a jailbroken PS4?** Trying it helps a lot. [Open an issue](https://github.com/FrostyHostMC/MADHOUSE/issues) and say which system version you have, which game and mod you tried, and what happened. "It doesn't even start" is useful too.
 
+## What was new in 0.9.50
+
+- **Updates show up right away.** MADHOUSE could say you had the latest version for a few minutes after a release, because GitHub still gave it the old answer. It now asks for the newest one directly, and looks every hour instead of every six. **On 0.9.49 or older, wait about five minutes after a release, then press Check again.**
+- **CoD-x stays current.** For your Call of Duty mods, MADHOUSE gets the latest [CoD-x](https://github.com/ItsJokerZz/CoD-x), checks it against GitHub's checksum and replaces older versions by itself, on PS5 and PS4. If a new version makes the game close early twice, the one before it comes back.
+- **Modern Warfare 2 Campaign Remastered** (version 1.00) works through CoD-x 5.00: scripts, and whole h2-mod mods in the game's MODS menu.
+- **PS5 firmware 14.00 or newer:** CoD-x needs [kstuff-ng 1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06) or newer there.
+
 ## What was new in 0.9.48
 
 - **Mods stop being mixed up between games.** MADHOUSE now reads which engine a mod was made for, the game's name and its short forms (BO3, GTA 4), and the kinds of files in it. Common files such as a license or `main.lua` no longer count. When it isn't sure, it says "probably for" instead of deciding.
 - **Games and homebrew are kept apart.** Only games are listed, scanned and announced. If it gets one wrong, change it at the bottom of the **Library**. Your choice is kept over restarts and updates.
 - **Warns about Unreal mods made for another version of your game.** After you open a game once, MADHOUSE compares what each mod needs with what your version has. Mismatched mods are a common reason for a crash while loading.
 - **Says why a mod can't be used** right on the mod, not only in its details.
-- **Lo-fi background music,** made for MADHOUSE. Volume and switch under **Settings > Look and sound**.
 
 ## What was new in 0.9.47
 

@@ -9,6 +9,15 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.51 beta (January 2, 2027)
+
+- Fixed: nexHEN hung or closed while loading MADHOUSE into a game it holds at its start. MADHOUSE's part used `pthread_setspecific`, for which nexHEN reads system code that newer firmware locks. It doesn't use it anymore.
+- New: if starting with the game doesn't work once, MADHOUSE joins the old way from then on.
+- Fixed: MADHOUSE kept asking a nexHEN that had stopped.
+- Removed: interface sounds and music.
+- Changed: samples of Unreal games need the game to be open, and the app says so.
+- Not yet tried on a real PS5.
+
 ## 0.9.50 beta (January 2, 2027)
 
 - Fixed: the update check could say "latest version" for up to five minutes after a release. It now reads the newest commit on GitHub, and falls back to the old way if GitHub doesn't answer.

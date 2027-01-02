@@ -10,7 +10,7 @@ static void note(const char *f, ...); static void join_set(const char *tid, int 
 #define TILE "FAKE66600"
 #define TILEV HOME "/tile4"                      /* changes when the home screen has something new to pick up */
 #ifndef MH_VERSION
-#define MH_VERSION "0.9.50"
+#define MH_VERSION "0.9.51"
 #endif
 static char ip[64]; static volatile int running = 1; static int lfd = -1;
 
@@ -133,6 +133,7 @@ static int net_fetch(const char *url, const char *file, char *err, size_t en) { 
 static void reply(int s, int code, const char *type, const void *b, size_t n); static void text(int s, int code, const char *t);
 static int nx_here(void), nx_ver(void);
 #include "uecheck.h"
+static double s_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 #include "logs.h"
 static int nx_count(const game *g);
 static void tile(void) {
@@ -493,7 +494,7 @@ static void run_job(jobt *j) {
   if (!strcmp(j->act, "report")) { if (report_make(&g)) done(1, "Couldn't save the report."); else done(0, "Report saved. It's /data/madhouse/report.zip."); return; }
   if (!strcmp(j->act, "prep")) { prep(&g); prep_no++; return; }
   if (strcmp(j->act, "learn") && strcmp(j->act, "learnq") && strcmp(j->act, "sample")) modded(g.id);
-  if (!strcmp(j->act, "sample")) { int k = 0; if (sample_make(&g, &k)) done(1, "Couldn't save a sample. Read the game's files first."); else done(0, "Sample saved: %d files. It's /data/madhouse/sample.zip.", k); return; }
+  if (!strcmp(j->act, "sample")) { int k = 0; char st[P]; find_tree(&g, st); if (!strcmp(g.engine, "Unreal") && !st[0]) { done(1, "Open %s first and leave it running. Then press this again: its files can only be read while it's open.", g.name); return; } if (sample_make(&g, &k)) done(1, "Couldn't save a sample. Read the game's files first."); else done(0, "Sample saved: %d files. It's /data/madhouse/sample.zip.", k); return; }
   if (!strcmp(j->act, "learn")) {
     mod *ms; int n = mods_of(g.id, &ms), on = 0; for (int i = 0; i < n; i++) on += ms[i].on;
     if (on && strcmp(g.src, "folder")) { free(ms); done(1, "Turn the mods off first, so I read the original files."); return; }
@@ -594,11 +595,6 @@ static void *worker(void *u) {
 /* ---------------- web ---------------- */
 static int sendall(int s, const void *b, size_t n) { const char *p = b; while (n) { ssize_t w = send(s, p, n, 0); if (w <= 0) return -1; p += w; n -= w; } return 0; }
 static void reply_c(int s, int code, const char *type, const void *b, size_t n, const char *keep) { char h[320]; int k = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: %s\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", code, code == 200 ? "OK" : "Error", type, n, keep); if (!sendall(s, h, k)) sendall(s, b, n); }
-/* players ask for a piece at a time, and some won't play from a server that can't do that. rg: "0-1023", or 0 for all of it */
-static void reply_part(int s, const char *type, const unsigned char *b, size_t n, const char *rg) {
-  size_t a = 0, z = n - 1; int part = 0; if (rg) { char *e = 0; if (*rg == '-') { size_t k = strtoul(rg + 1, &e, 10); a = k < n ? n - k : 0; part = k > 0; } else { a = strtoul(rg, &e, 10); part = e && e != rg; if (part && *e == '-' && isdigit((uint8_t)e[1])) z = strtoul(e + 1, 0, 10); } if (z > n - 1) z = n - 1; if (a > z) { a = 0; part = 0; z = n - 1; } }
-  char h[420], cr[80] = ""; if (part) snprintf(cr, sizeof cr, "Content-Range: bytes %zu-%zu/%zu\r\n", a, z, n); int k = snprintf(h, sizeof h, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nAccept-Ranges: bytes\r\n%sCache-Control: max-age=31536000, immutable\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", part ? "206 Partial Content" : "200 OK", type, z - a + 1, cr); if (!sendall(s, h, k)) sendall(s, b + a, z - a + 1);
-}
 static void reply(int s, int code, const char *type, const void *b, size_t n) { reply_c(s, code, type, b, n, !strncmp(type, "image", 5) ? "max-age=3600" : "no-store"); }
 static void text(int s, int code, const char *t) { reply(s, code, "text/plain; charset=utf-8", t, strlen(t)); }
 static int qarg(const char *q, const char *k, char *o, size_t n) {
@@ -809,7 +805,6 @@ static void w_cover(int s, const char *tid) {            /* the player's own cov
 /* Start a game. This page runs in the console's browser, which can hold the screen, so whatever has it is closed first;
  * asking for a second one while it's still there only gets the PS5's "can't start" message. */
 typedef struct { char tid[16], name[200]; } play_t;
-static void snd_stop(void);
 static void *play_go(void *u) {
   static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER; play_t a = *(play_t *)u; free(u); if (pthread_mutex_trylock(&one)) return 0; usleep(700000);   /* let the page show its answer */
   char run[16]; int id = big_app(run), r = -1; if (id > 0 && strcmp(run, a.tid)) { int k = close_app(id); printf("madhouse: closed %s (0x%x)\n", *run ? run : "?", k); for (int i = 0; i < 40 && big_app(run) == id; i++) usleep(200000); usleep(800000); }
@@ -817,12 +812,11 @@ static void *play_go(void *u) {
   { const char *tid = a.tid; char p[P]; char *w = slurp(TF("resume"), 1 << 16, 0); if (w && !strncmp(w, "restart\n", 8)) { if (locked(tid) || isfile(TF("in-game"))) note("The PS5 went down soon after %.60s opened with mods, so they stay off. Turn on one at a time to find the one that did it.", a.name); else { jobt pj; memset(&pj, 0, sizeof pj); strcpy(pj.act, "resume"); strcpy(pj.a, "play"); snprintf(pj.tid, sizeof pj.tid, "%s", a.tid); int no = prep_no; push(pj); for (int i = 0; i < 3000 && prep_no == no; i++) usleep(100000); } } free(w); }
   { jobt pj; memset(&pj, 0, sizeof pj); strcpy(pj.act, "prep"); snprintf(pj.tid, sizeof pj.tid, "%s", a.tid); int no = prep_no; push(pj); for (int i = 0; i < 3000 && prep_no == no; i++) usleep(100000); }   /* after the other game closed, so its memory is free */
   { game lg; char lw[400]; if (getgame(a.tid, &lg)) { int lr = lo_need(&lg, lw, sizeof lw); if (lr) note(lw + (strncmp(lw, "But ", 4) ? 0 : 4)); else if (*lw) sleep(5); } }   /* the loader comes before the game */
-  snd_stop(); { game dg; if (getgame(a.tid, &dg) && is_disc(&dg)) { note("Opening PS5SX2. Choose %.100s there. With mods on, take the one that says MADHOUSE.", dg.name); snprintf(a.tid, sizeof a.tid, EMUID); } }   /* a disc is played in the emulator */
+  { game dg; if (getgame(a.tid, &dg) && is_disc(&dg)) { note("Opening PS5SX2. Choose %.100s there. With mods on, take the one that says MADHOUSE.", dg.name); snprintf(a.tid, sizeof a.tid, EMUID); } }   /* a disc is played in the emulator */
   for (int i = 0; i < 2; i++) { r = launch(a.tid); printf("madhouse: start %s: 0x%x\n", a.tid, r); if (r >= 0) break; sleep(2); if (big_app(run) > 0 && !strcmp(run, a.tid)) { r = 0; break; } }
   if (r == (int)0x80020060) note("The PS5 can't open %s. Its package can't be unlocked by the jailbreak that's running (0x80020060). Mods have nothing to do with it.", a.name); else if (r < 0) note("MADHOUSE couldn't start %s (0x%x). Start it from the home screen.", a.name, r); pthread_mutex_unlock(&one); return 0;
 }
 static void part_link(int s);
-#include "sound.h"
 #ifndef MH_PS4
 #include "far.h"
 #include "pads.h"
@@ -838,12 +832,12 @@ static void *client(void *u) {
   char *b = malloc(262145), m[8] = "", t[8192] = "", *h = 0; size_t n = 0; if (!b) { close(s); return 0; }
   while (n < 16384 && !h) { ssize_t r = recv(s, b + n, 16384 - n, 0); if (r <= 0) break; n += r; b[n] = 0; h = strstr(b, "\r\n\r\n"); }
   if (!h || sscanf(b, "%7s %8191s", m, t) != 2) goto out; if (!strcmp(m, "PART")) { if (!strcmp(t, "/pc")) pc_serve(s); else part_link(s); goto out; }
-  { *h = 0; h += 4; char *cl = strcasestr(b, "\r\nContent-Length:"); double want = cl ? atof(cl + 17) : 0; char *rh = strcasestr(b, "\r\nRange: bytes="); const char *rg = rh ? rh + 15 : 0; int ours = strcasestr(b, "\r\nX-Madhouse: 1") != 0, far = strcasestr(b, "\r\nX-Far: 1") != 0; (void)far; size_t have = n - (h - b); char *q = strchr(t, '?'), tid[16], nm[256], v[1100]; if (q) *q++ = 0; else q = ""; qarg(q, "tid", tid, sizeof tid); game g; int known = okid(tid) && getgame(tid, &g);
+  { *h = 0; h += 4; char *cl = strcasestr(b, "\r\nContent-Length:"); double want = cl ? atof(cl + 17) : 0; int ours = strcasestr(b, "\r\nX-Madhouse: 1") != 0, far = strcasestr(b, "\r\nX-Far: 1") != 0; (void)far; size_t have = n - (h - b); char *q = strchr(t, '?'), tid[16], nm[256], v[1100]; if (q) *q++ = 0; else q = ""; qarg(q, "tid", tid, sizeof tid); game g; int known = okid(tid) && getgame(tid, &g);
     if (!strcmp(m, "GET")) {
-      if (!strcmp(t, "/")) { if (!far && same_box(s)) snd_on(1); reply(s, 200, "text/html; charset=utf-8", page_here(), page_html_len); } else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strncmp(t, "/a/", 3)) {
+      if (!strcmp(t, "/")) { reply(s, 200, "text/html; charset=utf-8", page_here(), page_html_len); } else if (!strcmp(t, "/icon.png")) reply(s, 200, "image/png", a_icon_png, icon_png_len); else if (!strncmp(t, "/a/", 3)) {
         #define AS(n, x, ty) { #n x, ty, a_##n, n##_len }
-        static const struct { const char *n, *ty; const unsigned char *d; size_t l; } A[] = { AS(font, ".woff2", "font/woff2"), AS(head, ".woff2", "font/woff2"), AS(hero, ".png", "image/png"), AS(home_b, ".png", "image/png"), AS(home_f, ".png", "image/png"), AS(cover_b, ".png", "image/png"), AS(cover_f, ".png", "image/png"), AS(cyl, ".png", "image/png"), AS(cut, ".png", "image/png"), AS(tick, ".wav", "audio/wav"), AS(spin, ".wav", "audio/wav"), AS(shot, ".wav", "audio/wav"), AS(open, ".wav", "audio/wav"), { "lofi1.m4a", "audio/mp4", a_lofi1, lofi1_len }, { "lofi1.mp4", "video/mp4", a_lofi1, lofi1_len }, { "lofi2.m4a", "audio/mp4", a_lofi2, lofi2_len }, { "lofi2.mp4", "video/mp4", a_lofi2, lofi2_len }, { "lofi3.m4a", "audio/mp4", a_lofi3, lofi3_len }, { "lofi3.mp4", "video/mp4", a_lofi3, lofi3_len }, { "tick.m4a", "audio/mp4", a_tick_m4a, tick_m4a_len }, { "tick.mp4", "video/mp4", a_tick_mp4, tick_mp4_len }, { "spin.m4a", "audio/mp4", a_spin_m4a, spin_m4a_len }, { "spin.mp4", "video/mp4", a_spin_mp4, spin_mp4_len }, { "shot.m4a", "audio/mp4", a_shot_m4a, shot_m4a_len }, { "shot.mp4", "video/mp4", a_shot_mp4, shot_mp4_len }, { "open.m4a", "audio/mp4", a_open_m4a, open_m4a_len }, { "open.mp4", "video/mp4", a_open_mp4, open_mp4_len } };
-        size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; { size_t z = 0; uint8_t *own = in(t + 3, "shot.wav|spin.wav|open.wav") ? (t[strlen(t) - 4] = 0, snd_file(t + 3, &z)) : 0; if (own) { reply(s, 200, "audio/wav", own, z); free(own); goto out; } } if (k < sizeof A / sizeof *A && (strstr(A[k].n, ".m") || strstr(A[k].n, ".wav"))) reply_part(s, A[k].ty, A[k].d, A[k].l, rg); else if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
+        static const struct { const char *n, *ty; const unsigned char *d; size_t l; } A[] = { AS(font, ".woff2", "font/woff2"), AS(head, ".woff2", "font/woff2"), AS(hero, ".png", "image/png"), AS(home_b, ".png", "image/png"), AS(home_f, ".png", "image/png"), AS(cover_b, ".png", "image/png"), AS(cover_f, ".png", "image/png"), AS(cyl, ".png", "image/png"), AS(cut, ".png", "image/png"), };
+        size_t k = 0; while (k < sizeof A / sizeof *A && strcmp(t + 3, A[k].n)) k++; if (k < sizeof A / sizeof *A) reply_c(s, 200, A[k].ty, A[k].d, A[k].l, "max-age=31536000, immutable"); else reply(s, 404, "text/plain", "no", 2); }
       else if (!strcmp(t, "/log.txt")) { char id2[40]; qarg(q, "id", id2, sizeof id2); w_log(s, id2, 1); }
       else if (ours && !strcmp(t, "/logs")) w_logs(s); else if (ours && !strcmp(t, "/log")) { char id2[40]; qarg(q, "id", id2, sizeof id2); w_log(s, id2, 0); }
       else if (!strcmp(t, "/icon")) w_pic(s, tid, 0); else if (!strcmp(t, "/art")) w_pic(s, tid, 1); else if (!strcmp(t, "/cover")) w_cover(s, tid); else if (!strcmp(t, "/sample.zip") || !strcmp(t, "/report.zip")) w_zip(s, t + 1); else if (!strcmp(t, "/game.map")) w_map(s, tid); else if (!ours && strcmp(t, "/list")) text(s, 403, "no"); else if (!strcmp(t, "/state")) w_state(s);
@@ -864,7 +858,6 @@ static void *client(void *u) {
     if (!strcmp(t, "/update")) { const char *no = 0; pthread_mutex_lock(&GL); int k = busy || jq; pthread_mutex_unlock(&GL); int part = part_running(); pthread_mutex_lock(&UL);
       if (!*UPD.v) no = "There's nothing to update"; else if (UPD.stage > UP_IDLE && UPD.stage < UP_FAIL) no = ""; else if (k) no = "MADHOUSE is still working. Try again when it's done"; else if (part) no = "A game is open with MADHOUSE inside it. Close the game first"; else { UPD.stage = UP_LOAD; UPD.err[0] = 0; } pthread_mutex_unlock(&UL);
       if (no && *no) { text(s, 409, no); goto out; } if (!no) { pthread_t th; if (pthread_create(&th, 0, up_go, 0)) up_stage(UP_FAIL, "The update didn't start."); else pthread_detach(th); } text(s, 200, "ok"); goto out; }
-    if (!strcmp(t, "/snd")) { char vo[8], ms[24]; qarg(q, "n", nm, sizeof nm); qarg(q, "v", vo, sizeof vo); if (far || !same_box(s)) { text(s, 409, "elsewhere"); goto out; } if (!strcmp(nm, "way")) { snd_way(atoi(vo)); snd_on(1); text(s, 200, "ok"); goto out; } if (!strcmp(nm, "on") || !strcmp(nm, "new") || !strcmp(nm, "off")) { if (nm[1] == 'f') snd_stop(); else snd_on(nm[0] == 'n'); text(s, 200, "ok"); goto out; } int r = snd_play(nm, atoi(vo) / 100.f); snprintf(ms, sizeof ms, "%x", r); text(s, r < 0 ? 500 : 200, r < 0 ? ms : r ? "own" : "ok"); goto out; }
     if (!strcmp(t, "/checkmods")) { MU.want = 1; text(s, 200, "ok"); goto out; }
     if (!strcmp(t, "/cards")) { char v2[4]; qarg(q, "v", v2, sizeof v2); int off = *v2 == '0', bad = off ? spit(HOME "/plain-messages", "1", 1) : (unlink(HOME "/plain-messages"), 0); if (!bad) note(off ? "Messages show here now." : "Messages look like this now."); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }
     if (!strcmp(t, "/mute")) { char k2[8], v2[4], p2[P]; qarg(q, "k", k2, sizeof k2); qarg(q, "v", v2, sizeof v2); if (!in(k2, "open|run|scan|upd|bar")) { text(s, 400, "no"); goto out; } snprintf(p2, sizeof p2, HOME "/mute-%s", k2); int bad = *v2 == '1' ? spit(p2, "1", 1) : (unlink(p2), isfile(p2)); text(s, bad ? 500 : 200, bad ? "Couldn't save that" : "ok"); goto out; }

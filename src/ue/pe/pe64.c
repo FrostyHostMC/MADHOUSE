@@ -59,12 +59,20 @@ typedef MS int (*dllmain)(void *, u32, void *);
 void pe_tell(u32 why) { for (int i = 0; i < pe_nimg; i++) { pe_img *m = pe_imgs + i; if (!m->up) continue; for (void *const *f = m->tlscb; f && *f; f++) ((MS void (*)(void *, u32, void *))*f)(m->base, why, 0); if (m->entry) ((dllmain)(m->base + m->entry))(m->base, why, 0); } }
 int pe_attach(pe_img *m) { if (m->up) return 1; m->up = 1; pe_me(); for (void *const *f = m->tlscb; f && *f; f++) ((MS void (*)(void *, u32, void *))*f)(m->base, 1, 0); int r = !m->entry || ((dllmain)(m->base + m->entry))(m->base, 1, 0); pe_log("%s: %s", m->name, r ? "started" : "said no when it was started"); if (!r) m->up = 0; return r; }
 /* ---- threads: every one that runs plugin code needs what Windows keeps behind gs ---- */
-static pthread_key_t tk; static int tk_ok; static volatile u32 tids = 0x1000;
+/* Kept by hand, in a table. pthread_setspecific must not be asked for here: nexHEN puts a detour around it, and to build that on a game it
+ * holds at its start it reads code that newer firmware locks, which ends nexHEN. A number of its own tells a new thread from an old one that
+ * lay at the same address */
+extern int pthread_getthreadid_np(void) __attribute__((weak)); typedef struct { volatile u64 th; pe_thr *t; int no; } tk_t; static tk_t tks[2048]; static void gone(void *p); static int tk_ok;
+static tk_t *tk_at(int make) { u64 me = (u64)pthread_self(); for (u32 i = (u32)((me >> 4) * 0x9E3779B1u) >> 21, k = 0; k < 2048; k++, i = (i + 1) & 2047) { u64 v = tks[i].th; if (v == me) return tks + i; if (!v) { if (!make) return 0; if (__sync_bool_compare_and_swap(&tks[i].th, 0, me)) return tks + i; if (tks[i].th == me) return tks + i; } } return 0; }
+static int tk_no(void) { return pthread_getthreadid_np ? pthread_getthreadid_np() : 0; }
+static pe_thr *tk_get(void) { tk_t *e = tk_at(0); return e && e->t && e->no == tk_no() ? e->t : 0; }
+static void tk_set(pe_thr *t) { tk_t *e = tk_at(1); if (!e) abort(); pe_thr *was = e->t; e->t = 0; if (was) gone(was); e->no = tk_no(); e->t = t; }
+void pe_forget(void) { tk_t *e = tk_at(0); pe_thr *t = e ? e->t : 0; if (t) { e->t = 0; gone(t); } } static volatile u32 tids = 0x1000;
 static u8 peb_[0x7d0] __attribute__((aligned(16))), prm_[0x440] __attribute__((aligned(16))), ldr_[0x58] __attribute__((aligned(16)));
 static void gone(void *p) { pe_thr *t = p; for (int i = 0; i < PE_IMGS; i++) free(t->mod[i]); if (t->own) { if (t->obj) t->done = 1; } free(t); }
 static void tls_for(pe_thr *t) { for (int i = 0; i < pe_nimg; i++) { pe_img *m = pe_imgs + i; if (!m->tlsi || t->mod[i]) continue; u8 *b = aligned_alloc(64, (m->tlsn + m->tlsz + 127) & ~63ull); if (!b) continue; memcpy(b, m->tlsd, m->tlsn); memset(b + m->tlsn, 0, m->tlsz); t->mod[i] = b; } }
 pe_thr *pe_me(void) {
-  pe_thr *t = pthread_getspecific(tk); if (!t) { t = aligned_alloc(64, (sizeof *t + 63) & ~63ull); if (!t) abort(); memset(t, 0, sizeof *t); t->id = __sync_fetch_and_add(&tids, 4); t->self = (u64)t; t->tid = t->id; t->pid = 0x4D48; t->hi = 0x7FFFFF0000000000ull + (u64)t->id * 16; t->tls = t->mod; t->peb = peb_; pthread_setspecific(tk, t); plat_gs(t); t->depth = -1; }
+  pe_thr *t = tk_get(); if (!t) { t = aligned_alloc(64, (sizeof *t + 63) & ~63ull); if (!t) abort(); memset(t, 0, sizeof *t); t->id = __sync_fetch_and_add(&tids, 4); t->self = (u64)t; t->tid = t->id; t->pid = 0x4D48; t->hi = 0x7FFFFF0000000000ull + (u64)t->id * 16; t->tls = t->mod; t->peb = peb_; tk_set(t); plat_gs(t); t->depth = -1; }
   if (t->depth != pe_nimg) { tls_for(t); t->depth = pe_nimg; } return t;
 }
 static void peb_fill(void) { static const u16 nm[] = u"C:\\Game\\game.exe"; *(u64 *)(peb_ + 0x10) = (u64)pe_g.base; *(u64 *)(peb_ + 0x18) = (u64)ldr_; *(u64 *)(peb_ + 0x20) = (u64)prm_; *(u32 *)(peb_ + 0x118) = 10; *(u16 *)(peb_ + 0x120) = 19045; *(u32 *)(peb_ + 0x124) = 2; *(u32 *)ldr_ = 0x58; ldr_[4] = 1; for (int i = 0; i < 3; i++) { u64 *q = (u64 *)(ldr_ + 0x10 + i * 16); q[0] = q[1] = (u64)q; } for (int i = 0; i < 2; i++) { u8 *q = prm_ + 0x60 + i * 16; *(u16 *)q = sizeof nm - 2; *(u16 *)(q + 2) = sizeof nm; *(u64 *)(q + 8) = (u64)nm; } *(u32 *)prm_ = *(u32 *)(prm_ + 4) = sizeof prm_; *(u32 *)(prm_ + 8) = 1; }
@@ -234,8 +242,8 @@ static __attribute__((noreturn)) void die_here(void) { pe_thr *t = pe_me(); t->d
 static void on_sig(int sig, siginfo_t *si, void *uc) {
   u8 *c = uc; if (!SL.ok) { if (find8(c, (u64)pe_x_probe_at, 0x400)) { learn(c); u32 ip = find8(c, (u64)pe_x_probe_at, 0x400); *(u64 *)(c + ip) += 1; return; } goto pass; }
   { pe_regs r; take(c, &r); u64 fa = sig == SIGSEGV || sig == SIGBUS ? (u64)si->si_addr : 0; if (handle(sig, fa, &r)) { give(c, &r); return; }
-    const pe_img *m = pe_at(r.rip); int copy = !m && pthread_getspecific(tk); if (m || copy) { u32 code = sig == SIGILL ? 0xC000001Du : sig == SIGFPE ? 0xC0000094u : 0xC0000005u; if (m && pe_fault(code, fa, 0, &r)) { give(c, &r); return; }
-      pe_thr *t = pthread_getspecific(tk); if (m) { ((pe_img *)m)->up = -1; pe_log("%s stopped at +%llx (reading or writing %llx)", m->name, (unsigned long long)(r.rip - (u64)m->base), (unsigned long long)fa); box_say("A PC plugin made a mistake and was stopped. The report has the details."); } if (m && t && t->safe) { ((pe_img *)m)->up = -1; r.reg[4] = (r.reg[4] & ~15ull) - 8; r.rip = (u64)out_here; give(c, &r); return; } if (m && t && t->own) { r.reg[4] = (r.reg[4] & ~15ull) - 8; r.rip = (u64)die_here; give(c, &r); return; } } }
+    const pe_img *m = pe_at(r.rip); int copy = !m && tk_get(); if (m || copy) { u32 code = sig == SIGILL ? 0xC000001Du : sig == SIGFPE ? 0xC0000094u : 0xC0000005u; if (m && pe_fault(code, fa, 0, &r)) { give(c, &r); return; }
+      pe_thr *t = tk_get(); if (m) { ((pe_img *)m)->up = -1; pe_log("%s stopped at +%llx (reading or writing %llx)", m->name, (unsigned long long)(r.rip - (u64)m->base), (unsigned long long)fa); box_say("A PC plugin made a mistake and was stopped. The report has the details."); } if (m && t && t->safe) { ((pe_img *)m)->up = -1; r.reg[4] = (r.reg[4] & ~15ull) - 8; r.rip = (u64)out_here; give(c, &r); return; } if (m && t && t->own) { r.reg[4] = (r.reg[4] & ~15ull) - 8; r.rip = (u64)die_here; give(c, &r); return; } } }
 pass: { struct sigaction *o = &old_[sig & 31]; if (o->sa_flags & SA_SIGINFO && o->sa_sigaction) o->sa_sigaction(sig, si, uc); else if (o->sa_handler != SIG_DFL && o->sa_handler != SIG_IGN) o->sa_handler(sig); else sigaction(sig, o, 0); }
 }
 static int signals(void) {
@@ -287,7 +295,7 @@ static int cmps(const void *a, const void *b) { return strcasecmp(a, b); }
 int pe_attach_from(int n0) { int up = 0; for (;;) { pe_img *b = 0; for (int i = n0; i < pe_nimg; i++) if (!pe_imgs[i].tried && (!b || pe_imgs[i].ord < b->ord)) b = pe_imgs + i; if (!b) break; b->tried = 1; int r = pe_attach(b); if (b == pe_imgs + n0) up = r; } return up; }
 extern __typeof__(u4_any) u4_any __attribute__((weak)); static volatile int up_; int pe_state(void) { return up_; }
 static int start_(u8 *game, size_t gn, const char *dir) {
-  if (tk_ok++) return -1; pe_game_at = (u64)game; pe_game_n = gn; walk_ w = { dir, 0 }; plat_list(dir, see, &w); plat_list(dir, see_dll, &w); if (!nfound && !(u4_any && u4_any())) { up_ = -1; return -1; } qsort(found, nfound, sizeof *found, cmps); if (pthread_key_create(&tk, gone)) return -1;
+  if (tk_ok++) return -1; pe_game_at = (u64)game; pe_game_n = gn; walk_ w = { dir, 0 }; plat_list(dir, see, &w); plat_list(dir, see_dll, &w); if (!nfound && !(u4_any && u4_any())) { up_ = -1; return -1; } qsort(found, nfound, sizeof *found, cmps);
   sroom = plat_exec(0, 0x80000); if (!sroom) { pe_log("this game doesn't let new code in"); return -2; } send_ = sroom + 0x70000; scr = send_; if (signals()) { pe_log("this system doesn't let faults be handled, so Windows plugins can't run"); return -3; } map_in(gn); if (!near_n) { u8 *r = plat_reserve(0, 0x210000); if (r) { near_a = ((u64)r + 0xFFFF) & ~0xFFFFull; near_n = 0x200000; } } peb_fill(); if (plat_gs(0)) { pe_log("the gs register can't be set here"); return -4; } pe_me();
   int up = 0; for (int i = 0; i < nfound; i++) { if (pe_named(found[i])) continue; int n0 = pe_nimg; pe_img *m = pe_load(found[i]); if (!m) continue; up += pe_attach_from(n0); } pe_commit(); { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, 1 << 17); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); pthread_create(&t, &a, status, 0); } return up || !nfound ? 0 : -5;
 }

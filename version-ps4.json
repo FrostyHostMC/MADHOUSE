@@ -1,13 +1,11 @@
 {
- "version": "0.9.50",
- "sha256": "6d0ac69aef02b6ed69d3c4361a9c0b1ed30909f660d7f38faa0583724ecf9823",
- "size": 8964968,
+ "version": "0.9.51",
+ "sha256": "c18734983ba96f93dbbf808083267b7fdc9edbaaf47156c791cfa014d3da3f4f",
+ "size": 6703808,
  "notes": [
-  "New versions of MADHOUSE show up right away",
-  "CoD-x 5.00, kept up to date by itself, and Modern Warfare 2 Campaign Remastered",
-  "Mods no longer get mixed up between games",
-  "Games and homebrew are kept apart",
-  "Mods come in as the game starts, with nexHEN 2.00",
-  "New sounds for the PS5 and lo-fi background music"
+  "Fixed: nexHEN 2.00 stopped working when a game opened with mods on",
+  "MADHOUSE says so when nexHEN has stopped",
+  "Sounds and music are removed",
+  "Save a sample tells you to open the game first"
  ]
 }

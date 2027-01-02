@@ -7,7 +7,6 @@
 - [Update your mods](#update-your-mods)
 - [Remove mods](#remove-mods)
 - [Update MADHOUSE](#update-madhouse)
-- [Your own app sounds](#your-own-app-sounds)
 - [Uninstall MADHOUSE](#uninstall-madhouse)
 - [If something goes wrong](#if-something-goes-wrong)
 
@@ -62,10 +61,6 @@ If the download is damaged or stops early, nothing is changed. If MADHOUSE says 
 
 That's all. **Don't delete the icon or `/data/madhouse`.** That folder holds your mods, settings and covers. Read the [changelog](../CHANGELOG.md) to see what's new.
 
-## Your own app sounds
-
-Put `click.wav` and `intro.wav` in `/data/madhouse/sounds`. They have to be 16-bit and 48 kHz. `click.wav` is used for buttons, `intro.wav` when the app opens. Delete them to get the built-in sounds back.
-
 ## Uninstall MADHOUSE
 
 1. For each game with mods, press **Back to original** and choose **Delete everything**.
@@ -85,7 +80,6 @@ Your games stay as they are. If you deleted the folder while mods were still on,
 | A game is missing | Press **Scan** in Settings. PS5 and PS4 games are listed, apps and homebrew are not |
 | The mod sites don't load | Check the PS5's internet and DNS. A DNS that blocks Sony may block other sites too |
 | The update says it can't reach the site | Your DNS blocks GitHub. From 0.9.2 MADHOUSE goes around that. On an older version, load the newest `madhouse.elf` once by hand |
-| The app has no sound | In **Settings**, press **Test** next to **Sounds**. It tries every way and keeps the one you can hear |
 | A mod doesn't do anything | Open **Logs**, pick the game and look under **Problems** |
 | A game crashed with mods on | Open **Logs**, pick the game and press **Download** (or **Open on my phone**). Attach it to an [issue](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |
 | The PS5 turned off | Open the game's **Picture** tab, then **What happened**, and [report it](https://github.com/FrostyHostMC/MADHOUSE/issues/new/choose) |

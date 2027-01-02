@@ -137,17 +137,20 @@ static int join_wait(const char *tid) { char p[P]; snprintf(p, sizeof p, HOME "/
 static void join_set(const char *tid, int v) { char p[P], t[12]; snprintf(p, sizeof p, HOME "/index/%s.join", tid); spit(p, t, (size_t)snprintf(t, sizeof t, "%d", v)); }
 /* From 2.00 on nexHEN can hold a game at its very start until what belongs to it is inside. Then everything is there before the first picture.
  * That needs one line in its list of plugins, which also makes MADHOUSE show up there. Only for games that were studied already */
+/* If nexHEN doesn't get MADHOUSE in that way, this version doesn't try it again: nexHEN can hang on it, and then nothing loads in any game */
+#define EARLYBAD HOME "/index/early-bad"
+static int early_bad(void) { char *t = slurp(EARLYBAD, 24, 0); int r = t && !strcmp(t, MH_VERSION); free(t); return r; }
 #define EARLYLINE "/data/madhouse/madhouse-ue.elf?autoload"
 static int plug_rule(const char *ini, const char *id, const char *plug, const char *bare, int on);
 static int early_has(const char *tid) { char p[P]; snprintf(p, sizeof p, UEDIR "/%s/early", tid); return isfile(p); }
 static void early_sync(void) {
-  int ok = nx_ver() >= 200 && !isfile(EARLYOFF) && isfile(ROOTFS "/data/madhouse/madhouse-ue.elf"); DIR *d = opendir(UEDIR); struct dirent *e;
+  int ok = nx_ver() >= 200 && !isfile(EARLYOFF) && !early_bad() && isfile(ROOTFS "/data/madhouse/madhouse-ue.elf"); DIR *d = opendir(UEDIR); struct dirent *e;
   while (d && (e = readdir(d))) { char p[P]; if (!okid(e->d_name)) continue; snprintf(p, sizeof p, UEDIR "/%s/profile.txt", e->d_name); int want = ok && wants(e->d_name) && isfile(p), have = early_has(e->d_name); if (wants(e->d_name)) { snprintf(p, sizeof p, UEDIR "/%s/files/nobar", e->d_name); int nb = muted("bar"); if (nb != isfile(p)) { if (!nb) unlink(p); else if (!mkparent(p)) { spit(p, "1", 1); chmod(p, 0666); } } } if (want == have) continue;
     if (plug_rule(NXH "/plugins.ini", e->d_name, EARLYLINE, "madhouse-ue.elf", want)) continue; snprintf(p, sizeof p, UEDIR "/%s/early", e->d_name); if (want) spit(p, "1", 1); else unlink(p); } if (d) closedir(d); }
 static void start_in(int pid, const char *tid, int open_) {
   char why[200] = "", m[400]; int r = 0, early = !open_ && early_has(tid) && nx_up();
   if (early) { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s early\n", pid, boot_time(), tid); hard(TRYF, m2, 0); unlink(UEDIR "/start.log"); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; step("%s is running as %d, nexHEN %d brings MADHOUSE in", tid, pid, nx_ver());
-    for (int i = 0; i < 120 && alive(pid); i++) { if (signed_in(pid)) { step("joined before the game began"); start_note(tid, 0); return; } usleep(100000); } if (!alive(pid)) { start_note(tid, "The game closed while its mods were starting."); sess("bad", "The game closed while its mods were starting."); return; } step("it didn't come in by itself, so I ask"); }
+    for (int i = 0; i < 120 && alive(pid); i++) { if (signed_in(pid)) { step("joined before the game began"); start_note(tid, 0); return; } usleep(100000); } if (!alive(pid)) { start_note(tid, "The game closed while its mods were starting."); sess("bad", "The game closed while its mods were starting."); return; } spit(EARLYBAD, MH_VERSION, strlen(MH_VERSION)); early_sync(); step("it didn't come in by itself, so I ask, and from now on always do"); }
 #ifndef MOCK
   if (!early) usleep((useconds_t)join_wait(tid) * 1000);        /* let the program settle, but be there before it sets up its picture */
 #endif
@@ -155,8 +158,9 @@ static void start_in(int pid, const char *tid, int open_) {
   if (signed_in(pid) || !alive(pid) || !proc_ready(pid)) return;
   live_look(pid, tid); if (!alive(pid) || signed_in(pid)) return;     /* the part inside needs the notes about the game's program */
   { char m2[80]; snprintf(m2, sizeof m2, "%d %lld %s\n", pid, boot_time(), tid); hard(TRYF, m2, 0); snprintf(try_tid, sizeof try_tid, "%s", tid); try_pid = pid; unlink(UEDIR "/started"); if (!early) unlink(UEDIR "/start.log"); step("%s is running as %d, asking nexHEN", tid, pid); }
-  start_note(tid, 0); { int no = 0, told = 0; time_t t0 = time(0); while (alive(pid) && time(0) - t0 < 300) { if (signed_in(pid)) return; r = nx_start(pid, why, sizeof why); if (r > 0 || no < 4 || !(no % 20)) step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; no++; if (!r && no >= 5) break;
+  start_note(tid, 0); { int no = 0, told = 0; time_t t0 = time(0); while (alive(pid) && time(0) - t0 < 300) { if (signed_in(pid)) return; r = nx_start(pid, why, sizeof why); if (r > 0 || no < 4 || !(no % 20)) step("nexHEN answered: %s", r > 0 ? "started" : r ? "no connection" : why); if (r > 0) break; no++; if (!r && (no >= 5 || (no >= 2 && strstr(why, "didn't answer")))) break;
       if (r < 0 && !told && time(0) - t0 >= 8) { told = 1; snprintf(m, sizeof m, nx_here() ? "nexHEN doesn't answer yet. Your scripts and picture settings join as soon as it does." : "Scripts and picture settings need nexHEN, and it isn't on this console."); start_note(tid, m); sess("bad", "%s", m); note("%s", m); if (!nx_here()) return; } usleep(r < 0 ? 700000 : 2000000); } if (told && r > 0) sess("say", "nexHEN answered after %d seconds", (int)(time(0) - t0)); }
+  if (r <= 0 && !nx_up() && nx_here()) { snprintf(m, sizeof m, "nexHEN stopped running, so scripts, ReShade and the menu can't start in any game. Load nexHEN again from your payload menu, then open the game again."); start_note(tid, m); sess("bad", "%s", m); note("%s", m); return; }
   if (!alive(pid)) { if (r <= 0) { snprintf(m, sizeof m, "The game closed before nexHEN let its mods in%s%s.", *why ? ": " : "", why); start_note(tid, m); sess("bad", "%s", m); } return; } if (r > 0) for (int i = 0; i < 100; i++) { if (signed_in(pid)) return; if (!alive(pid)) { join_set(tid, 2500); start_note(tid, "The game closed while its mods were starting."); sess("bad", "The game closed while its mods were starting. Next time MADHOUSE waits longer before it joins."); note("The game closed while MADHOUSE was starting its mods."); return; } usleep(100000); }
   if (r < 0) snprintf(m, sizeof m, "nexHEN never answered, so scripts and picture settings didn't start. Load nexHEN again from your payload menu."); else if (!r) snprintf(m, sizeof m, "nexHEN couldn't start script mods and picture settings in this game: %s.%s", why, nx_ver() && nx_ver() < 200 ? " nexHEN 2.00 or newer fixes this on many consoles" : ""); else snprintf(m, sizeof m, "nexHEN put MADHOUSE in the game, but it never answered.");
   start_note(tid, m); sess("bad", "%s", m); note("%s", m);
