@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.51_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.52_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,14 +20,13 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.51
+## What's new in 0.9.52
 
-- **Fixed: nexHEN 2.00 stopped working when a game opened with mods on.** On newer firmware, nexHEN hung while it put MADHOUSE's part into a game, and after that scripts, ReShade and the L3 + R3 menu didn't start anywhere. **If that happened to you, load nexHEN again after this update.** If nexHEN still can't bring MADHOUSE in at the start of a game, MADHOUSE goes back to joining a moment later by itself.
-- **Says so when nexHEN has stopped,** instead of waiting for it.
-- **Sounds and music are gone.** They never played on the PS5.
-- **Save a sample** now tells you to open the game first. Before, it saved an empty one.
+- **Scripts and UE4SS mods can start in more Unreal games.** MADHOUSE now finds the event system in newer Unreal builds, where it was hidden before. LEGO Batman: Legacy of the Dark Knight is one of them.
+- **Fixed: hooks in some Unreal games pointed at the wrong place,** Hellraiser: Revival for example.
+- **Tells you when a mod was made before the game was updated.** With the game open, MADHOUSE compares the files a mod replaces with the game's own. Old files in an updated game are a common reason for a crash while loading. The mod then says so and names what's missing.
 
-**Tested on a PC only, not on a PS5 yet.**
+**Tested on a PC only, with the real games' program files, not on a PS5 yet.**
 
 ## The PS4 version
 
@@ -44,6 +43,13 @@ MADHOUSE also runs on a jailbroken PS4 with GoldHEN, as a **first test version**
 The goal is that the PS4 version does everything the PS5 version does. The PS5 version comes first: once that works well, its parts move over to PS4. Until then the PS4 version gets each update, but no big new parts.
 
 **Do you have a jailbroken PS4?** Trying it helps a lot. [Open an issue](https://github.com/FrostyHostMC/MADHOUSE/issues) and say which system version you have, which game and mod you tried, and what happened. "It doesn't even start" is useful too.
+
+## What was new in 0.9.51
+
+- **Fixed: nexHEN 2.00 stopped working when a game opened with mods on.** On newer firmware, nexHEN hung while it put MADHOUSE's part into a game, and after that scripts, ReShade and the L3 + R3 menu didn't start anywhere. **If that happened to you, load nexHEN again after this update.** If nexHEN still can't bring MADHOUSE in at the start of a game, MADHOUSE goes back to joining a moment later by itself.
+- **Says so when nexHEN has stopped,** instead of waiting for it.
+- **Sounds and music are gone.** They never played on the PS5.
+- **Save a sample** now tells you to open the game first. Before, it saved an empty one.
 
 ## What was new in 0.9.50
 

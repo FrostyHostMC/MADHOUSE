@@ -9,6 +9,13 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.52 beta (January 2, 2027)
+
+- New: Unreal's event dispatcher is found when the compiler has rearranged how it calls a function, as in Unreal 5.6 games.
+- Fixed: where a function keeps its address was read wrong in some games, so hooks there couldn't work. Games are studied again after this update.
+- New: Unreal mods are compared with the game's own copies of the files they replace. Files made before the game's last update are counted and named.
+- Not yet tried on a real PS5.
+
 ## 0.9.51 beta (January 2, 2027)
 
 - Fixed: nexHEN hung or closed while loading MADHOUSE into a game it holds at its start. MADHOUSE's part used `pthread_setspecific`, for which nexHEN reads system code that newer firmware locks. It doesn't use it anymore.

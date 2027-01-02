@@ -39,20 +39,24 @@ static int rd(const src*S,uint64_t off,void *dst,uint64_t n){
 /* test  [r+X+1],0x04 and [r+X+2],0x40 (native? has out params?) is how the
  * dispatcher reads a function's flags; then it calls through [r+Y] */
 static int looks_dispatch(const uint8_t *t,uint64_t tn,uint64_t f,int *flags,int *func){
-  uint64_t e=f+0x900<tn?f+0x900:tn; uint8_t nat[0x200]={0},out[0x200]={0}; int call=0;
-  for(uint64_t i=f;i+11<e;i++){
-    const uint8_t*p=t+i;
-    if((p[0]==0xF6||p[0]==0xF7)&&(p[1]&0xF8)==0x80&&(p[1]&7)!=4){
-      uint32_t d=r32(p+2);
+  uint64_t e=f+0x900<tn?f+0x900:tn; uint8_t nat[0x200]={0},out[0x200]={0},ld[16][0x140]={{0}}; int call=0,cd=0; uint16_t by[0x200]={0};
+  for(uint64_t i=f;i+13<e;i++){
+    const uint8_t*p=t+i; int rx=i>f&&(p[-1]&0xF0)==0x40?p[-1]:0;
+    if((p[0]==0xF6||p[0]==0xF7)&&(p[1]&0xF8)==0x80&&((p[1]&7)!=4||p[2]==0x24)){ /* rsp and r12 need one byte more */
+      int k=(p[1]&7)==4,r=(p[1]&7)|(rx&1?8:0); uint32_t d=r32(p+2+k); if(k&&r!=12)continue;
       if(d>=0x80&&d<0x100){
-        if(p[0]==0xF6){ if(p[6]==4&&d) nat[d-1]=1; if(p[6]==0x40&&d>1) out[d-2]=1; }
-        else { uint32_t m=r32(p+6); if(m==0x400) nat[d]=1; if(m==0x400000) out[d]=1; }
+        if(p[0]==0xF6){ if(p[6+k]==4&&d) nat[d-1]=1; if(p[6+k]==0x40&&d>1) {out[d-2]=1;by[d-2]|=1<<r;} }
+        else { uint32_t m=r32(p+6+k); if(m==0x400) nat[d]=1; if(m==0x400000) {out[d]=1;by[d]|=1<<r;} }
       }
     }
     if(p[0]==0xFF&&(p[1]&0xF8)==0x90&&(p[1]&7)!=4){uint32_t d=r32(p+2);if(d>=0x98&&d<0x140&&!(d&7))call=d;}
     if(p[0]==0x41&&p[1]==0xFF&&(p[2]&0xF8)==0x90&&(p[2]&7)!=4){uint32_t d=r32(p+3);if(d>=0x98&&d<0x140&&!(d&7))call=d;}
+    if((rx&8)&&p[0]==0x8B&&(p[1]&0xC0)==0x80&&((p[1]&7)!=4||p[2]==0x24)){ int k=(p[1]&7)==4,r=(p[1]&7)|(rx&1?8:0); uint32_t d=r32(p+2+k); if(r!=5&&!(k&&r!=12)&&d<0x140&&!(d&7)&&ld[r][d]<255)ld[r][d]++; }
   }
-  for(int x=0x80;x<0xF0;x+=4) if(nat[x]&&out[x]&&call>x){*flags=x;*func=call;return 1;}
+  for(int x=0x80;x<0xF0;x+=4) if(nat[x]&&out[x]&&call>x&&call<x+0x48){*flags=x;*func=call;return 1;}
+  /* newer engines take the address out of the function first, or hand the function to a helper. From Unreal 4 on it lies 0x28 past the flags;
+   * only when the code reads another pointer there, over and over, is that one believed */
+  for(int x=0x80;x<0xF0;x+=4) if(nat[x]&&out[x]){ cd=x+0x28; for(int r=0;r<16;r++) if(by[x]>>r&1&&!ld[r][x+0x28]) for(int d=x+0x20;d<x+0x40&&d<0x140;d+=8) if(ld[r][d]>=2)cd=d; *flags=x;*func=cd;return 1; }
   return 0;
 }
 
@@ -183,13 +187,13 @@ done:
 }
 int ue_profile_write(const char*path,const ue_profile*p){
   FILE*f=fopen(path,"w"); if(!f)return -1;
-  fprintf(f,"madhouse-ue 2\nunreal %d\ntext %llx\nitems %llx\nstride %d\nnames %llx\nnblk %d\nobjat %d\nfree %llx\npe %d\nfflags %d\nfunc %d\n",p->unreal,(unsigned long long)p->text,(unsigned long long)p->items,p->stride,(unsigned long long)p->names,p->nblk,p->obj_at,(unsigned long long)p->fmem_free,p->pe_slot,p->fflags,p->func);
+  fprintf(f,"madhouse-ue 3\nunreal %d\ntext %llx\nitems %llx\nstride %d\nnames %llx\nnblk %d\nobjat %d\nfree %llx\npe %d\nfflags %d\nfunc %d\n",p->unreal,(unsigned long long)p->text,(unsigned long long)p->items,p->stride,(unsigned long long)p->names,p->nblk,p->obj_at,(unsigned long long)p->fmem_free,p->pe_slot,p->fflags,p->func);
   for(int i=0;i<p->nck;i++)fprintf(f,"check %llx %llx\n",(unsigned long long)p->ck_at[i],(unsigned long long)p->ck_to[i]);
   for(int i=0;i<GOT_N;i++)if(p->got[i])fprintf(f,"got %d %llx\n",i,(unsigned long long)p->got[i]);
   return fclose(f);
 }
 int ue_profile_parse(const char*t,ue_profile*p){
-  memset(p,0,sizeof*p); if(strncmp(t,"madhouse-ue 2\n",14))return -1;
+  memset(p,0,sizeof*p); if(strncmp(t,"madhouse-ue 3\n",14))return -1;
   for(const char*l=t;l&&*l;l=strchr(l,'\n'),l=l?l+1:0){unsigned long long a,b;int d;
     if(sscanf(l,"text %llx",&a)==1)p->text=a; else if(sscanf(l,"unreal %d",&d)==1)p->unreal=d; else if(sscanf(l,"got %d %llx",&d,&a)==2){if(d>=0&&d<GOT_N)p->got[d]=a;} else if(sscanf(l,"items %llx",&a)==1)p->items=a; else if(sscanf(l,"stride %d",&d)==1)p->stride=d; else if(sscanf(l,"objat %d",&d)==1)p->obj_at=d==8?8:0;
     else if(sscanf(l,"names %llx",&a)==1)p->names=a; else if(sscanf(l,"nblk %d",&d)==1)p->nblk=d; else if(sscanf(l,"free %llx",&a)==1)p->fmem_free=a;

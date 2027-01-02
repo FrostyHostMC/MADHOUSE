@@ -1,11 +1,9 @@
 {
- "version": "0.9.51",
- "sha256": "c18734983ba96f93dbbf808083267b7fdc9edbaaf47156c791cfa014d3da3f4f",
+ "version": "0.9.52",
+ "sha256": "5a0e5accebd73d971703b6ebf62f87078dac2060dd5d00a9e985fc1d55cb1db2",
  "size": 6703808,
  "notes": [
-  "Fixed: nexHEN 2.00 stopped working when a game opened with mods on",
-  "MADHOUSE says so when nexHEN has stopped",
-  "Sounds and music are removed",
-  "Save a sample tells you to open the game first"
+  "Scripts and UE4SS mods can start in more Unreal games, LEGO Batman among them",
+  "Tells you when a mod was made before the game was updated"
  ]
 }
