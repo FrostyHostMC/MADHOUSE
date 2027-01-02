@@ -9,6 +9,14 @@ Newest first. Each version says what is new, what is fixed, and what is still br
 - Skyrim texture mods.
 - GTA IV scripts that come as `.cs` source code.
 
+## 0.9.45 beta (January 2, 2027)
+
+- New: a help box for every setting, for the main buttons of a game and for the effects of a preset. Shows on pointing, on controller focus, and on tapping a setting's name on a phone.
+- Fixed: joining the app on screen for sound. The function was looked up in the wrong place, so logs said "this firmware can't join apps" on every console. With no app on screen it joins the PS5's own menu.
+- Fixed: the flash on a button press was drawn outside the page when the press came without a position, as with a controller. It now shows in the middle of the button, and a little longer.
+- New in the README: where the PS4 version stands.
+- Not yet tried on a real PS5.
+
 ## 0.9.44 beta (January 2, 2027)
 
 - Fixed: after an update of MADHOUSE, mods set up by an older version could stop working until they were switched off and on. Every game's mods are judged and put in place again once, in the background, whether they're on or off.

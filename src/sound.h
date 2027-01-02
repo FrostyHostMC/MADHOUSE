@@ -37,13 +37,18 @@ static int s_mono;
 /* The PS5 only lets the app on the screen be heard. MADHOUSE runs beside it, so it asks to be joined to that app (the browser its page is
  * open in). s_way: 0 joined, then the main output; 1 main as the player, 2 and 3 the same on the music output, 4 the controller's
  * speaker, 5 joined the other way round, 6 not joined */
+static int memmem_(const uint8_t *h, size_t n, const char *w, size_t k) { for (size_t i = 0; i + k <= n; i++) if (!memcmp(h + i, w, k)) return 1; return 0; }
 static int s_apppid(void) {
   int id = sceSystemServiceGetAppIdOfRunningBigApp(), me = 0, r = 0; if (id <= 0) return 0; int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0 }; size_t z = 0; if (sysctl(mib, 4, 0, &z, 0, 0)) return 0; z += 1 << 16; uint8_t *b = malloc(z); if (!b) return 0; if (sysctl(mib, 4, b, &z, 0, 0)) z = 0; me = getpid();
   for (uint8_t *q = b; q + 76 <= b + z;) { int k; memcpy(&k, q, 4); if (k < 76 || q + k > b + z) break; pid_t p; memcpy(&p, q + 72, 4); union { char c[256]; uint32_t id; } a; memset(&a, 0, sizeof a); if (p != me && !sceKernelGetAppInfo(p, &a) && a.id == (uint32_t)id && (!r || p < r)) r = p; q += k; } free(b); return r;
 }
+/* Looked up in the sound library itself. Asking for the name alone finds nothing, which is why joining never happened before 0.9.45 */
+static void *s_sym(const char *n) { uint32_t h = 0; pthread_mutex_lock(&KL); void *p = !kernel_dynlib_handle(getpid(), "libSceAudioOut.sprx", &h) ? (void *)kernel_dynlib_dlsym(getpid(), h, n) : 0; pthread_mutex_unlock(&KL); return p ? p : sym(n); }
+/* the home screen's process: what is heard when no game or app fills the screen */
+static int s_shell(void) { int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0 }, r = 0; size_t z = 0; if (sysctl(mib, 4, 0, &z, 0, 0)) return 0; z += 1 << 16; uint8_t *b = malloc(z); if (!b) return 0; if (sysctl(mib, 4, b, &z, 0, 0)) z = 0; for (uint8_t *q = b; q + 480 <= b + z && !r;) { int k; memcpy(&k, q, 4); if (k < 76 || q + k > b + z) break; if (memmem_(q, (size_t)k, "SceShellUI", 10)) memcpy(&r, q + 72, 4); q += k; } free(b); return r; }
 static void s_join(int turn) {
-  static int (*at)(long, long, long, long), (*un)(long, long, long, long), look, joined; if (!look) { look = 1; at = sym("sceAudioOutAttachToApplicationByPid"); un = sym("sceAudioOutDetachFromApplicationByPid"); if (!at) s_say("this firmware can't join apps"); }
-  int app = s_apppid(), me = getpid(); if (!at || !app || joined == app * 2 + turn) return; pthread_mutex_lock(&KL); uint64_t was = kernel_get_ucred_authid(me);
+  static int (*at)(long, long, long, long), (*un)(long, long, long, long), (*fo)(int *), look, joined; if (!look) { look = 1; at = s_sym("sceAudioOutAttachToApplicationByPid"); un = s_sym("sceAudioOutDetachFromApplicationByPid"); fo = s_sym("sceAudioOutGetFocusEnablePid"); if (!at) s_say("this firmware can't join apps"); }
+  int app = s_apppid(), me = getpid(), fp = 0, fr = fo ? fo(&fp) : 0; if (!app) { app = fp > 0 && fp != me ? fp : s_shell(); if (at && app && joined != app * 2 + turn) s_say("no app on screen; focus says %x, %d, so %d", fr, fp, app); } if (!at || !app || joined == app * 2 + turn) return; pthread_mutex_lock(&KL); uint64_t was = kernel_get_ucred_authid(me);
   int r = turn ? at(me, app, 0, 0) : at(app, me, 0, 0), r2 = 0; if (r) { if (was) { kernel_set_ucred_authid(me, 0x3800000000000010ULL); r2 = turn ? at(me, app, 0, 0) : at(app, me, 0, 0); if (r2) r2 = turn ? at(app, me, 0, 0) : at(me, app, 0, 0); for (int i = 0; i < 3; i++) { kernel_set_ucred_authid(me, was); if (kernel_get_ucred_authid(me) == was) break; } } }
   pthread_mutex_unlock(&KL); (void)un; joined = app * 2 + turn; s_say("joined the app on screen: %x, %x, way %d", r, r2, s_way);
 }

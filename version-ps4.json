@@ -1,11 +1,10 @@
 {
- "version": "0.9.44",
- "sha256": "d929ce7ac5b39293f8c633638185d5ef1515616fbd7f6f02355db43e72ca6e3c",
+ "version": "0.9.45",
+ "sha256": "af75192036db7c460428b3b8c699d23f69e575855f04c201d2dedf7f23d3b510",
  "size": 7064104,
  "notes": [
-  "Mods keep working after an update, and stay on when the PS5 restarts",
-  "ReShade and the menu in the game join sooner",
-  "Any game you open is scanned by itself, with a count of its Nexus mods",
-  "New Logs page, tidier settings and shorter messages"
+  "Every setting explains itself",
+  "Sound joins the app on screen",
+  "Where the PS4 version stands"
  ]
 }

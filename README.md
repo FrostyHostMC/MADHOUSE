@@ -7,7 +7,7 @@
 **The mod manager that runs on the PS5 itself, as one ELF.**<br>
 For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add a PC mod, play. Your real game files are never changed.
 
-![Version](https://img.shields.io/badge/version-0.9.44_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
+![Version](https://img.shields.io/badge/version-0.9.45_beta-7434ff) ![Firmware](https://img.shields.io/badge/tested_on-14.42-5a21c4) ![License](https://img.shields.io/badge/license-GPL--3.0-0b0713) [![Discord](https://img.shields.io/badge/Discord-join_us-5865F2?logo=discord&logoColor=white)](https://discord.gg/j3BX7GkHWm)
 
 [**Download madhouse.elf**](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse.elf) · [How to use it](docs/GUIDE.md) · [What works](docs/FEATURES.md) · [Games](docs/GAMES.md) · [Test results](docs/TESTED.md) · [What changed](CHANGELOG.md) · [**Discord**](https://discord.gg/j3BX7GkHWm)
 
@@ -20,7 +20,31 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 
 ![MADHOUSE home screen](docs/images/home.jpg)
 
-## What's new in 0.9.44
+## What's new in 0.9.45
+
+- **Every setting explains itself.** Point at a setting, or move to it with the controller, and a small box says what it does. On a phone, tap its name.
+- **Sounds on the PS5:** MADHOUSE plays through the app on the screen, the way the PS5 wants it. Until now it never found the functions for that, and stayed silent. If you still hear nothing, open **Settings > Look and sound** and press **Test**.
+- **The flash when you press a button** works with a PS5 controller too, not just on phones.
+
+**Tested on a PC only, not on a PS5 yet.**
+
+## The PS4 version
+
+MADHOUSE also runs on a jailbroken PS4 with GoldHEN, as a **first test version**: [madhouse-ps4.elf](https://github.com/FrostyHostMC/MADHOUSE/raw/main/madhouse-ps4.elf), [how to use it](docs/GUIDE.md#ps4).
+
+| | PS4 version |
+|---|---|
+| Tried on a real PS4 | Nobody has reported back yet |
+| Finding games, adding mods, mods that replace files | Built in, not confirmed |
+| Call of Duty maps and mods through CoD-x | Built in, not confirmed |
+| Script mods, ReShade, frame rate, graphics, menu in the game | Not there yet |
+| Windows plugins (`.asi`, `.dll`) | Not there yet |
+
+The goal is that the PS4 version does everything the PS5 version does. The PS5 version comes first: once that works well, its parts move over to PS4. Until then the PS4 version gets each update, but no big new parts.
+
+**Do you have a jailbroken PS4?** Trying it helps a lot. [Open an issue](https://github.com/FrostyHostMC/MADHOUSE/issues) and say which system version you have, which game and mod you tried, and what happened. "It doesn't even start" is useful too.
+
+## What was new in 0.9.44
 
 - **Mods keep working after an update.** When MADHOUSE updates, it puts the mods of every game in place again by itself. You don't need to switch them off and on or install them again.
 - **Mods stay on when the PS5 restarts.** They only turn off if the console went down while that game ran with them. You can change this for each game under **Options**.
@@ -29,8 +53,6 @@ For jailbroken PS5 consoles, with a first test version for PS4. Pick a game, add
 - **Logs:** a new page shows every game you played, what ran, what didn't and why. Search it, copy it, download it, or open it on your phone with a code.
 - **Tidier pages:** Settings has tabs, Picture has parts, and a game's other choices moved to **Options**.
 - **Shorter messages,** with a switch for each kind under **Settings > Messages**.
-
-**Tested on a PC only, not on a PS5 yet.**
 
 ## What was new in 0.9.43
 
